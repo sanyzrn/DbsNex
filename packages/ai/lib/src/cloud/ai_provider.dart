@@ -2632,7 +2632,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
         'you send must be worked out from this, and must be in the future.',
       );
       final settings = options.currentSettings.trim();
-      if (settings.isNotEmpty && !compactActions) {
+      if (settings.isNotEmpty) {
         parts.add('The settings you may change are now: $settings.');
       }
     }
@@ -2729,11 +2729,12 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     return '<<<NOTES\n$notes\nNOTES>>>';
   }
 
-  /// The clock line, as `2026-03-12T14:05, a Thursday`.
+  /// The clock line, as
+  /// `2026-03-12T14:05, a Thursday (Solar Hijri: 1404-12-21, 21 Esfand 1404)`.
   ///
   /// Local, never UTC: every reminder in this app is set in the time the
-  /// person is standing in, and a prompt that said 11:05Z would have the
-  /// model doing zone arithmetic it has no way to get right.
+  /// person is standing in. Including the Solar Hijri date keeps Persian
+  /// relative and Jalali dates accurate for ~12 extra tokens.
   static String _nowLine(DateTime now) {
     const days = [
       'Monday',
@@ -2744,11 +2745,30 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'Saturday',
       'Sunday',
     ];
+    const persianMonths = [
+      'Farvardin',
+      'Ordibehesht',
+      'Khordad',
+      'Tir',
+      'Mordad',
+      'Shahrivar',
+      'Mehr',
+      'Aban',
+      'Azar',
+      'Dey',
+      'Bahman',
+      'Esfand',
+    ];
     String two(int value) => value.toString().padLeft(2, '0');
     final date =
         '${now.year}-${two(now.month)}-${two(now.day)}'
         'T${two(now.hour)}:${two(now.minute)}';
-    return '$date, a ${days[now.weekday - 1]}';
+    final solar = nexPersianDate(now);
+    final solarIso = '${solar.year}-${two(solar.month)}-${two(solar.day)}';
+    final solarText =
+        '${solar.day} ${persianMonths[solar.month - 1]} ${solar.year}';
+    return '$date, a ${days[now.weekday - 1]} '
+        '(Solar Hijri: $solarIso, $solarText)';
   }
 
   /// The chat request for the on-device model, made to fit its window.

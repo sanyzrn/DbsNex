@@ -399,11 +399,22 @@ Sure, here you go:
         );
       }
       // And a few that are.
-      for (final key in ['text_size', 'daily_nudge', 'palette', 'show_tags']) {
+      for (final (key, value) in const [
+        ('text_size', 'large'),
+        ('daily_nudge', 'on'),
+        ('palette', 'paper'),
+        ('show_tags', 'off'),
+      ]) {
         expect(
-          parseAssistantAction('{"action":"setting","key":"$key","value":"x"}')
-              ?.settingKey,
+          parseAssistantAction(
+            '{"action":"setting","key":"$key","value":"$value"}',
+          )?.settingKey,
           key,
+        );
+        expect(
+          parseAssistantAction('{"action":"setting","key":"$key","value":"x"}'),
+          isNull,
+          reason: '$key must reject invalid value x',
         );
       }
     });

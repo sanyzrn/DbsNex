@@ -8785,4 +8785,417 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get noteCardCoverFailed => 'روکش کارت ذخیره نشد. دوباره امتحان کنید.';
+
+  @override
+  String get assistantConfirmAppend => 'این بخش به یادداشت اضافه شود؟';
+
+  @override
+  String get assistantConfirmCaption => 'شرح این یادداشت ثبت شود؟';
+
+  @override
+  String get assistantConfirmClearCaption => 'شرح این یادداشت پاک شود؟';
+
+  @override
+  String assistantConfirmEmoji(String emoji) {
+    return 'واکنش $emoji روی این یادداشت گذاشته شود؟';
+  }
+
+  @override
+  String get assistantConfirmClearEmoji => 'واکنش این یادداشت برداشته شود؟';
+
+  @override
+  String get assistantConfirmArchive => 'این یادداشت بایگانی شود؟';
+
+  @override
+  String assistantConfirmArchiveUntil(String when) {
+    return 'این یادداشت تا $when بایگانی شود؟';
+  }
+
+  @override
+  String get assistantConfirmUnarchive => 'این یادداشت از بایگانی برگردد؟';
+
+  @override
+  String assistantConfirmSchedule(String when) {
+    return 'این یادداشت برای $when زمان‌بندی شود؟';
+  }
+
+  @override
+  String assistantConfirmCreateScheduled(String when) {
+    return 'یادداشت جدید برای $when زمان‌بندی شود؟';
+  }
+
+  @override
+  String get assistantConfirmSendNow =>
+      'این یادداشت زمان‌بندی‌شده همین الان ارسال شود؟';
+
+  @override
+  String get assistantConfirmDiscardScheduled =>
+      'این یادداشت زمان‌بندی‌شده به زباله‌دان برود؟';
+
+  @override
+  String get assistantScheduleSideEffectNote =>
+      'با زمان‌بندی، سنجاق و یادآور این یادداشت برداشته می‌شود.';
+
+  @override
+  String assistantConfirmFolder(String folder) {
+    return 'این یادداشت به پوشهٔ «$folder» منتقل شود؟';
+  }
+
+  @override
+  String assistantConfirmCreateFolder(String folder) {
+    return 'پوشهٔ «$folder» ساخته شود و این یادداشت در آن قرار بگیرد؟';
+  }
+
+  @override
+  String get assistantConfirmUnfolder => 'این یادداشت از پوشه‌اش خارج شود؟';
+
+  @override
+  String assistantConfirmRenameFolder(String from, String to) {
+    return 'نام پوشهٔ «$from» به «$to» تغییر کند؟';
+  }
+
+  @override
+  String assistantConfirmPinFolder(String folder) {
+    return 'پوشهٔ «$folder» سنجاق شود؟';
+  }
+
+  @override
+  String assistantConfirmUnpinFolder(String folder) {
+    return 'سنجاق پوشهٔ «$folder» برداشته شود؟';
+  }
+
+  @override
+  String assistantConfirmDeleteFolderKeep(String folder, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'پوشهٔ «$folder» حذف شود و $countString یادداشت آن در خانه بمانند؟',
+      zero: 'پوشهٔ خالی «$folder» حذف شود؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmDeleteFolderTrash(String folder, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'پوشهٔ «$folder» حذف شود و $countString یادداشت آن به زباله‌دان بروند؟',
+      zero: 'پوشهٔ خالی «$folder» حذف شود؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmThreadRemove(String name) {
+    return 'این یادداشت‌ها از رشتهٔ «$name» برداشته شوند؟';
+  }
+
+  @override
+  String assistantConfirmThreadRename(String from, String to) {
+    return 'نام رشتهٔ «$from» به «$to» تغییر کند؟';
+  }
+
+  @override
+  String assistantConfirmThreadDelete(String name) {
+    return 'رشتهٔ «$name» حذف شود؟ یادداشت‌ها می‌مانند.';
+  }
+
+  @override
+  String assistantConfirmDeleteTag(String tag, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'برچسب #$tag از روی $countString یادداشت حذف شود؟',
+      zero: 'برچسب بی‌استفادهٔ #$tag حذف شود؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmMergeTag(String from, String into, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'برچسب #$from ($countString یادداشت) در #$into ادغام شود؟',
+      zero: 'برچسب خالی #$from در #$into ادغام شود؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmCommitmentSkip(String name) {
+    return 'نوبت بعدی «$name» رد شود؟';
+  }
+
+  @override
+  String assistantConfirmCommitmentSnooze(String name, String when) {
+    return '«$name» تا $when به تعویق بیفتد؟';
+  }
+
+  @override
+  String assistantConfirmCommitmentPause(String name) {
+    return 'مورد تکرارشوندهٔ «$name» متوقف شود؟';
+  }
+
+  @override
+  String assistantConfirmCommitmentResume(String name) {
+    return 'مورد تکرارشوندهٔ «$name» دوباره فعال شود؟';
+  }
+
+  @override
+  String assistantConfirmSearchFolder(String folder) {
+    return 'برای این پاسخ، یادداشت‌های پوشهٔ «$folder» خوانده شوند؟';
+  }
+
+  @override
+  String get assistantConfirmFolders =>
+      'برای این پاسخ، فهرست پوشه‌های خانه خوانده شود؟';
+
+  @override
+  String get assistantConfirmArchived =>
+      'برای این پاسخ، یادداشت‌های بایگانی‌شده خوانده شوند؟';
+
+  @override
+  String get assistantConfirmScheduled =>
+      'برای این پاسخ، یادداشت‌های زمان‌بندی‌شده خوانده شوند؟';
+
+  @override
+  String get assistantActionCardDismissLine => 'حذف این کار';
+
+  @override
+  String assistantCreateWithFolder(String folder) {
+    return 'در پوشهٔ «$folder»';
+  }
+
+  @override
+  String get assistantReminderClearsHint => 'پس از انجام حذف می‌شود';
+
+  @override
+  String get assistantArchivedReadOnly =>
+      'یادداشت‌های بایگانی‌شده فقط خواندنی هستند. ابتدا آن را از بایگانی برگردانید.';
+
+  @override
+  String get assistantPinLimitReached =>
+      'حداکثر ۵ یادداشت را می‌توانید سنجاق کنید. ابتدا یکی را باز کنید.';
+
+  @override
+  String get assistantCommitmentPaused =>
+      'این مورد تکرارشونده متوقف است. پیش از ثبت انجام، آن را فعال کنید.';
+
+  @override
+  String assistantCommitmentNotYet(String when) {
+    return 'ثبت انجام این مورد تکرارشونده از $when ممکن است.';
+  }
+
+  @override
+  String get assistantSettingValueRefused =>
+      'این مقدار برای تنظیم پشتیبانی نمی‌شود.';
+
+  @override
+  String get assistantEmptyNoteRefused =>
+      'متنی برای ذخیره در این کار وجود ندارد.';
+
+  @override
+  String get assistantScheduleNotAllowed =>
+      'فقط یادداشت‌های متنی بدون پیوست را می‌توان زمان‌بندی کرد.';
+
+  @override
+  String get assistantCaptionOnlyMedia =>
+      'شرح فقط برای یادداشت‌های پیوند، عکس، صدا و فایل قابل تنظیم است.';
+
+  @override
+  String get assistantActionUndone => 'برگردانده شد.';
+
+  @override
+  String get assistantUndoUnavailable => 'برگرداندن این کار ممکن نبود.';
+
+  @override
+  String get assistantLookupFolders => 'بررسی پوشه‌ها';
+
+  @override
+  String get assistantLookupArchived => 'بررسی بایگانی';
+
+  @override
+  String get assistantLookupScheduled => 'بررسی زمان‌بندی‌شده‌ها';
+
+  @override
+  String assistantLookupFolder(String folder) {
+    return 'خواندن پوشهٔ «$folder»';
+  }
+
+  @override
+  String get assistantSettingSolarCalendar => 'تقویم شمسی';
+
+  @override
+  String get assistantSettingSecondaryCalendar => 'تقویم دوم';
+
+  @override
+  String get assistantSettingShowToolDates => 'موعد ابزارها در خانه';
+
+  @override
+  String get assistantSettingShowTips => 'نکته‌ها در خانه';
+
+  @override
+  String get assistantSettingTimelineGrid => 'نمای شبکه‌ای';
+
+  @override
+  String get assistantSettingTimelineArrange => 'چیدمان خانه';
+
+  @override
+  String get assistantSettingCardDensity => 'فشردگی کارت‌ها';
+
+  @override
+  String get assistantSettingDailyNudgeMemories => 'خاطره‌ها در یادآوری روزانه';
+
+  @override
+  String get assistantSettingEnterSubmitsCapture => 'ثبت با Enter';
+
+  @override
+  String get assistantSettingEditPhotoBeforeCapture =>
+      'ویرایش عکس پیش از ذخیره';
+
+  @override
+  String get assistantSettingThreadSuggestions => 'پیشنهاد رشته';
+
+  @override
+  String get assistantSettingBriefStyle => 'سبک مرور';
+
+  @override
+  String get assistantSettingBriefLength => 'طول مرور';
+
+  @override
+  String get assistantSettingResponseStyle => 'سبک پاسخ‌گویی';
+
+  @override
+  String get assistantSettingAnswerLength => 'طول پاسخ';
+
+  @override
+  String get assistantSettingCreativity => 'خلاقیت';
+
+  @override
+  String get assistantSettingNotesOnly => 'محدود به یادداشت‌ها';
+
+  @override
+  String get assistantSettingArrangeTime => 'بر اساس زمان';
+
+  @override
+  String get assistantSettingArrangeType => 'بر اساس نوع';
+
+  @override
+  String get assistantSettingArrangeTag => 'بر اساس برچسب';
+
+  @override
+  String get assistantSettingDensityCompact => 'فشرده';
+
+  @override
+  String get assistantSettingDensityStandard => 'معمولی';
+
+  @override
+  String get assistantSettingDensityReadable => 'خوانا';
+
+  @override
+  String get assistantSettingBriefAssistant => 'دستیار';
+
+  @override
+  String get assistantSettingBriefBlended => 'ترکیبی';
+
+  @override
+  String get assistantSettingBriefReport => 'گزارش';
+
+  @override
+  String get assistantSettingBriefPlanner => 'برنامه‌ریز';
+
+  @override
+  String get assistantSettingBriefShort => 'کوتاه';
+
+  @override
+  String get assistantSettingBriefMedium => 'متوسط';
+
+  @override
+  String get assistantSettingBriefLong => 'بلند';
+
+  @override
+  String get assistantNewChat => 'گفت‌وگوی جدید';
+
+  @override
+  String get assistantSaveAsNote => 'ذخیره به‌عنوان یادداشت';
+
+  @override
+  String get assistantSavedAsNote => 'به‌عنوان یادداشت ذخیره شد.';
+
+  @override
+  String get assistantRegenerate => 'تولید دوباره';
+
+  @override
+  String get assistantSearchHistoryHint => 'جست‌وجو در گفت‌وگوها…';
+
+  @override
+  String get assistantContextNoneNote =>
+      'یادداشت‌های اخیر خودکار فرستاده نمی‌شوند، اما یادداشت‌های مرتبط با پرسش شما ممکن است جست‌وجو شوند.';
+
+  @override
+  String get assistantMemoryShortcut => 'حافظه';
+
+  @override
+  String get assistantMemoryShortcutSubtitle =>
+      'مدیریت معرفی کوتاه و اختیاری شما';
+
+  @override
+  String get assistantPermissionsGroup => 'دسترسی‌ها';
+
+  @override
+  String get assistantPermissionsReadTitle => 'کارهایی که خودکار انجام می‌شود';
+
+  @override
+  String get assistantPermissionsReadSubtitle =>
+      'جست‌وجوی یادداشت‌ها و خواندن برچسب‌ها، پوشه‌ها یا رشته‌ها وقتی در پرسش شما خواسته شوند.';
+
+  @override
+  String get assistantPermissionsWriteTitle =>
+      'کارهایی که منتظر تأیید شما می‌ماند';
+
+  @override
+  String get assistantPermissionsWriteSubtitle =>
+      'خواندن بایگانی، یادداشت‌های زمان‌بندی‌شده، تکرارشونده‌ها یا زباله‌دان و همهٔ ساخت، ویرایش، شرح، واکنش، جابه‌جایی، بایگانی، زمان‌بندی، حذف و تغییر تنظیمات. کارهای برگشت‌پذیر دکمهٔ برگرداندن دارند.';
+
+  @override
+  String get assistantPromptChecklistNext => 'چه کارهایی اینجا مانده؟';
+
+  @override
+  String get assistantPromptChecklistSummarize =>
+      'موارد انجام‌نشده را دسته‌بندی کن';
+
+  @override
+  String get assistantPromptNoteSummarize => 'این یادداشت را کوتاه خلاصه کن';
+
+  @override
+  String get assistantPromptNoteTasks => 'کارهای عملی این یادداشت را فهرست کن';
+
+  @override
+  String get assistantPromptScopeSummarize => 'این یادداشت‌ها را خلاصه کن';
+
+  @override
+  String get assistantPromptScopeCommon => 'موضوع‌های مشترک این‌ها چیست؟';
+
+  @override
+  String get assistantProviderOnDevice => 'روی دستگاه';
 }

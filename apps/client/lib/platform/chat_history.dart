@@ -30,8 +30,11 @@ class ChatThread {
   /// usually pointed at, says better.
   String get title {
     for (final message in messages) {
-      if (message.role == ChatRole.user && message.content.trim().isNotEmpty) {
-        return message.content.trim();
+      if (message.role == ChatRole.user) {
+        final trimmed = message.content.trim();
+        if (trimmed.isNotEmpty && !trimmed.startsWith('<<<NOTES\n')) {
+          return trimmed;
+        }
       }
     }
     return '';

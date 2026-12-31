@@ -8906,4 +8906,419 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteCardCoverFailed => 'Could not save the card cover. Try again.';
+
+  @override
+  String get assistantConfirmAppend => 'Append this to the note?';
+
+  @override
+  String get assistantConfirmCaption => 'Set this note\'s caption?';
+
+  @override
+  String get assistantConfirmClearCaption => 'Remove this note\'s caption?';
+
+  @override
+  String assistantConfirmEmoji(String emoji) {
+    return 'React to this note with $emoji?';
+  }
+
+  @override
+  String get assistantConfirmClearEmoji =>
+      'Remove the reaction from this note?';
+
+  @override
+  String get assistantConfirmArchive => 'Move this note to Archive?';
+
+  @override
+  String assistantConfirmArchiveUntil(String when) {
+    return 'Move this note to Archive until $when?';
+  }
+
+  @override
+  String get assistantConfirmUnarchive => 'Bring this note back from Archive?';
+
+  @override
+  String assistantConfirmSchedule(String when) {
+    return 'Schedule this note for $when?';
+  }
+
+  @override
+  String assistantConfirmCreateScheduled(String when) {
+    return 'Schedule a new note for $when?';
+  }
+
+  @override
+  String get assistantConfirmSendNow => 'Deliver this scheduled note now?';
+
+  @override
+  String get assistantConfirmDiscardScheduled =>
+      'Move this scheduled note to Recently Deleted?';
+
+  @override
+  String get assistantScheduleSideEffectNote =>
+      'Scheduling removes this note\'s pin and reminder.';
+
+  @override
+  String assistantConfirmFolder(String folder) {
+    return 'Move this note into folder “$folder”?';
+  }
+
+  @override
+  String assistantConfirmCreateFolder(String folder) {
+    return 'Create folder “$folder” and put this note in it?';
+  }
+
+  @override
+  String get assistantConfirmUnfolder => 'Take this note out of its folder?';
+
+  @override
+  String assistantConfirmRenameFolder(String from, String to) {
+    return 'Rename folder “$from” to “$to”?';
+  }
+
+  @override
+  String assistantConfirmPinFolder(String folder) {
+    return 'Pin folder “$folder”?';
+  }
+
+  @override
+  String assistantConfirmUnpinFolder(String folder) {
+    return 'Unpin folder “$folder”?';
+  }
+
+  @override
+  String assistantConfirmDeleteFolderKeep(String folder, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete folder “$folder” and keep its $countString notes on Home?',
+      one: 'Delete folder “$folder” and keep its 1 note on Home?',
+      zero: 'Delete empty folder “$folder”?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmDeleteFolderTrash(String folder, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Delete folder “$folder” and move its $countString notes to Recently Deleted?',
+      one: 'Delete folder “$folder” and move its 1 note to Recently Deleted?',
+      zero: 'Delete empty folder “$folder”?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmThreadRemove(String name) {
+    return 'Remove these notes from thread “$name”?';
+  }
+
+  @override
+  String assistantConfirmThreadRename(String from, String to) {
+    return 'Rename thread “$from” to “$to”?';
+  }
+
+  @override
+  String assistantConfirmThreadDelete(String name) {
+    return 'Delete thread “$name”? Your notes stay.';
+  }
+
+  @override
+  String assistantConfirmDeleteTag(String tag, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete tag #$tag from $countString notes?',
+      one: 'Delete tag #$tag from 1 note?',
+      zero: 'Delete unused tag #$tag?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmMergeTag(String from, String into, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Merge tag #$from ($countString notes) into #$into?',
+      one: 'Merge tag #$from (1 note) into #$into?',
+      zero: 'Merge empty tag #$from into #$into?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantConfirmCommitmentSkip(String name) {
+    return 'Skip the next occurrence of “$name”?';
+  }
+
+  @override
+  String assistantConfirmCommitmentSnooze(String name, String when) {
+    return 'Snooze “$name” until $when?';
+  }
+
+  @override
+  String assistantConfirmCommitmentPause(String name) {
+    return 'Pause recurring item “$name”?';
+  }
+
+  @override
+  String assistantConfirmCommitmentResume(String name) {
+    return 'Resume recurring item “$name”?';
+  }
+
+  @override
+  String assistantConfirmSearchFolder(String folder) {
+    return 'Read the notes in folder “$folder” for this answer?';
+  }
+
+  @override
+  String get assistantConfirmFolders =>
+      'Read your Home folders for this answer?';
+
+  @override
+  String get assistantConfirmArchived =>
+      'Read your archived notes for this answer?';
+
+  @override
+  String get assistantConfirmScheduled =>
+      'Read your scheduled notes for this answer?';
+
+  @override
+  String get assistantActionCardDismissLine => 'Remove this action';
+
+  @override
+  String assistantCreateWithFolder(String folder) {
+    return 'In folder “$folder”';
+  }
+
+  @override
+  String get assistantReminderClearsHint => 'Removed when done';
+
+  @override
+  String get assistantArchivedReadOnly =>
+      'Archived notes are read-only. Bring the note back from Archive first.';
+
+  @override
+  String get assistantPinLimitReached =>
+      'You can pin up to 5 notes. Unpin one first.';
+
+  @override
+  String get assistantCommitmentPaused =>
+      'This recurring item is paused. Resume it before marking it done.';
+
+  @override
+  String assistantCommitmentNotYet(String when) {
+    return 'This recurring item can be marked done starting $when.';
+  }
+
+  @override
+  String get assistantSettingValueRefused =>
+      'That setting value isn\'t supported.';
+
+  @override
+  String get assistantEmptyNoteRefused =>
+      'There\'s no text to save for that action.';
+
+  @override
+  String get assistantScheduleNotAllowed =>
+      'Only plain text notes without attachments can be scheduled.';
+
+  @override
+  String get assistantCaptionOnlyMedia =>
+      'Captions apply only to link, photo, voice, and file notes.';
+
+  @override
+  String get assistantActionUndone => 'Undone.';
+
+  @override
+  String get assistantUndoUnavailable => 'That action could not be undone.';
+
+  @override
+  String get assistantLookupFolders => 'Checking folders';
+
+  @override
+  String get assistantLookupArchived => 'Checking Archive';
+
+  @override
+  String get assistantLookupScheduled => 'Checking scheduled notes';
+
+  @override
+  String assistantLookupFolder(String folder) {
+    return 'Reading folder “$folder”';
+  }
+
+  @override
+  String get assistantSettingSolarCalendar => 'Solar Hijri calendar';
+
+  @override
+  String get assistantSettingSecondaryCalendar => 'Secondary calendar';
+
+  @override
+  String get assistantSettingShowToolDates => 'Tool dates on Home';
+
+  @override
+  String get assistantSettingShowTips => 'Tips on Home';
+
+  @override
+  String get assistantSettingTimelineGrid => 'Grid view';
+
+  @override
+  String get assistantSettingTimelineArrange => 'Home grouping';
+
+  @override
+  String get assistantSettingCardDensity => 'Card density';
+
+  @override
+  String get assistantSettingDailyNudgeMemories => 'Memories in daily nudge';
+
+  @override
+  String get assistantSettingEnterSubmitsCapture => 'Enter submits capture';
+
+  @override
+  String get assistantSettingEditPhotoBeforeCapture =>
+      'Edit photo before saving';
+
+  @override
+  String get assistantSettingThreadSuggestions => 'Thread suggestions';
+
+  @override
+  String get assistantSettingBriefStyle => 'Recap style';
+
+  @override
+  String get assistantSettingBriefLength => 'Recap length';
+
+  @override
+  String get assistantSettingResponseStyle => 'Response style';
+
+  @override
+  String get assistantSettingAnswerLength => 'Answer length';
+
+  @override
+  String get assistantSettingCreativity => 'Creativity';
+
+  @override
+  String get assistantSettingNotesOnly => 'Stay inside notes';
+
+  @override
+  String get assistantSettingArrangeTime => 'By date';
+
+  @override
+  String get assistantSettingArrangeType => 'By type';
+
+  @override
+  String get assistantSettingArrangeTag => 'By tag';
+
+  @override
+  String get assistantSettingDensityCompact => 'Compact';
+
+  @override
+  String get assistantSettingDensityStandard => 'Standard';
+
+  @override
+  String get assistantSettingDensityReadable => 'Readable';
+
+  @override
+  String get assistantSettingBriefAssistant => 'Assistant';
+
+  @override
+  String get assistantSettingBriefBlended => 'Blended';
+
+  @override
+  String get assistantSettingBriefReport => 'Report';
+
+  @override
+  String get assistantSettingBriefPlanner => 'Planner';
+
+  @override
+  String get assistantSettingBriefShort => 'Short';
+
+  @override
+  String get assistantSettingBriefMedium => 'Medium';
+
+  @override
+  String get assistantSettingBriefLong => 'Long';
+
+  @override
+  String get assistantNewChat => 'New conversation';
+
+  @override
+  String get assistantSaveAsNote => 'Save as note';
+
+  @override
+  String get assistantSavedAsNote => 'Saved as a note.';
+
+  @override
+  String get assistantRegenerate => 'Regenerate';
+
+  @override
+  String get assistantSearchHistoryHint => 'Search conversations…';
+
+  @override
+  String get assistantContextNoneNote =>
+      'Recent notes won\'t be sent automatically, though notes matching your question may still be searched.';
+
+  @override
+  String get assistantMemoryShortcut => 'Memory';
+
+  @override
+  String get assistantMemoryShortcutSubtitle =>
+      'Manage your optional personal introduction';
+
+  @override
+  String get assistantPermissionsGroup => 'Permissions';
+
+  @override
+  String get assistantPermissionsReadTitle => 'What runs automatically';
+
+  @override
+  String get assistantPermissionsReadSubtitle =>
+      'Searching notes and reading tags, folders, or threads when asked.';
+
+  @override
+  String get assistantPermissionsWriteTitle =>
+      'What waits for your confirmation';
+
+  @override
+  String get assistantPermissionsWriteSubtitle =>
+      'Reading Archive, scheduled notes, recurring items, or Trash, and every note creation, edit, caption, reaction, move, archive, schedule, delete, and setting change. Reversible actions include Undo.';
+
+  @override
+  String get assistantPromptChecklistNext => 'What\'s left to do here?';
+
+  @override
+  String get assistantPromptChecklistSummarize => 'Group the unchecked items';
+
+  @override
+  String get assistantPromptNoteSummarize => 'Summarize this note briefly';
+
+  @override
+  String get assistantPromptNoteTasks => 'List any action items here';
+
+  @override
+  String get assistantPromptScopeSummarize => 'Summarize these notes';
+
+  @override
+  String get assistantPromptScopeCommon => 'What themes appear across these?';
+
+  @override
+  String get assistantProviderOnDevice => 'On-device';
 }

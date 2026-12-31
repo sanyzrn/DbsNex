@@ -13913,6 +13913,612 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save the card cover. Try again.'**
   String get noteCardCoverFailed;
+
+  /// No description provided for @assistantConfirmAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append this to the note?'**
+  String get assistantConfirmAppend;
+
+  /// No description provided for @assistantConfirmCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Set this note\'s caption?'**
+  String get assistantConfirmCaption;
+
+  /// No description provided for @assistantConfirmClearCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this note\'s caption?'**
+  String get assistantConfirmClearCaption;
+
+  /// No description provided for @assistantConfirmEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'React to this note with {emoji}?'**
+  String assistantConfirmEmoji(String emoji);
+
+  /// No description provided for @assistantConfirmClearEmoji.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the reaction from this note?'**
+  String get assistantConfirmClearEmoji;
+
+  /// No description provided for @assistantConfirmArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this note to Archive?'**
+  String get assistantConfirmArchive;
+
+  /// No description provided for @assistantConfirmArchiveUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this note to Archive until {when}?'**
+  String assistantConfirmArchiveUntil(String when);
+
+  /// No description provided for @assistantConfirmUnarchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring this note back from Archive?'**
+  String get assistantConfirmUnarchive;
+
+  /// No description provided for @assistantConfirmSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule this note for {when}?'**
+  String assistantConfirmSchedule(String when);
+
+  /// No description provided for @assistantConfirmCreateScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule a new note for {when}?'**
+  String assistantConfirmCreateScheduled(String when);
+
+  /// No description provided for @assistantConfirmSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver this scheduled note now?'**
+  String get assistantConfirmSendNow;
+
+  /// No description provided for @assistantConfirmDiscardScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this scheduled note to Recently Deleted?'**
+  String get assistantConfirmDiscardScheduled;
+
+  /// No description provided for @assistantScheduleSideEffectNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling removes this note\'s pin and reminder.'**
+  String get assistantScheduleSideEffectNote;
+
+  /// No description provided for @assistantConfirmFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Move this note into folder “{folder}”?'**
+  String assistantConfirmFolder(String folder);
+
+  /// No description provided for @assistantConfirmCreateFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Create folder “{folder}” and put this note in it?'**
+  String assistantConfirmCreateFolder(String folder);
+
+  /// No description provided for @assistantConfirmUnfolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Take this note out of its folder?'**
+  String get assistantConfirmUnfolder;
+
+  /// No description provided for @assistantConfirmRenameFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename folder “{from}” to “{to}”?'**
+  String assistantConfirmRenameFolder(String from, String to);
+
+  /// No description provided for @assistantConfirmPinFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin folder “{folder}”?'**
+  String assistantConfirmPinFolder(String folder);
+
+  /// No description provided for @assistantConfirmUnpinFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin folder “{folder}”?'**
+  String assistantConfirmUnpinFolder(String folder);
+
+  /// No description provided for @assistantConfirmDeleteFolderKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Delete empty folder “{folder}”?} =1{Delete folder “{folder}” and keep its 1 note on Home?} other{Delete folder “{folder}” and keep its {count} notes on Home?}}'**
+  String assistantConfirmDeleteFolderKeep(String folder, int count);
+
+  /// No description provided for @assistantConfirmDeleteFolderTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Delete empty folder “{folder}”?} =1{Delete folder “{folder}” and move its 1 note to Recently Deleted?} other{Delete folder “{folder}” and move its {count} notes to Recently Deleted?}}'**
+  String assistantConfirmDeleteFolderTrash(String folder, int count);
+
+  /// No description provided for @assistantConfirmThreadRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove these notes from thread “{name}”?'**
+  String assistantConfirmThreadRemove(String name);
+
+  /// No description provided for @assistantConfirmThreadRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename thread “{from}” to “{to}”?'**
+  String assistantConfirmThreadRename(String from, String to);
+
+  /// No description provided for @assistantConfirmThreadDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete thread “{name}”? Your notes stay.'**
+  String assistantConfirmThreadDelete(String name);
+
+  /// No description provided for @assistantConfirmDeleteTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Delete unused tag #{tag}?} =1{Delete tag #{tag} from 1 note?} other{Delete tag #{tag} from {count} notes?}}'**
+  String assistantConfirmDeleteTag(String tag, int count);
+
+  /// No description provided for @assistantConfirmMergeTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Merge empty tag #{from} into #{into}?} =1{Merge tag #{from} (1 note) into #{into}?} other{Merge tag #{from} ({count} notes) into #{into}?}}'**
+  String assistantConfirmMergeTag(String from, String into, int count);
+
+  /// No description provided for @assistantConfirmCommitmentSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip the next occurrence of “{name}”?'**
+  String assistantConfirmCommitmentSkip(String name);
+
+  /// No description provided for @assistantConfirmCommitmentSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze “{name}” until {when}?'**
+  String assistantConfirmCommitmentSnooze(String name, String when);
+
+  /// No description provided for @assistantConfirmCommitmentPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause recurring item “{name}”?'**
+  String assistantConfirmCommitmentPause(String name);
+
+  /// No description provided for @assistantConfirmCommitmentResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume recurring item “{name}”?'**
+  String assistantConfirmCommitmentResume(String name);
+
+  /// No description provided for @assistantConfirmSearchFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the notes in folder “{folder}” for this answer?'**
+  String assistantConfirmSearchFolder(String folder);
+
+  /// No description provided for @assistantConfirmFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Read your Home folders for this answer?'**
+  String get assistantConfirmFolders;
+
+  /// No description provided for @assistantConfirmArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Read your archived notes for this answer?'**
+  String get assistantConfirmArchived;
+
+  /// No description provided for @assistantConfirmScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Read your scheduled notes for this answer?'**
+  String get assistantConfirmScheduled;
+
+  /// No description provided for @assistantActionCardDismissLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this action'**
+  String get assistantActionCardDismissLine;
+
+  /// No description provided for @assistantCreateWithFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'In folder “{folder}”'**
+  String assistantCreateWithFolder(String folder);
+
+  /// No description provided for @assistantReminderClearsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed when done'**
+  String get assistantReminderClearsHint;
+
+  /// No description provided for @assistantArchivedReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived notes are read-only. Bring the note back from Archive first.'**
+  String get assistantArchivedReadOnly;
+
+  /// No description provided for @assistantPinLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You can pin up to 5 notes. Unpin one first.'**
+  String get assistantPinLimitReached;
+
+  /// No description provided for @assistantCommitmentPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'This recurring item is paused. Resume it before marking it done.'**
+  String get assistantCommitmentPaused;
+
+  /// No description provided for @assistantCommitmentNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'This recurring item can be marked done starting {when}.'**
+  String assistantCommitmentNotYet(String when);
+
+  /// No description provided for @assistantSettingValueRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'That setting value isn\'t supported.'**
+  String get assistantSettingValueRefused;
+
+  /// No description provided for @assistantEmptyNoteRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no text to save for that action.'**
+  String get assistantEmptyNoteRefused;
+
+  /// No description provided for @assistantScheduleNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only plain text notes without attachments can be scheduled.'**
+  String get assistantScheduleNotAllowed;
+
+  /// No description provided for @assistantCaptionOnlyMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Captions apply only to link, photo, voice, and file notes.'**
+  String get assistantCaptionOnlyMedia;
+
+  /// No description provided for @assistantActionUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone.'**
+  String get assistantActionUndone;
+
+  /// No description provided for @assistantUndoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That action could not be undone.'**
+  String get assistantUndoUnavailable;
+
+  /// No description provided for @assistantLookupFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking folders'**
+  String get assistantLookupFolders;
+
+  /// No description provided for @assistantLookupArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking Archive'**
+  String get assistantLookupArchived;
+
+  /// No description provided for @assistantLookupScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking scheduled notes'**
+  String get assistantLookupScheduled;
+
+  /// No description provided for @assistantLookupFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading folder “{folder}”'**
+  String assistantLookupFolder(String folder);
+
+  /// No description provided for @assistantSettingSolarCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Solar Hijri calendar'**
+  String get assistantSettingSolarCalendar;
+
+  /// No description provided for @assistantSettingSecondaryCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary calendar'**
+  String get assistantSettingSecondaryCalendar;
+
+  /// No description provided for @assistantSettingShowToolDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool dates on Home'**
+  String get assistantSettingShowToolDates;
+
+  /// No description provided for @assistantSettingShowTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Tips on Home'**
+  String get assistantSettingShowTips;
+
+  /// No description provided for @assistantSettingTimelineGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get assistantSettingTimelineGrid;
+
+  /// No description provided for @assistantSettingTimelineArrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Home grouping'**
+  String get assistantSettingTimelineArrange;
+
+  /// No description provided for @assistantSettingCardDensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Card density'**
+  String get assistantSettingCardDensity;
+
+  /// No description provided for @assistantSettingDailyNudgeMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories in daily nudge'**
+  String get assistantSettingDailyNudgeMemories;
+
+  /// No description provided for @assistantSettingEnterSubmitsCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter submits capture'**
+  String get assistantSettingEnterSubmitsCapture;
+
+  /// No description provided for @assistantSettingEditPhotoBeforeCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit photo before saving'**
+  String get assistantSettingEditPhotoBeforeCapture;
+
+  /// No description provided for @assistantSettingThreadSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Thread suggestions'**
+  String get assistantSettingThreadSuggestions;
+
+  /// No description provided for @assistantSettingBriefStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recap style'**
+  String get assistantSettingBriefStyle;
+
+  /// No description provided for @assistantSettingBriefLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Recap length'**
+  String get assistantSettingBriefLength;
+
+  /// No description provided for @assistantSettingResponseStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Response style'**
+  String get assistantSettingResponseStyle;
+
+  /// No description provided for @assistantSettingAnswerLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer length'**
+  String get assistantSettingAnswerLength;
+
+  /// No description provided for @assistantSettingCreativity.
+  ///
+  /// In en, this message translates to:
+  /// **'Creativity'**
+  String get assistantSettingCreativity;
+
+  /// No description provided for @assistantSettingNotesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay inside notes'**
+  String get assistantSettingNotesOnly;
+
+  /// No description provided for @assistantSettingArrangeTime.
+  ///
+  /// In en, this message translates to:
+  /// **'By date'**
+  String get assistantSettingArrangeTime;
+
+  /// No description provided for @assistantSettingArrangeType.
+  ///
+  /// In en, this message translates to:
+  /// **'By type'**
+  String get assistantSettingArrangeType;
+
+  /// No description provided for @assistantSettingArrangeTag.
+  ///
+  /// In en, this message translates to:
+  /// **'By tag'**
+  String get assistantSettingArrangeTag;
+
+  /// No description provided for @assistantSettingDensityCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get assistantSettingDensityCompact;
+
+  /// No description provided for @assistantSettingDensityStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get assistantSettingDensityStandard;
+
+  /// No description provided for @assistantSettingDensityReadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Readable'**
+  String get assistantSettingDensityReadable;
+
+  /// No description provided for @assistantSettingBriefAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get assistantSettingBriefAssistant;
+
+  /// No description provided for @assistantSettingBriefBlended.
+  ///
+  /// In en, this message translates to:
+  /// **'Blended'**
+  String get assistantSettingBriefBlended;
+
+  /// No description provided for @assistantSettingBriefReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get assistantSettingBriefReport;
+
+  /// No description provided for @assistantSettingBriefPlanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Planner'**
+  String get assistantSettingBriefPlanner;
+
+  /// No description provided for @assistantSettingBriefShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short'**
+  String get assistantSettingBriefShort;
+
+  /// No description provided for @assistantSettingBriefMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get assistantSettingBriefMedium;
+
+  /// No description provided for @assistantSettingBriefLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Long'**
+  String get assistantSettingBriefLong;
+
+  /// No description provided for @assistantNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New conversation'**
+  String get assistantNewChat;
+
+  /// No description provided for @assistantSaveAsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as note'**
+  String get assistantSaveAsNote;
+
+  /// No description provided for @assistantSavedAsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as a note.'**
+  String get assistantSavedAsNote;
+
+  /// No description provided for @assistantRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get assistantRegenerate;
+
+  /// No description provided for @assistantSearchHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations…'**
+  String get assistantSearchHistoryHint;
+
+  /// No description provided for @assistantContextNoneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent notes won\'t be sent automatically, though notes matching your question may still be searched.'**
+  String get assistantContextNoneNote;
+
+  /// No description provided for @assistantMemoryShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get assistantMemoryShortcut;
+
+  /// No description provided for @assistantMemoryShortcutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your optional personal introduction'**
+  String get assistantMemoryShortcutSubtitle;
+
+  /// No description provided for @assistantPermissionsGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get assistantPermissionsGroup;
+
+  /// No description provided for @assistantPermissionsReadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What runs automatically'**
+  String get assistantPermissionsReadTitle;
+
+  /// No description provided for @assistantPermissionsReadSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching notes and reading tags, folders, or threads when asked.'**
+  String get assistantPermissionsReadSubtitle;
+
+  /// No description provided for @assistantPermissionsWriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What waits for your confirmation'**
+  String get assistantPermissionsWriteTitle;
+
+  /// No description provided for @assistantPermissionsWriteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading Archive, scheduled notes, recurring items, or Trash, and every note creation, edit, caption, reaction, move, archive, schedule, delete, and setting change. Reversible actions include Undo.'**
+  String get assistantPermissionsWriteSubtitle;
+
+  /// No description provided for @assistantPromptChecklistNext.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s left to do here?'**
+  String get assistantPromptChecklistNext;
+
+  /// No description provided for @assistantPromptChecklistSummarize.
+  ///
+  /// In en, this message translates to:
+  /// **'Group the unchecked items'**
+  String get assistantPromptChecklistSummarize;
+
+  /// No description provided for @assistantPromptNoteSummarize.
+  ///
+  /// In en, this message translates to:
+  /// **'Summarize this note briefly'**
+  String get assistantPromptNoteSummarize;
+
+  /// No description provided for @assistantPromptNoteTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'List any action items here'**
+  String get assistantPromptNoteTasks;
+
+  /// No description provided for @assistantPromptScopeSummarize.
+  ///
+  /// In en, this message translates to:
+  /// **'Summarize these notes'**
+  String get assistantPromptScopeSummarize;
+
+  /// No description provided for @assistantPromptScopeCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'What themes appear across these?'**
+  String get assistantPromptScopeCommon;
+
+  /// No description provided for @assistantProviderOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device'**
+  String get assistantProviderOnDevice;
 }
 
 class _AppLocalizationsDelegate

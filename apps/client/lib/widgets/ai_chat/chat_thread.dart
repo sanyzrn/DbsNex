@@ -6,9 +6,15 @@ class _Suggestions extends StatelessWidget {
     required this.controller,
     required this.onPick,
     required this.code,
+    required this.checklist,
+    required this.focused,
+    required this.scoped,
   });
 
   final bool code;
+  final bool checklist;
+  final bool focused;
+  final bool scoped;
 
   final ScrollController controller;
   final ValueChanged<String> onPick;
@@ -17,13 +23,38 @@ class _Suggestions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    // Widgets rather than `IconData`: the first of them is painted, because
-    // no Material glyph says "shorten this" (see [NexSummariseIcon]).
     final prompts = code
         ? <(Widget, String)>[
             (const Icon(Icons.code_rounded), l10n.chatCodeExplain),
             (const Icon(Icons.rule_outlined), l10n.chatCodeReview),
             (const Icon(Icons.checklist_outlined), l10n.chatCodeTests),
+          ]
+        : checklist
+        ? <(Widget, String)>[
+            (
+              const Icon(Icons.checklist_outlined),
+              l10n.assistantPromptChecklistNext,
+            ),
+            (
+              const Icon(Icons.category_outlined),
+              l10n.assistantPromptChecklistSummarize,
+            ),
+            (const NexSummariseIcon(), l10n.assistantPromptNoteSummarize),
+          ]
+        : focused
+        ? <(Widget, String)>[
+            (const NexSummariseIcon(), l10n.assistantPromptNoteSummarize),
+            (
+              const Icon(Icons.task_alt_outlined),
+              l10n.assistantPromptNoteTasks,
+            ),
+            (const Icon(Icons.lightbulb_outline), l10n.chatPromptIdeas),
+          ]
+        : scoped
+        ? <(Widget, String)>[
+            (const NexSummariseIcon(), l10n.assistantPromptScopeSummarize),
+            (const Icon(Icons.hub_outlined), l10n.assistantPromptScopeCommon),
+            (const Icon(Icons.checklist_outlined), l10n.chatPromptPlan),
           ]
         : <(Widget, String)>[
             (const NexSummariseIcon(), l10n.chatPromptSummarise),
@@ -96,6 +127,8 @@ class _Thread extends StatelessWidget {
     required this.failure,
     required this.notes,
     required this.onOpenNote,
+    required this.onSaveAsNote,
+    required this.onRegenerate,
   });
 
   final ScrollController controller;
@@ -104,12 +137,17 @@ class _Thread extends StatelessWidget {
   /// The notes an answer can cite, by lower-case id.
   final Map<String, Note> notes;
   final ValueChanged<Note> onOpenNote;
+  final ValueChanged<String> onSaveAsNote;
+  final VoidCallback? onRegenerate;
   final bool sending;
   final String? failure;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final lastAssistantIndex = turns.lastIndexWhere(
+      (turn) => turn.role == ChatRole.assistant,
+    );
     final glass =
         context.nexVisualStyle.liquidGlass &&
         !MediaQuery.highContrastOf(context);
@@ -252,7 +290,13 @@ class _Thread extends StatelessWidget {
                   ),
                 ),
               ),
-              _CopyTurn(text: content),
+              _TurnActions(
+                text: content,
+                onSaveAsNote: mine ? null : () => onSaveAsNote(content),
+                onRegenerate: !mine && index == lastAssistantIndex
+                    ? onRegenerate
+                    : null,
+              ),
             ],
           ),
         );
@@ -361,30 +405,58 @@ class _Grounding extends StatelessWidget {
   }
 }
 
-/// The small copy button under every turn, the user's and the assistant's.
-///
-/// Selection inside the bubble takes a part of it; this takes the whole turn
-/// in one tap, which is what is wanted most of the time from an answer.
-class _CopyTurn extends StatelessWidget {
-  const _CopyTurn({required this.text});
+/// Compact actions under each message bubble: Copy everywhere, plus Save as
+/// note on assistant replies and Regenerate on the latest reply when idle.
+class _TurnActions extends StatelessWidget {
+  const _TurnActions({
+    required this.text,
+    this.onSaveAsNote,
+    this.onRegenerate,
+  });
 
   final String text;
+  final VoidCallback? onSaveAsNote;
+  final VoidCallback? onRegenerate;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: NexSpacing.xs),
-      child: IconButton(
-        tooltip: MaterialLocalizations.of(context).copyButtonLabel,
-        visualDensity: VisualDensity.compact,
-        iconSize: 16,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: text.trim()));
-          if (context.mounted) nexShowBanner(context, message: l10n.copied);
-        },
-        icon: const Icon(Icons.copy_rounded),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).copyButtonLabel,
+            visualDensity: VisualDensity.compact,
+            iconSize: 16,
+            color: color,
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text.trim()));
+              if (context.mounted) nexShowBanner(context, message: l10n.copied);
+            },
+            icon: const Icon(Icons.copy_rounded),
+          ),
+          if (onSaveAsNote case final save?)
+            IconButton(
+              tooltip: l10n.assistantSaveAsNote,
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              color: color,
+              onPressed: save,
+              icon: const Icon(Icons.note_add_outlined),
+            ),
+          if (onRegenerate case final regenerate?)
+            IconButton(
+              tooltip: l10n.assistantRegenerate,
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              color: color,
+              onPressed: regenerate,
+              icon: const Icon(Icons.refresh),
+            ),
+        ],
       ),
     );
   }
@@ -401,16 +473,29 @@ class _LookupLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final folderMatch = RegExp(r'Notes in folder "([^"]+)":')
+        .firstMatch(findings);
     final what = <(IconData, String)>[
       if (findings.contains('\nCycle') ||
           findings.startsWith('<<<NOTES\nCycle'))
         (Icons.water_drop_outlined, l10n.chatLookedCycle),
       if (findings.contains('Results for "'))
         (Icons.search, l10n.chatLookedSearch),
+      if (findings.contains('Folders:'))
+        (Icons.folder_outlined, l10n.assistantLookupFolders),
+      if (folderMatch != null)
+        (
+          Icons.folder_open_outlined,
+          l10n.assistantLookupFolder(folderMatch.group(1)!),
+        ),
       if (findings.contains('Threads:'))
         (Icons.forum_outlined, l10n.chatLookedThreads),
       if (findings.contains('Notes with '))
         (Icons.sticky_note_2_outlined, l10n.chatLookedNotes),
+      if (findings.contains('Archived:'))
+        (Icons.inventory_2_outlined, l10n.assistantLookupArchived),
+      if (findings.contains('Scheduled:'))
+        (Icons.schedule_send_outlined, l10n.assistantLookupScheduled),
       if (findings.contains('\nTags:\n'))
         (Icons.label_outline, l10n.chatLookedTags),
       if (findings.contains('\nRecurring:\n'))
