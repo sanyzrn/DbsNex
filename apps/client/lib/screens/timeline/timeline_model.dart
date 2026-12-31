@@ -493,9 +493,23 @@ class TimelineModel extends ChangeNotifier {
       for (final note in all)
         if (!gone.contains(note.id)) note,
     ];
-    if (kept.length == all.length) return;
-    _all = List.unmodifiable(kept);
-    _notes = visible(_all!);
+    // Folder Home pages loose notes independently of the library window.
+    // Patch both snapshots in the same frame, without editing the service cache.
+    final outside = folders.outside;
+    final dropOutside = outside.any((note) => gone.contains(note.id));
+    if (dropOutside) {
+      folders = FolderIndex(
+        folders.folders,
+        folders.owner,
+        List.unmodifiable(outside.where((note) => !gone.contains(note.id))),
+      );
+    }
+    if (kept.length != all.length) {
+      _all = List.unmodifiable(kept);
+      _notes = visible(_all!);
+    } else if (!dropOutside) {
+      return;
+    }
 
     _notifyOf(TimelineChange.notes);
   }

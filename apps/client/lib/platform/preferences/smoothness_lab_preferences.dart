@@ -12,7 +12,9 @@ const _kSmoothnessLoadMode = '${_kSmoothnessPrefix}load_mode';
 /// Excluded from portable backups in [NexPreferences._portablePreference].
 mixin _SmoothnessLabPreferences on _PreferencesStore {
   NexSmoothnessLabConfig get smoothnessLab => NexSmoothnessLabConfig(
-    depthEnabled: _prefs.getBool(_kSmoothnessDepthEnabled) ?? true,
+    depthEnabled:
+        _prefs.getBool(_kSmoothnessDepthEnabled) ??
+        NexSmoothnessLabConfig.defaultDepthEnabled,
     depthBlurEnabled: _prefs.getBool(_kSmoothnessDepthBlurEnabled) ?? true,
     openDurationMs:
         (_prefs.getInt(_kSmoothnessOpenDurationMs) ??

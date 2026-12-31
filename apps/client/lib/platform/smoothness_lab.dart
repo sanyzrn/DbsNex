@@ -47,7 +47,7 @@ enum NexDetailLoadMode {
 @immutable
 class NexSmoothnessLabConfig {
   const NexSmoothnessLabConfig({
-    this.depthEnabled = true,
+    this.depthEnabled = defaultDepthEnabled,
     this.depthBlurEnabled = true,
     this.openDurationMs = defaultOpenDurationMs,
     this.closeDurationMs = defaultCloseDurationMs,
@@ -55,6 +55,7 @@ class NexSmoothnessLabConfig {
     this.loadMode = NexDetailLoadMode.immediate,
   });
 
+  static const defaultDepthEnabled = false;
   static const int defaultOpenDurationMs = 260;
   static const int defaultCloseDurationMs = 180;
   static const int minDurationMs = 150;
@@ -69,7 +70,7 @@ class NexSmoothnessLabConfig {
   final NexDetailLoadMode loadMode;
 
   bool get isDefault =>
-      depthEnabled &&
+      depthEnabled == defaultDepthEnabled &&
       depthBlurEnabled &&
       openDurationMs == defaultOpenDurationMs &&
       closeDurationMs == defaultCloseDurationMs &&

@@ -1455,10 +1455,7 @@ Sure, here you go:
         of: find.byType(AiChatSheet),
         matching: find.byKey(const ValueKey('note-depth-source')),
       );
-      expect(
-        tester.widget<Transform>(assistantDepth).transform.entry(0, 0),
-        closeTo(.965, .0001),
-      );
+      expect(tester.widget<Transform>(assistantDepth).transform.entry(0, 0), 1);
     });
 
     testWidgets('the notes matching a question reach the model (W2.4)', (

@@ -24,6 +24,21 @@ void main() {
     await harness.dispose();
   });
 
+  test('folder Home drops deleted rows before the refresh arrives', () async {
+    final services = harness.services;
+    await services.changeFolder(
+      FolderChange(FolderAction.create, const HomeFolder('f', 'Folder')),
+    );
+    final note = (await services.captureText('Delete'))!;
+    await model.load();
+    final index = services.homeFolders;
+    expect(model.homeNotes.single.id, note.id);
+    model.removeNotes([note.id]);
+    expect(model.homeNotes, isEmpty);
+    expect(model.folders.folders, same(index.folders));
+    expect(index.outside.single.id, note.id);
+  });
+
   test(
     'Home seeds paging without broadcasting scrolls as library changes',
     () async {

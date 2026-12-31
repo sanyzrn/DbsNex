@@ -7,6 +7,8 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart'
+    show FolderAction, FolderChange, HomeFolder;
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -32,6 +34,71 @@ void main() {
     await h.preferences.setShowGreeting(false);
     await h.preferences.setShowDaySummary(false);
     return h;
+  }
+
+  testWidgets('List reflows across a disappearing and restored group', (
+    t,
+  ) async {
+    final h = await open(t);
+    await h.preferences.setTimelineGrid(false);
+    final survivor = (await h.services.captureText('Survivor'))!;
+    final gone = (await h.services.captureText('Pinned'))!;
+    await h.services.pinNote(gone.id);
+    await t.pumpWidget(h.app());
+    await t.pumpAndSettle();
+    double top() => t.getTopLeft(card(survivor.id)).dy;
+    final start = top();
+    await timeline(t).deleteWithUndo((await h.services.getById(gone.id))!);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 110));
+    final mid = top();
+    await t.pumpAndSettle();
+    final end = top();
+    expect(mid, inExclusiveRange(end, start));
+    await t.tap(find.text('Undo'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 110));
+    final returning = top();
+    await t.pumpAndSettle();
+    expect(returning, inExclusiveRange(end, top()));
+  });
+
+  for (final grid in [false, true]) {
+    testWidgets(
+      'folder Home reflows a surviving card on delete and Undo grid=$grid',
+      (t) async {
+        final h = await open(t);
+        await h.preferences.setTimelineGrid(grid);
+        await h.services.changeFolder(
+          FolderChange(FolderAction.create, const HomeFolder('f', 'Folder')),
+        );
+        final follower = (await h.services.captureText('Follower'))!;
+        final gone = (await h.services.captureText('Delete'))!;
+        await h.services.captureText('Keep');
+        await t.pumpWidget(h.app());
+        await t.pumpAndSettle();
+        final moving = grid
+            ? find.byKey(ValueKey('grid-${follower.id}'))
+            : card(follower.id);
+        double top() => t.getTopLeft(moving).dy;
+        final start = top();
+        await timeline(t).deleteWithUndo(gone);
+        await t.pump();
+        expect(top(), closeTo(start, 1));
+        await t.pump(const Duration(milliseconds: 120));
+        final mid = top();
+        await t.pumpAndSettle();
+        final end = top();
+        expect(mid, inExclusiveRange(end, start));
+        await t.tap(find.text('Undo'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+        final returning = top();
+        await t.pumpAndSettle();
+        expect(top(), closeTo(start, 1));
+        expect(returning, inExclusiveRange(end, start));
+      },
+    );
   }
 
   for (final grid in [false, true]) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/smoothness_lab.dart';
 import 'package:nex_client/platform/theme_presets.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/nex_dialog.dart';
@@ -58,6 +59,9 @@ void main() {
                       child: Builder(
                         builder: (context) => TextButton(
                           onPressed: () => nexShowNoteDepthSheet<void>(
+                            config: const NexSmoothnessLabConfig(
+                              depthEnabled: true,
+                            ),
                             context: context,
                             customAccent: preset == 'paper',
                             builder: (_) => ValueListenableBuilder<double>(
@@ -146,6 +150,7 @@ void main() {
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () => nexShowNoteDepthSheet<void>(
+                  config: const NexSmoothnessLabConfig(depthEnabled: true),
                   context: context,
                   builder: (_) =>
                       const SizedBox(height: 200, child: Text('Detail')),
@@ -187,6 +192,7 @@ void main() {
                   context: context,
                   builder: (context) => TextButton(
                     onPressed: () => nexShowNoteDepthSheet<void>(
+                      config: const NexSmoothnessLabConfig(depthEnabled: true),
                       context: context,
                       builder: (_) =>
                           const SizedBox(height: 220, child: Text('A detail')),
@@ -257,7 +263,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final harness = await NexTestHarness.create(
-        preferences: {'appearance.timeline_grid': grid},
+        preferences: {
+          'appearance.timeline_grid': grid,
+          'lab.smoothness.depth_enabled': true,
+        },
       );
       addTearDown(harness.dispose);
       final note = (await harness.services.captureText('A quiet afternoon'))!;
@@ -359,6 +368,7 @@ void main() {
               child: Builder(
                 builder: (context) => TextButton(
                   onPressed: () => nexShowNoteDepthSheet<void>(
+                    config: const NexSmoothnessLabConfig(depthEnabled: true),
                     context: context,
                     builder: (_) =>
                         const SizedBox(width: double.infinity, height: 500),
@@ -403,6 +413,7 @@ void main() {
               child: Builder(
                 builder: (context) => TextButton(
                   onPressed: () => nexShowNoteDepthSheet<void>(
+                    config: const NexSmoothnessLabConfig(depthEnabled: true),
                     context: context,
                     builder: (_) => const SizedBox(
                       width: double.infinity,
@@ -485,6 +496,9 @@ void main() {
                   child: Builder(
                     builder: (context) => TextButton(
                       onPressed: () => nexShowNoteDepthSheet<void>(
+                        config: const NexSmoothnessLabConfig(
+                          depthEnabled: true,
+                        ),
                         context: context,
                         customAccent: label == 'paper',
                         builder: (_) => const SizedBox(

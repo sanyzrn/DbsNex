@@ -394,6 +394,7 @@ void main() {
 
         final harness = await NexTestHarness.create(
           name: 'nex_plan_cal_',
+          preferences: {'lab.smoothness.depth_enabled': true},
           onboarded: true,
         );
         try {

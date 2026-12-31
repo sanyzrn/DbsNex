@@ -56,7 +56,7 @@ void main() {
     test('note detail defaults are faster without changing other sheets', () {
       const defaults = NexSmoothnessLabConfig();
       expect(defaults.isDefault, isTrue);
-      expect(defaults.depthEnabled, isTrue);
+      expect(defaults.depthEnabled, isFalse);
       expect(defaults.depthBlurEnabled, isTrue);
       expect(defaults.openDurationMs, 260);
       expect(defaults.closeDurationMs, 180);
@@ -75,7 +75,8 @@ void main() {
       final prefs = harness.preferences;
 
       expect(prefs.smoothnessLab.isDefault, isTrue);
-      await prefs.setSmoothnessDepthEnabled(false);
+      expect(prefs.smoothnessLab.depthEnabled, isFalse);
+      await prefs.setSmoothnessDepthEnabled(true);
       await prefs.setSmoothnessDepthBlurEnabled(false);
       await prefs.setSmoothnessOpenDurationMs(170);
       await prefs.setSmoothnessCloseDurationMs(410);
@@ -95,7 +96,7 @@ void main() {
       final reloaded = await NexPreferences.load();
       final lab = reloaded.smoothnessLab;
       expect(lab.isDefault, isFalse);
-      expect(lab.depthEnabled, isFalse);
+      expect(lab.depthEnabled, isTrue);
       expect(lab.depthBlurEnabled, isFalse);
       expect(lab.openDurationMs, 170);
       expect(lab.closeDurationMs, 410);
@@ -170,7 +171,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<ButtonStyleButton>(resetBtn).onPressed, isNull);
 
-        // Toggle blur OFF while depth is ON, then toggle depth OFF.
+        // Turn depth on independently of the default blur.
         final depthSwitch = find.byKey(
           const ValueKey('smoothness-depth-switch'),
         );
@@ -181,6 +182,9 @@ void main() {
           scrollable: listScroll,
         );
         await tester.pumpAndSettle();
+        await tester.tap(depthSwitch);
+        await tester.pumpAndSettle();
+        expect(harness.preferences.smoothnessLab.depthEnabled, isTrue);
         await tester.tap(blurSwitch);
         await tester.pumpAndSettle();
         expect(harness.preferences.smoothnessLab.depthBlurEnabled, isFalse);

@@ -77,6 +77,7 @@ class _GridMotion extends ChangeNotifier {
   NexGridRowSizing? rowSizing;
   final tiles = <_GridTileKey, _RenderGridMotionTile>{};
   final _pending = <String, bool>{};
+  final _listChanges = <String, bool>{};
   var _origins = <_GridTileKey, Offset>{};
   final _arriving = <String>{};
   var _resumedArrivals = <String, ({double opacity, double scale})>{};
@@ -160,8 +161,7 @@ class _GridMotion extends ChangeNotifier {
   void arm(Iterable<String> ids, {required bool restoring}) {
     if (!screen.mounted) return;
     final context = screen.context;
-    if (!_gridActive ||
-        screen._searching ||
+    if (screen._searching ||
         NexMotion.of(context, NexMotion.morph) == Duration.zero) {
       return;
     }
@@ -172,6 +172,7 @@ class _GridMotion extends ChangeNotifier {
 
   void reset() {
     _pending.clear();
+    _listChanges.clear();
     _archiveLayoutPending = false;
     _clock?.stop();
     _clock?.value = 1;
@@ -185,6 +186,8 @@ class _GridMotion extends ChangeNotifier {
     }
     final available = {
       for (final note in screen._model.all ?? const <Note>[]) note.id,
+      if (screen._model.groupedHome)
+        for (final note in screen._model.homeNotes) note.id,
     };
     final changed = <String, bool>{
       for (final entry in _pending.entries)
@@ -201,8 +204,44 @@ class _GridMotion extends ChangeNotifier {
     for (final id in changed.keys) {
       _pending.remove(id);
     }
+    if (!_gridActive && archive.isEmpty) {
+      _listChanges.addAll(changed);
+      return;
+    }
     _animateChanges({...changed, ...archive}, collection: archive.isNotEmpty);
     if (archive.isNotEmpty && !screen._searching) _archiveLayoutPending = true;
+  }
+
+  // The list sliver handles ordinary row edits. It cannot animate its own
+  // disappearance, and an Undo at the end of a run looks like silent paging.
+  // Use the shared collection transition only at those boundaries.
+  void reflowList(List<_NoteGroup>? before, List<_NoteGroup> after) {
+    if (_listChanges.isEmpty) return;
+    final changes = Map.of(_listChanges);
+    _listChanges.clear();
+    if (_gridActive ||
+        before == null ||
+        before.isEmpty ||
+        after.isEmpty ||
+        screen._searching)
+      return;
+    final removedRun = before.any(
+      (g) =>
+          g.complete &&
+          g.count > 0 &&
+          g.folders.isEmpty &&
+          g.notes.every((n) => changes[n.id] == false),
+    );
+    final restoredTail = after.any(
+      (g) =>
+          g.complete &&
+          g.notes.isNotEmpty &&
+          !g.folders.containsKey(g.count - 1) &&
+          changes[g.notes.last.id] == true,
+    );
+    if (!removedRun && !restoredTail) return;
+    _animateChanges(changes, before: before, collection: true);
+    _archiveLayoutPending = true;
   }
 
   /// The original tiles leave like a delete, while the pinned copies have
@@ -296,8 +335,8 @@ class _GridMotion extends ChangeNotifier {
       for (final group
           in before ?? screen._rowsCache._groups ?? const <_NoteGroup>[]) {
         if (group.complete &&
-            group.notes.isNotEmpty &&
-            group.notes.every((n) => changed[n.id] == false)) {
+            group.count > 0 &&
+            group.noteIndices.keys.every((id) => changed[id] == false)) {
           emptiedGroups.add(group.key);
         }
       }
