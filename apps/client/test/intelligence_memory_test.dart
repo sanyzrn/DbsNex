@@ -133,7 +133,7 @@ void main() {
     );
 
     testWidgets(
-      '$locale Intelligence gates its three options; Security keeps disclosures',
+      '$locale AI options are gated; Recap and disclosures stay available',
       (tester) async {
         final h = await NexTestHarness.create();
         addTearDown(h.dispose);
@@ -171,14 +171,13 @@ void main() {
               )
               .first,
         );
-        for (final title in [
-          l10n.assistant,
-          l10n.briefTitle,
-          l10n.memoryTitle,
-        ]) {
+        for (final title in [l10n.assistant, l10n.memoryTitle]) {
           expect(row(title).enabled, isFalse);
           expect(row(title).onTap, isNull);
         }
+        // Recap can generate a local report without an AI provider.
+        expect(row(l10n.briefTitle).enabled, isTrue);
+        expect(row(l10n.briefTitle).onTap, isNotNull);
         await h.preferences.setAiEnabled(true);
         await tester.pumpAndSettle();
         for (final title in [
