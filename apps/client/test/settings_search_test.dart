@@ -48,6 +48,25 @@ void main() {
 
   Finder searchField() => find.byType(TextField).first;
 
+  for (final (locale, title, query) in [
+    ('en', 'Device sync beta', 'text sync'),
+    ('fa', 'همگام‌سازی آزمایشی دستگاه‌ها', 'جفت‌سازی'),
+  ]) {
+    testWidgets('paused device sync is not offered in $locale', (tester) async {
+      await open(tester, locale: locale);
+      await tester.enterText(searchField(), query);
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsNothing);
+      await tester.enterText(searchField(), '');
+      await tester.pumpAndSettle();
+      final data = find.byKey(const ValueKey('settings-category-data'));
+      await tester.ensureVisible(data);
+      await tester.tap(data);
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsNothing);
+    });
+  }
+
   for (final locale in ['en', 'fa']) {
     testWidgets('flick previews and hold choices in $locale', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =

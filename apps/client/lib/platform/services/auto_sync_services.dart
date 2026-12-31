@@ -293,7 +293,8 @@ extension NexAutoSyncServices on NexServices {
   }
 
   Future<void> unlinkTextSyncServer() async {
-    if (_closed ||
+    if (!nexTextSyncBetaAvailable ||
+        _closed ||
         textSyncConnected ||
         _pairingTextSync ||
         _disconnectingTextSync) {

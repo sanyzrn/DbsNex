@@ -456,7 +456,7 @@ class NexPreferences extends _PreferencesStore
       const FlutterSecureStorage(aOptions: AndroidOptions(resetOnError: false)),
     );
     await preferences._migrateAndHydrateApiKeys();
-    if (nexTextSyncBetaAvailable) await preferences._loadTextSyncPairing();
+    if (nexTextSyncStorageAvailable) await preferences._loadTextSyncPairing();
     return preferences;
   }
 
