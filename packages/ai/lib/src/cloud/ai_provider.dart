@@ -947,6 +947,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     if (pending == null) return null;
     try {
       final reply = await pending.timeout(_localBudget);
+      _lastCallAnswered = true;
       final text =
           (preserveMarkup
               ? reply.content.trim()
@@ -982,6 +983,21 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
   }
 
   bool lastReplyTruncated = false;
+
+  /// Whether [digest]'s last reply was clean model silence: a request that
+  /// reached the model, completed normally (not filtered or truncated), and
+  /// returned no text. Read before closing the adapter.
+  bool get saidNothing => _saidNothing;
+  bool _saidNothing = false;
+  bool _lastCallAnswered = false;
+
+  void _noteReply(String? reply) {
+    _saidNothing =
+        _lastCallAnswered &&
+        !lastReplyTruncated &&
+        (reply == null || reply.trim().isEmpty);
+  }
+
   Object? _lastFinishReason;
 
   /// Generous on purpose. A free tier can take the better part of a minute to
@@ -1200,6 +1216,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     double? videoFps,
   }) async {
     lastReplyTruncated = false;
+    _lastCallAnswered = false;
     if (!config.isUsable) {
       // No provider. If a model is on the phone this still has an answer —
       // unless the request carries an image, which is the one thing the local
@@ -1348,6 +1365,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
         return null;
       }
       _lastFailure = null;
+      _lastCallAnswered = true;
       return _extractText(
         _bodyText(response),
         requireComplete: requireComplete,
@@ -1431,22 +1449,38 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       AiWireFormat.anthropic => const {'end_turn', 'stop_sequence'},
       AiWireFormat.gemini => const {'STOP'},
     };
-    // Filtering, paused turns and continuation chunks can carry text too.
-    // None is a complete replacement for the person's original. Older
-    // compatible gateways that omit finish metadata remain supported.
-    if (requireComplete && reason != null && !completed.contains(reason)) {
-      lastReplyTruncated = const {
-        'length',
-        'max_tokens',
-        'MAX_TOKENS',
-        'model_context_window_exceeded',
-        'CONTINUATION',
-      }.contains(reason);
-      _lastFailure = (
-        status: 0,
-        message: 'Incomplete AI response: generation did not finish normally.',
-      );
-      return null;
+    const truncatedReasons = {
+      'length',
+      'max_tokens',
+      'MAX_TOKENS',
+      'model_context_window_exceeded',
+      'CONTINUATION',
+    };
+    const blockedReasons = {
+      'content_filter',
+      'SAFETY',
+      'RECITATION',
+      'PROHIBITED_CONTENT',
+      'BLOCKLIST',
+      'SPII',
+    };
+    // Even when requireComplete is false (such as ambient Recap), a truncated
+    // or safety-blocked response must never be mistaken for intentional silence.
+    if (reason != null && !completed.contains(reason)) {
+      if (truncatedReasons.contains(reason)) {
+        lastReplyTruncated = true;
+        _lastCallAnswered = false;
+      } else if (blockedReasons.contains(reason)) {
+        _lastCallAnswered = false;
+      }
+      if (requireComplete) {
+        _lastFailure = (
+          status: 0,
+          message:
+              'Incomplete AI response: generation did not finish normally.',
+        );
+        return null;
+      }
     }
     String? answer(String text) => preserveMarkup
         ? (text.trim().isEmpty ? null : text.trim())
@@ -1885,7 +1919,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
   static const _briefLabelsRule =
       'The labels in those lines — DUE, overdue, was, in, days, ago, today, '
       'tomorrow, yesterday, next, text, checklist, left, done, every, '
-      'reminder — are markers for you, not words to copy: never write them, '
+      'repeats, answered, files, reminder — are markers for you, not words to copy: never write them, '
       'and say what they mean in the language of your reply.';
 
   /// What a DUE line is, said once for every brief prompt.
@@ -1914,7 +1948,16 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       '"by Friday" — is the deadline, and the DUE time is only when they will '
       'be reminded. A line whose first column says "reminder in 9 days" has a '
       'reminder set for later. Never suggest setting a reminder for a DUE '
-      'line or for one that already has a reminder.';
+      'line or for one that already has a reminder. '
+      'A line with "repeats daily" or "repeats weekly" is a standing reminder '
+      'that comes back on its own: when its status is DUE TODAY or DUE SOON, '
+      'the time is its next ring, never late or missed; when its status is '
+      'OVERDUE, only today\'s ring passed unanswered — mention today\'s slip '
+      'and never suggest setting a repeat. '
+      'A line saying "reminder answered today" is already handled for today: '
+      'do not call it pending or suggest setting a reminder. '
+      'A "+N files" marker in the middle column means N extra attached files '
+      'or photos are on that note.';
 
   /// Today's date, said to the model so that "tomorrow" in a note written
   /// two days ago can be read as the day before yesterday.
@@ -2018,6 +2061,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     int lines = 3,
     Duration? timeout,
     NexBriefStyle style = NexBriefStyle.assistant,
+    NexBriefLength? length,
     String instruction = '',
     String written = '',
     String statusLedger = '',
@@ -2026,6 +2070,13 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
   }) => NexDisclosureLog.about(() async {
     if (!canAnswerText || recentNotesText.trim().isEmpty) return null;
     final today = briefToday(now ?? DateTime.now());
+    final resolvedLength =
+        length ??
+        ((lines <= 2 || words <= 12)
+            ? NexBriefLength.short
+            : (lines >= 6 || words >= 22)
+            ? NexBriefLength.long
+            : NexBriefLength.medium);
     if (style != NexBriefStyle.assistant) {
       return _sideBrief(
         recentNotesText,
@@ -2040,6 +2091,40 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
         includesHabits: includesHabits,
       );
     }
+    final shapeRule = switch (resolvedLength) {
+      NexBriefLength.short =>
+        'Short triage mode: surface only the 1–2 most urgent or immediate '
+            'items right now in crisp phrases of up to $words words each. '
+            'Skip secondary themes and background commentary. ',
+      NexBriefLength.medium =>
+        'Balanced overview mode: One thing per line, each beginning with a '
+            'single emoji and a concise sentence (up to $words words). '
+            'Reminders first, then what is unfinished and distinct active '
+            'topics or decisions — never spend multiple lines on one narrow '
+            'topic while ignoring other active areas. One line may be '
+            'something you noticed (a clash, duplicate, or neglected list), '
+            'and never manufacture an observation. A note with no DUE and no '
+            'reminder whose text names a future date deserves a line — '
+            'suggest a reminder for it — and for a recent plan, say where '
+            'they left off. A plain record (link, receipt, quote) is not '
+            'worth a line by itself. ',
+      NexBriefLength.long =>
+        'Comprehensive briefing mode: One thing per line, each beginning '
+            'with a single emoji and up to about $words words (two short '
+            'clauses or sentences allowed): state what it is, and why it '
+            'matters now or what the next step is, or how it connects to '
+            'related notes. Reminders first, then what is unfinished, then '
+            'all active areas of the library in a balanced way (use topic '
+            'clusters in the ledger when present), grouping related notes '
+            'under their theme rather than listing them one by one. One line '
+            'may be something you noticed — a clash, long-overdue item worth '
+            'moving or dropping, or stagnant checklist — and never '
+            'manufacture an observation. A note with no DUE and no reminder '
+            'whose text names an upcoming date deserves a line (suggest a '
+            'reminder for it), and for an open plan say where they left off. '
+            'A plain record (link, receipt, quote) is not worth a line by '
+            'itself. ',
+    };
     final reply = await _complete(
       '${outputLanguage.leadRule} '
       '$_briefCoverageRule '
@@ -2048,87 +2133,32 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'their recent notes, ongoing plans, decisions and reminders, in the '
       'order they matter. Important note content does not need a reminder '
       'or an unfinished checkbox to deserve a line. '
-      // The shape is described rather than left to be inferred: these lines
-      // are abbreviated to save tokens, and an abbreviation a model has to
-      // guess at is one it will eventually guess wrong.
-      'Each line you are given is one note, written as `when | kind | text`. '
+      'Each line is `when | kind | text`. '
       '$_briefDueKey The rest are newest first. On a '
       'checklist, "3/5 left" means three of its five items are still '
       'unticked. A middle column reading "every month", "every 2h" and so on '
-      'is a standing commitment rather than a note — a bill, a renewal, a '
-      'tablet — and "3 of 7 today" is how many times it has been done today. '
-      'Describe the specific item: "the rent is due on Friday", not '
-      '"you have a monthly commitment". '
+      'is a standing commitment — a bill, a renewal, a tablet — and "3 of 7 '
+      'today" is how many times it has been done today. Name the real item, '
+      'not its category. '
       '$_briefTagsKey '
       '$_briefLabelsRule '
       '$_briefStatusRule '
       '${statusLedger.trim().isEmpty ? '' : '${statusLedger.trim()}\n'}'
       '$today '
-      'Answer with at most $lines lines. One thing per line, each beginning '
-      'with a single emoji that fits it, then '
-      '${words > 16 ? 'one or two sentences of up to about $words words: what '
-                'it is, and why it matters now or what the next step is' : 'a short sentence'}. '
-      'Reminders first, then what is unfinished and anything '
-      'worth being reminded of. Say what to do where there is something to '
-      'do: "Call the plumber — overdue by two days", not "you have an '
-      'overdue reminder". Name the real things, not the categories they '
-      'belong to — "the cooler and the plane tickets", not "errands and '
-      'travel plans". '
-      // The half this used to forbid outright, and the reason the recap read
-      // as a list of what somebody already knew. "No advice" is the right
-      // rule about facts and the wrong rule about relationships: the model
-      // sees the whole set at once, which is the one thing the reader does
-      // not, and a clash between two of these lines is invisible from inside
-      // either of them.
-      'One of your lines may be something you noticed rather than something '
-      'on the list. Worth noticing: two things due within an hour of each '
-      'other, a reminder overdue so long it is worth moving or dropping, the '
-      'same task written twice, a standing commitment usually done by now '
-      'that is not, a checklist nothing has been ticked on in a week. '
-      'Explain what it means — "the dentist and the school run are '
-      'both at 3" — and put it where it belongs in the order, not always '
-      'last. '
-      // What the lines kept for recent notes are for. Without these the
-      // model was told only about what is waiting, and passed over the plan
-      // written an hour ago as if it were not there.
-      'Two more things are worth a line, after what is overdue or due. A '
-      'note with no DUE and no reminder whose text names a day or a time that '
-      'is still ahead — "tomorrow", "on the 14th", "Friday at 5" — counted from when '
-      'the note was written, not from today: say what it is and suggest a '
-      'reminder for it. And what they were in the middle of: if a note from '
-      'today or yesterday is a plan, an idea or a half-made list, say where '
-      'they left off. A note that is only a record — a saved link, a '
-      'receipt, a quote — is not worth a line by itself. '
-      'Fewer lines when there is less useful content: if only one meaningful '
-      'item exists across the notes and optional habits, answer with one '
-      'line. A lack of due reminders does not make recent notes unimportant. '
-      'Never pad to the limit, and never manufacture an '
-      'observation to fill one — if nothing about the set is worth saying, '
-      'say nothing about the set. '
-      // Sharpened, not relaxed. The rule that matters is about facts and it
-      // is the same rule as before: a wrong claim that something is due
-      // tomorrow is a missed appointment. What changed is that it now says
-      // which half it governs — "never state anything that is not in the
-      // lines" also forbade "these two are at the same time", which is not a
-      // new fact but two old ones read together.
-      'Every fact must come from the lines you were given: no invented dates, '
-      'times, tasks or names. Reading two lines together is not inventing; '
-      'asserting a third thing is. If you are not certain two lines really do '
-      'clash, leave it out. '
+      'Answer with at most $lines lines. $shapeRule'
+      'Fewer lines when there is less useful content; never pad or invent an '
+      'observation. Every fact must come from the lines you were given: no '
+      'invented dates, times, tasks or names. Reading two lines together is '
+      'not inventing; asserting a third thing is. '
       'No preamble, no heading, no bullet or number in front of a line, no '
       'quotes, no markdown. One emoji per line and never more. Write in one '
       'language only. '
       'Reply with the lines only. ${outputLanguage.promptRule}',
       recentNotesText,
-      // Room for the whole budget and then some, because a reply cut off by
-      // the token ceiling ends mid-word and the tidier cannot tell that from
-      // a model that simply stopped.
       maxTokens: unlimitedSummary ? null : _briefTokens(lines, words, 200),
       timeout: timeout,
     );
-    // Line-aware, unlike the word clamp this replaced: that one collapsed
-    // every run of whitespace in the reply, newlines included, which turned
-    // a list back into the paragraph it was asked not to be.
+    _noteReply(reply);
     return _plausible(
       nexTidyBrief(
         cleanDecorativeReply(reply),
@@ -2258,6 +2288,11 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'Answer with at most $budget '
       '${budget == 1 ? 'line' : 'lines'}, beginning with a single emoji that '
       'fits. '
+      '${words <= 12
+          ? 'Keep it crisp and punchy (at most $words words). '
+          : words > 16
+          ? 'You have up to $words words: briefly explain why it matters, what it connects across notes, or what it unblocks. '
+          : ''}'
       // The escape hatch, and it is not a formality: on a quiet, tidy day
       // there is genuinely no observation to make, and a manufactured one is
       // worse than none — it is the line that teaches people to stop reading
@@ -2278,6 +2313,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       maxTokens: unlimitedSummary ? null : _briefTokens(budget, words, 120),
       timeout: timeout,
     );
+    _noteReply(reply);
     return _plausible(
       nexTidyBrief(
         cleanDecorativeReply(reply),

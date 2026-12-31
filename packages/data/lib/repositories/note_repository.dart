@@ -173,15 +173,45 @@ class SqliteNoteRepository implements NoteRepository {
         args: <Object?>[],
         limit: 120,
       ),
+      // Recent thoughts with words of their own feed the Daily Nudge's
+      // optional idea line; without these it could only see reminders and
+      // checklists.
+      (
+        where:
+            "due_at IS NULL AND type != 'checklist' AND updated_at >= ? "
+            "AND length(trim(coalesce(title, '') || coalesce(content, '') || "
+            "coalesce(caption, ''))) > 0",
+        order: 'updated_at DESC, id',
+        args: <Object?>[
+          now.subtract(const Duration(days: 7)).toIso8601String(),
+        ],
+        limit: 12,
+      ),
+      (
+        where:
+            "due_at IS NULL AND type != 'checklist' AND pinned_at IS NOT NULL "
+            "AND length(trim(coalesce(title, '') || coalesce(content, '') || "
+            "coalesce(caption, ''))) > 0",
+        order: 'pinned_at DESC, id',
+        args: <Object?>[],
+        limit: 5,
+      ),
     ];
+    // Keep notes whose set-aside window expires within the 32-day plan so the
+    // planner can surface them on their return day; per-day attention still
+    // excludes them on days before return.
+    final returnHorizonIso = now
+        .add(const Duration(days: 33))
+        .toIso8601String();
     for (final category in categories) {
       for (final row in db.select(
         'SELECT * FROM notes WHERE deleted_at IS NULL '
-        'AND (set_aside_at IS NULL OR set_aside_until IS NOT NULL) '
+        'AND (set_aside_at IS NULL OR '
+        '(set_aside_until IS NOT NULL AND set_aside_until <= ?)) '
         'AND scheduled_until IS NULL '
         'AND (${category.where}) ORDER BY ${category.order}'
         '${category.limit < 0 ? '' : ' LIMIT ${category.limit}'}',
-        category.args,
+        [returnHorizonIso, ...category.args],
       )) {
         final note = Note.fromRow(row);
         candidates[note.id] = note;
@@ -237,7 +267,7 @@ class SqliteNoteRepository implements NoteRepository {
   static const nudgeMemoriesSql =
       'SELECT * FROM notes INDEXED BY idx_notes_created_at '
       'WHERE created_at >= ? AND created_at < ? '
-      'AND deleted_at IS NULL AND set_aside_at IS NULL '
+      'AND deleted_at IS NULL AND $_notSetAside '
       'AND scheduled_until IS NULL '
       "AND type IN ('text', 'photo', 'voice') "
       "AND length(trim(coalesce(title, '') || coalesce(content, '') || "
@@ -245,6 +275,7 @@ class SqliteNoteRepository implements NoteRepository {
       "ORDER BY length(coalesce(content, '')) DESC LIMIT 2";
 
   List<Note> _nudgeMemories(DateTime now) {
+    final nowIso = now.toUtc().toIso8601String();
     final statement = db.prepare(nudgeMemoriesSql);
     try {
       final found = <Note>[];
@@ -261,6 +292,7 @@ class SqliteNoteRepository implements NoteRepository {
           for (final row in statement.select([
             from.toUtc().toIso8601String(),
             to.toUtc().toIso8601String(),
+            nowIso,
           ])) {
             found.add(Note.fromRow(row));
           }
@@ -2865,11 +2897,9 @@ SELECT n.* FROM plan_ids JOIN notes n USING (id)
   /// same terms the timeline uses.
   @override
   List<Note> listBriefCandidates() {
-    final nowIso = DateTime.now().toUtc().toIso8601String();
-    final recentIso = DateTime.now()
-        .toUtc()
-        .subtract(const Duration(days: 7))
-        .toIso8601String();
+    final now = _now().toUtc();
+    final nowIso = now.toIso8601String();
+    final recentIso = now.subtract(const Duration(days: 7)).toIso8601String();
     // Deduplicate narrow keys, not entire notes (including long bodies).
     // The recent range and the newest 200 share the same index. Preserve
     // the timeline scan order for equal timestamps at the pool boundary.
@@ -2882,6 +2912,12 @@ SELECT * FROM notes WHERE rowid IN (
   SELECT rowid FROM notes WHERE type = 'checklist' AND $live
   UNION ALL
   SELECT rowid FROM notes WHERE updated_at >= ? AND $live
+  UNION ALL
+  SELECT * FROM (
+    SELECT rowid FROM notes WHERE pinned_at IS NOT NULL AND $live
+    ORDER BY pinned_at DESC
+    LIMIT 20
+  )
   UNION ALL
   SELECT * FROM (
     SELECT rowid FROM notes WHERE $live
@@ -2898,6 +2934,8 @@ ORDER BY (due_at IS NULL), due_at ASC, updated_at DESC, id
         nowIso,
         nowIso,
         recentIso,
+        nowIso,
+        nowIso,
         nowIso,
         nowIso,
         nowIso,

@@ -25,6 +25,7 @@ import '../widgets/nex_dialog.dart';
 import '../widgets/nex_banner.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/nex_time_picker.dart';
+import '../widgets/nudge_preview_sheet.dart';
 import '../widgets/swipe_actions.dart';
 import '../widgets/tag_color_picker.dart';
 
@@ -480,6 +481,20 @@ class SettingsSheet extends StatelessWidget {
             onChanged: (next) =>
                 unawaited(preferences.setDailyNudgeMemories(next)),
           ),
+        if (preferences.dailyNudge)
+          _Row(
+            key: const ValueKey('nudge-preview-row'),
+            icon: Icons.visibility_outlined,
+            title: l10n.nudgePreviewTitle,
+            value: l10n.nudgePreviewSubtitle,
+            onTap: () => unawaited(
+              nexShowNudgePreviewSheet(
+                context,
+                services: services,
+                preferences: preferences,
+              ),
+            ),
+          ),
         // Sound, vibration and importance live on the OS side of the line —
         // see [NexNotificationSettings] for why an in-app picker would only
         // pretend to work — so these two rows are doors to the right screen
@@ -578,7 +593,6 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.article_outlined,
           title: l10n.briefTitle,
-          enabled: preferences.aiEnabled,
           keywords: 'smart summary brief tokens greeting خلاصه هوشمند توکن',
           value: !preferences.showDaySummary
               ? l10n.intelligenceOff

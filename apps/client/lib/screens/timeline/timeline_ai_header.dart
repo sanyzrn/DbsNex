@@ -525,6 +525,7 @@ extension _TimelineAiHeader on TimelineScreenState {
         notes ?? _model.all ?? _model.notes,
         commitments: _model.commitments,
         forFingerprint: forFingerprint,
+        depth: nexRecapDepthFor(widget.preferences.briefLength),
       );
 
   /// The screen used to seed `notes` synchronously from the repository. The
@@ -571,7 +572,11 @@ extension _TimelineAiHeader on TimelineScreenState {
 
   String _notesOnlyBrief() {
     final lines = nexBriefReportLines(
-      nexBriefFacts(_briefLibrary(), commitments: _model.commitments),
+      nexBriefFacts(
+        _briefLibrary(),
+        commitments: _model.commitments,
+        horizon: nexRecapDepthFor(widget.preferences.briefLength).horizon,
+      ),
       AppLocalizations.of(context),
       maxLines: widget.preferences.briefLength.lines,
       maxWords: widget.preferences.briefLength.words,

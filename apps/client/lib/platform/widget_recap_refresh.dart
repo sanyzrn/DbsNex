@@ -58,6 +58,7 @@ Future<void> runWidgetRecapJob({
     final l10n = await AppLocalizations.delegate.load(locale);
     final material = await GlobalMaterialLocalizations.delegate.load(locale);
     final now = DateTime.now();
+    var widgetSaidNothing = false;
     final recap = await nexBuildWidgetRecap(
       notes: inputs.notes,
       commitments: inputs.commitments,
@@ -74,6 +75,7 @@ Future<void> runWidgetRecapJob({
       ),
       style: style,
       length: prefs.briefLength,
+      saidNothing: () => widgetSaidNothing,
       request: (draft) async {
         if (await _channel.invokeMethod<bool>('allowed') != true) return null;
         final outputLanguage = prefs.aiOutputLanguage;
@@ -90,17 +92,20 @@ Future<void> runWidgetRecapJob({
         );
         try {
           NexDisclosureLog.configure(dir);
-          return await NexDisclosureLog.about(
+          final depth = nexRecapDepthFor(prefs.briefLength);
+          final reply = await NexDisclosureLog.about(
             notes: nexRecapNoteIds(
               inputs.notes,
               commitments: inputs.commitments,
               now: now,
+              depth: depth,
             ),
             () => adapter.digest(
               draft.source,
               includesHabits: inputs.habits.source.isNotEmpty,
               lines: draft.lines,
               style: style,
+              length: prefs.briefLength,
               instruction: prefs.briefInstruction,
               written: draft.written,
               statusLedger: draft.statusLedger,
@@ -109,6 +114,8 @@ Future<void> runWidgetRecapJob({
               timeout: const Duration(seconds: 70),
             ),
           );
+          widgetSaidNothing = adapter.saidNothing;
+          return reply;
         } finally {
           adapter.close();
         }
@@ -155,8 +162,15 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
   required NexBriefStyle style,
   required NexBriefLength length,
   required Future<String?> Function(NexWidgetRecapDraft) request,
+  bool Function()? saidNothing,
 }) async {
-  final notesSource = nexRecapSource(notes, commitments: commitments, now: now);
+  final depth = nexRecapDepthFor(length);
+  final notesSource = nexRecapSource(
+    notes,
+    commitments: commitments,
+    now: now,
+    depth: depth,
+  );
   final source = [
     notesSource,
     habits.source,
@@ -165,6 +179,7 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
     notes,
     commitments: commitments,
     now: now,
+    horizon: depth.horizon,
     semanticPairs: semanticPairs,
   );
   final midnight = DateTime(now.year, now.month, now.day + 1);
@@ -178,7 +193,12 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
   final writtenBudget = style.usesModel ? (lines - 1).clamp(1, lines) : lines;
   final noteLines = style.statesFacts
       ? nexBriefReportLines(
-          nexBriefFacts(notes, commitments: commitments, now: now),
+          nexBriefFacts(
+            notes,
+            commitments: commitments,
+            now: now,
+            horizon: depth.horizon,
+          ),
           l10n,
           maxLines: writtenBudget,
           maxWords: length.words,
@@ -205,17 +225,26 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
       source: source,
       notesSource: notesSource,
       written: written,
-      statusLedger: nexAttentionLedger(attention),
+      statusLedger: nexAttentionLedger(
+        attention,
+        budget: depth.ledgerBudget,
+        includeSubjects: depth == NexRecapDepth.long,
+      ),
       lines: lines,
     )),
   );
-  if (answer == null ||
-      answer.trim().isEmpty ||
-      nexAttentionViolations(answer, attention).isNotEmpty) {
+  if (answer == null || answer.trim().isEmpty) {
+    if (saidNothing?.call() == true && written.isNotEmpty) {
+      return (text: written, validUntil: validUntil);
+    }
     return null;
   }
+  if (nexAttentionViolations(answer, attention).isNotEmpty) return null;
+  if (nexBriefSaysNothing(answer)) {
+    return written.isNotEmpty ? (text: written, validUntil: validUntil) : null;
+  }
   return (
-    text: [if (written.isNotEmpty) written, answer].join('\n'),
+    text: nexJoinBrief(written, answer, maxLines: length.lines),
     validUntil: validUntil,
   );
 }
@@ -228,18 +257,31 @@ class _RecapInputs {
   final List<({String a, String b})> semanticPairs;
 
   bool sameAs(_RecapInputs other) {
-    final revisions = {
-      for (final note in notes) note.id: (note.rev, note.updatedAt),
-    };
+    Object noteKey(Note note) => (
+      note.rev,
+      note.updatedAt,
+      note.dueAt,
+      note.dueRepeat,
+      note.reminderAckedAt,
+      note.setAsideAt,
+      note.setAsideUntil,
+    );
+    Object commitmentKey(NexCommitment item) => (
+      item.rev,
+      item.updatedAt,
+      item.dueAt,
+      item.paused,
+      item.lastMetAt,
+      item.metToday,
+    );
+    final revisions = {for (final note in notes) note.id: noteKey(note)};
     final recurring = {
-      for (final item in commitments) item.id: (item.rev, item.updatedAt),
+      for (final item in commitments) item.id: commitmentKey(item),
     };
     return other.notes.length == revisions.length &&
-        other.notes.every((n) => revisions[n.id] == (n.rev, n.updatedAt)) &&
+        other.notes.every((n) => revisions[n.id] == noteKey(n)) &&
         other.commitments.length == recurring.length &&
-        other.commitments.every(
-          (c) => recurring[c.id] == (c.rev, c.updatedAt),
-        ) &&
+        other.commitments.every((c) => recurring[c.id] == commitmentKey(c)) &&
         other.habits.source == habits.source;
   }
 }

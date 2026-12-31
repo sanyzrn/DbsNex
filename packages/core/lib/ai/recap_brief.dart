@@ -91,12 +91,136 @@ bool _isHeading(String line, {required bool wrapped}) {
 
 /// Cuts one line to [maxWords], preferring to stop where a sentence does.
 String _clampWords(String line, int maxWords) {
-  final words = line.split(' ');
+  final words = line.split(RegExp(r'[\s\u00A0]+'));
   if (words.length <= maxWords) return line;
   final cut = words.take(maxWords).join(' ');
   final stop = cut.lastIndexOf(RegExp(r'[.!?…؟۔]'));
   if (stop > cut.length ~/ 2) return cut.substring(0, stop + 1);
   return '$cut…';
+}
+
+final _saysNothingEn = RegExp(
+  r'^(?:today |right now |at the moment )?(?:there is |theres |i have |i )?'
+  r'(?:(?:nothing|no) (?:to (?:add|report|say|mention|note|flag|share)|'
+  r'worth (?:mentioning|noting|adding|saying|reporting|flagging|a line|sharing)|'
+  r'(?:very )?(?:special|new|notable|significant|further|overdue|due|urgent|'
+  r'pending|waiting|scheduled)|stands? out|here|else)|'
+  r'no (?:observations?|notes|insights?|comments?)(?: to (?:add|report|share))?|'
+  r'all (?:is )?(?:quiet|clear|good|caught up)|quiet day|'
+  r"(?:you(?:'re| re| are) )?all caught up|"
+  r"(?:everything(?:'s| s| is) )(?:done|finished)|"
+  r'(?:its |it is )?a quiet (?:day|one))\b',
+  caseSensitive: false,
+);
+final _saysNothingFa = RegExp(
+  r'^(?:امروز |الان |در حال حاضر )?(?:هیچ )?'
+  r'(?:چیزی|چیز (?:خاصی|قابل توجهی|جدیدی|نوی|جالبی|مهمی|ارزشمندی)|'
+  r'نکته (?:ای|خاصی|قابل توجهی|جدیدی|جالبی|مهمی|نوی)|'
+  r'موردی|مورد (?:خاصی|قابل توجهی|جدیدی|جالبی)|کار (?:خاصی|جدیدی|قابل توجهی)|'
+  r'یادداشت (?:خاصی|قابل توجهی)) ?'
+  r'(?:برای (?:افزودن|گفتن|ذکر|گزارش|نوشتن|یادآوری|مشاهده|اشاره) )?'
+  r'(?:وجود ندارد|نیست)|'
+  r'^چیزی نیست|^هیچ (?:چیزی|نکته ای|موردی) |'
+  r'^(?:امروز )?(?:همه چیز|هر چیز|اوضاع) (?:عادی|آرام|مرتب|روبه راه) (?:است|هست|هستند)|'
+  r'^(?:امروز )?(?:کاری|کار فوری|یادآوری|یادآور|موعدی|کار عقب افتاده ای) (?:نداری|ندارید)|'
+  r'^(?:امروز )?(?:روز )?(?:آرام|ساکت|بی خاصیت|عادی) (?:است|هست|بود)',
+);
+final _foldedAway = RegExp(r'[\u200e\u200f\u2066-\u2069]');
+final _notWord = RegExp(r'[^\p{L}\p{N}\s]', unicode: true);
+final _leadingEmoji = RegExp(
+  r'^\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*\s*',
+  unicode: true,
+);
+final _briefLineKey = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+String _briefKey(String line) => line
+    .toLowerCase()
+    .replaceAll('ي', 'ی')
+    .replaceAll('ك', 'ک')
+    .replaceAll(_foldedAway, '')
+    .replaceAll('\u200c', ' ')
+    .replaceAll(_briefLineKey, ' ')
+    .trim();
+
+Set<String> _briefTokens(String key) => {
+  for (final word in key.split(' '))
+    if (word.length >= 3) word,
+};
+
+/// Whether [reply] is a model saying, in words, that it has nothing to add.
+///
+/// One short line only. Always call after checking `nexAttentionViolations`,
+/// never before it — "nothing is overdue" when something is overdue is a
+/// contradiction first and silence only when the ledger agrees.
+bool nexBriefSaysNothing(String reply) {
+  final lines = [
+    for (final line in reply.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+  if (lines.length != 1) return false;
+  var line = lines.single.replaceFirst(_leadingEmoji, '');
+  line = line
+      .toLowerCase()
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll(_foldedAway, '')
+      .replaceAll('\u200c', ' ')
+      .replaceAll(_notWord, ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (line.isEmpty || line.split(' ').length > 9) return false;
+  return _saysNothingEn.hasMatch(line) || _saysNothingFa.hasMatch(line);
+}
+
+/// Joins the facts the app wrote with the model's extra lines, dropping any
+/// model line that repeats a written fact or an earlier model line.
+///
+/// Written facts stay in order and untouched. Model lines matching an existing
+/// normalized key, or whose meaningful tokens are a near-subset (`>= 85%`
+/// overlap with at most one new token) of a single written or kept line, are
+/// dropped. When [maxLines] is supplied, the combined output is capped there.
+String nexJoinBrief(String written, String answer, {int? maxLines}) {
+  final facts = [
+    for (final raw in written.split('\n'))
+      if (raw.trim().isNotEmpty) raw.trim(),
+  ];
+  final cappedFacts = maxLines == null ? facts : facts.take(maxLines).toList();
+  final seenKeys = <String>{};
+  final seenTokenSets = <Set<String>>[];
+  for (final line in cappedFacts) {
+    final key = _briefKey(line);
+    if (key.isNotEmpty) {
+      seenKeys.add(key);
+      seenTokenSets.add(_briefTokens(key));
+    }
+  }
+  final kept = [...cappedFacts];
+
+  bool isDuplicate(String key, Set<String> tokens) {
+    if (seenKeys.contains(key)) return true;
+    if (tokens.length < 3) return false;
+    for (final existing in seenTokenSets) {
+      if (existing.isEmpty) continue;
+      final shared = tokens.where(existing.contains).length;
+      final fresh = tokens.length - shared;
+      if (fresh <= 1 && shared / tokens.length >= 0.85) return true;
+    }
+    return false;
+  }
+
+  for (final raw in answer.split('\n')) {
+    if (maxLines != null && kept.length >= maxLines) break;
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    final key = _briefKey(line);
+    if (key.isEmpty) continue;
+    final tokens = _briefTokens(key);
+    if (isDuplicate(key, tokens)) continue;
+    seenKeys.add(key);
+    seenTokenSets.add(tokens);
+    kept.add(line);
+  }
+  return kept.join('\n');
 }
 
 /// How many lines a briefing may have, given how much there is to brief on.

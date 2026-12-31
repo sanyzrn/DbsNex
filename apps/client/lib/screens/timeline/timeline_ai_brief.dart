@@ -43,7 +43,13 @@ extension _TimelineAiBrief on TimelineScreenState {
         ),
       );
     }
-    final recap = nexRecapRequest(briefNotes, commitments: _model.commitments);
+    final length = prefs.briefLength;
+    final depth = nexRecapDepthFor(length);
+    final recap = nexRecapRequest(
+      briefNotes,
+      commitments: _model.commitments,
+      depth: depth,
+    );
     final notesSource = recap.text;
     final source = [
       notesSource,
@@ -74,6 +80,7 @@ extension _TimelineAiBrief on TimelineScreenState {
       briefNotes,
       commitments: _model.commitments,
       now: DateTime.now(),
+      horizon: depth.horizon,
       semanticPairs: semanticPairs,
       includeIdeas: usesModel,
       groupSubjects: usesModel,
@@ -82,7 +89,6 @@ extension _TimelineAiBrief on TimelineScreenState {
     // with the answer below and used to wake the card by itself.
     _briefBoundary = nexAttentionNextBoundary(attention);
     final style = prefs.briefStyle;
-    final length = prefs.briefLength;
     final budget = nexBriefLines(
       '\n'.allMatches(source).length + 1,
       ceiling: length.lines,
@@ -144,6 +150,18 @@ extension _TimelineAiBrief on TimelineScreenState {
     final unlimited = prefs.aiSummaryUnlimited;
     final instruction = prefs.briefInstruction;
     final settings = _briefSettingsSignature();
+    String noteDriftKey(Note note) =>
+        '${note.rev}|${note.dueAt?.millisecondsSinceEpoch}|'
+        '${note.dueRepeat.index}|${note.reminderAckedAt?.millisecondsSinceEpoch}|'
+        '${note.setAsideAt?.millisecondsSinceEpoch}|'
+        '${note.setAsideUntil?.millisecondsSinceEpoch}';
+    String commitmentDriftKey(NexCommitment item) =>
+        '${item.rev}|${item.dueAt.millisecondsSinceEpoch}|'
+        '${item.paused}|${item.lastMetAt?.millisecondsSinceEpoch}|'
+        '${item.metToday}';
+    final commitmentSnapshot = {
+      for (final item in _model.commitments) item.id: commitmentDriftKey(item),
+    };
     if (mounted) _rebuild(() => _aiSummaryLoading = true);
     try {
       final result = await refresh.refresh(
@@ -160,14 +178,23 @@ extension _TimelineAiBrief on TimelineScreenState {
           if (!mounted || settings != _briefSettingsSignature()) return false;
           final current = await widget.services.briefCandidates();
           if (!mounted || settings != _briefSettingsSignature()) return false;
-          // The timeline may not have delivered a write outside its window.
-          // Compare every eligible candidate, not only the selected lines.
-          final revisions = {
-            for (final note in _briefCandidates) note.id: note.rev,
+          // Compare rev plus local-only reminder/set-aside fields that do not
+          // bump rev, and commitments as well.
+          final noteStates = {
+            for (final note in _briefCandidates) note.id: noteDriftKey(note),
           };
-          if (current.length != revisions.length ||
-              current.any((note) => revisions[note.id] != note.rev)) {
+          if (current.length != noteStates.length ||
+              current.any(
+                (note) => noteStates[note.id] != noteDriftKey(note),
+              )) {
             _briefCandidates = current;
+            return false;
+          }
+          if (_model.commitments.length != commitmentSnapshot.length ||
+              _model.commitments.any(
+                (item) =>
+                    commitmentSnapshot[item.id] != commitmentDriftKey(item),
+              )) {
             return false;
           }
           if (includesHabits) {
@@ -196,9 +223,14 @@ extension _TimelineAiBrief on TimelineScreenState {
                 includesHabits: includesHabits,
                 lines: budget,
                 style: style,
+                length: length,
                 instruction: instruction,
                 written: written ?? '',
-                statusLedger: nexAttentionLedger(attention),
+                statusLedger: nexAttentionLedger(
+                  attention,
+                  budget: depth.ledgerBudget,
+                  includeSubjects: depth == NexRecapDepth.long,
+                ),
                 words: length.words,
                 timeout: force
                     ? const Duration(minutes: 5)
@@ -208,7 +240,14 @@ extension _TimelineAiBrief on TimelineScreenState {
               ),
             );
             // Local facts are useful fallback text, never an AI success stamp.
-            if (answer == null || answer.trim().isEmpty) return null;
+            // Clean model silence preserves written facts (if any) or records
+            // silence instead of raising a refresh failure.
+            if (answer == null || answer.trim().isEmpty) {
+              if (!adapter.saidNothing) return null;
+              return (written != null && written.isNotEmpty)
+                  ? written
+                  : NexBriefRefresh.silence;
+            }
             // A brief that calls nothing overdue on a day that has an overdue
             // item, or the day clear while something is waiting, is worse than
             // no model line at all: the local facts already said it correctly.
@@ -227,10 +266,12 @@ extension _TimelineAiBrief on TimelineScreenState {
               );
               return null;
             }
-            return [
-              if (written != null && written.isNotEmpty) written,
-              answer,
-            ].join('\n');
+            if (nexBriefSaysNothing(answer)) {
+              return (written != null && written.isNotEmpty)
+                  ? written
+                  : NexBriefRefresh.silence;
+            }
+            return nexJoinBrief(written ?? '', answer, maxLines: length.lines);
           } finally {
             adapter.close();
           }

@@ -57,6 +57,13 @@ String? nexBriefReport(
 /// standing commitment, which is not a note.
 typedef NexBriefLine = ({String text, String? noteId});
 
+/// Maps the user's brief length setting to its data-selection depth profile.
+NexRecapDepth nexRecapDepthFor(NexBriefLength length) => switch (length) {
+  NexBriefLength.short => NexRecapDepth.short,
+  NexBriefLength.medium => NexRecapDepth.standard,
+  NexBriefLength.long => NexRecapDepth.long,
+};
+
 /// [nexBriefReport], line by line, each with the note it is about.
 List<NexBriefLine> nexBriefReportLines(
   NexBriefFacts facts,
@@ -77,10 +84,15 @@ List<NexBriefLine> nexBriefReportLines(
         '${local.minute.toString().padLeft(2, '0')}',
         persian: persian,
       );
+  String titleOf(String text) {
+    final words = text.replaceAll(RegExp(r'\s+'), ' ').trim().split(' ');
+    if (words.isEmpty || words.first.isEmpty) return '';
+    return words.length <= maxWords
+        ? words.join(' ')
+        : '${words.take(maxWords).join(' ')}…';
+  }
+
   final reminderTitles = {
-    for (final note in notes)
-      if (note.deletedAt == null && note.dueAt != null)
-        note.displayText?.trim() ?? '',
     for (final entry in [...facts.overdue, ...facts.dueSoon])
       entry.title.trim(),
   };
@@ -89,28 +101,33 @@ List<NexBriefLine> nexBriefReportLines(
   void add(String line, String title, [String? noteId]) {
     final key = title.trim();
     final priority = reminderTitles.contains(key) ? 0 : 1;
-    // One fact, one line: a note written over two lines used to break its
-    // own line of the brief in two, the second half with no mark.
     groups[priority].add((
       text: line.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' '),
       noteId: noteId,
     ));
   }
 
-  for (final entry in facts.overdue) {
-    add(
-      '⏰ ${l10n.briefLineOverdue(entry.title, nexRelativeSpan(l10n, at.difference(entry.dueAt!)))}',
-      entry.title,
-      entry.noteId,
+  NexBriefLine formatOverdue(NexBriefEntry entry) {
+    final due = entry.dueAt!.toLocal();
+    final days = _calendarDays(due, at.toLocal());
+    final span = days >= 60
+        ? l10n.spanMonths(days ~/ 30)
+        : days >= 1
+        ? l10n.spanDays(days)
+        : nexRelativeSpan(l10n, at.difference(entry.dueAt!));
+    return (
+      text: '⏰ ${l10n.briefLineOverdue(titleOf(entry.title), span)}'.replaceAll(
+        RegExp(r'\s*[\r\n]+\s*'),
+        ' ',
+      ),
+      noteId: entry.noteId,
     );
   }
-  for (final entry in facts.dueSoon) {
+
+  NexBriefLine formatDueSoon(NexBriefEntry entry) {
+    final title = titleOf(entry.title);
     final due = entry.dueAt!.toLocal();
     final days = _calendarDays(at.toLocal(), due);
-    // A standing commitment — the rent, a renewal — is said by how far off it
-    // is, by the calendar: its time of day is mostly the hour it was entered.
-    // A reminder is said by when it is. Past six days a weekday would name
-    // today's, so the count comes back.
     final when = entry.recurring || days >= 7
         ? null
         : days <= 0
@@ -121,24 +138,61 @@ List<NexBriefLine> nexBriefReportLines(
             DateFormat.EEEE(l10n.localeName).format(due),
             time(due),
           );
-    add(
-      when != null
-          ? '📅 ${l10n.briefLineAt(entry.title, when)}'
-          : '📅 ${l10n.briefLineDue(entry.title, days >= 1 ? l10n.spanDays(days) : nexRelativeSpan(l10n, entry.dueAt!.difference(at)))}',
-      entry.title,
-      entry.noteId,
+    return (
+      text:
+          (when != null
+                  ? '📅 ${l10n.briefLineAt(title, when)}'
+                  : '📅 ${l10n.briefLineDue(title, days >= 1 ? l10n.spanDays(days) : nexRelativeSpan(l10n, entry.dueAt!.difference(at)))}')
+              .replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' '),
+      noteId: entry.noteId,
     );
+  }
+
+  // Recent overdue (<= 7d) leads, then due today so a stale overdue backlog
+  // never hides today's live appointments, followed by stale overdue (> 7d)
+  // and later due-soon entries.
+  final recentOverdue = <NexBriefEntry>[];
+  final staleOverdue = <NexBriefEntry>[];
+  for (final entry in facts.overdue) {
+    final days = _calendarDays(entry.dueAt!.toLocal(), at.toLocal());
+    if (days > 7) {
+      staleOverdue.add(entry);
+    } else {
+      recentOverdue.add(entry);
+    }
+  }
+  final dueToday = <NexBriefEntry>[];
+  final dueUpcoming = <NexBriefEntry>[];
+  for (final entry in facts.dueSoon) {
+    final days = _calendarDays(at.toLocal(), entry.dueAt!.toLocal());
+    if (days <= 0) {
+      dueToday.add(entry);
+    } else {
+      dueUpcoming.add(entry);
+    }
+  }
+
+  for (final entry in recentOverdue) {
+    groups[0].add(formatOverdue(entry));
+  }
+  for (final entry in dueToday) {
+    groups[0].add(formatDueSoon(entry));
+  }
+  for (final entry in staleOverdue) {
+    groups[0].add(formatOverdue(entry));
+  }
+  for (final entry in dueUpcoming) {
+    groups[0].add(formatDueSoon(entry));
   }
   for (final entry in facts.unfinished) {
     add(
-      '☑️ ${l10n.briefLineChecklist(entry.title, entry.remaining!, entry.total!)}',
+      '☑️ ${l10n.briefLineChecklist(titleOf(entry.title), entry.remaining!, entry.total!)}',
       entry.title,
       entry.noteId,
     );
   }
 
-  // A report includes ordinary notes too. Without these, a library of plans
-  // and ideas with no reminder produced no note lines beside habit progress.
+  // Include topic-diverse ordinary recent notes after actionable items.
   final covered = {
     for (final entry in [
       ...facts.overdue,
@@ -148,10 +202,13 @@ List<NexBriefLine> nexBriefReportLines(
       entry.title.trim(),
   };
   final selected = nexRecapNoteIds(notes, now: at).toSet();
-  final recent = notes.where((note) => selected.contains(note.id)).toList()
-    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  final recent = _diversifyReportNotes([
+    for (final note in notes)
+      if (selected.contains(note.id) && !note.isDeleted && !note.isSetAside(at))
+        note,
+  ]);
   for (final note in recent) {
-    final text = note.displayText?.trim() ?? '';
+    final text = _reportNoteText(note);
     if (text.isEmpty || !covered.add(text)) continue;
     final words = text.replaceAll(RegExp(r'\s+'), ' ').split(' ');
     final excerpt = words.take(maxWords).join(' ');
@@ -159,6 +216,56 @@ List<NexBriefLine> nexBriefReportLines(
   }
 
   return groups.expand((group) => group).take(maxLines).toList();
+}
+
+final _reportTopicWord = RegExp(r'\p{L}{4,}', unicode: true);
+
+String _reportNoteText(Note note) {
+  final title = note.title?.trim() ?? '';
+  final display = note.displayText?.trim() ?? '';
+  if (title.isEmpty) return display;
+  if (display.isEmpty) return title;
+  return display.toLowerCase().contains(title.toLowerCase())
+      ? display
+      : '$title — $display';
+}
+
+List<Note> _diversifyReportNotes(List<Note> notes) {
+  if (notes.length <= 1) return notes;
+  final sorted = [...notes]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  final pinned = [
+    for (final note in sorted)
+      if (note.pinnedAt != null) note,
+  ];
+  final unpinned = [
+    for (final note in sorted)
+      if (note.pinnedAt == null) note,
+  ];
+  final buckets = <String, List<Note>>{};
+  for (final note in unpinned) {
+    final key = note.tags.isNotEmpty
+        ? 'tag:${note.tags.first.name.trim().toLowerCase()}'
+        : (_reportTopicWord
+                  .firstMatch(_reportNoteText(note).toLowerCase())
+                  ?.group(0) ??
+              note.id);
+    buckets.putIfAbsent(key, () => []).add(note);
+  }
+  final result = <Note>[...pinned];
+  final queues = buckets.values.toList();
+  var round = 0;
+  while (true) {
+    var added = false;
+    for (final queue in queues) {
+      if (round < queue.length) {
+        result.add(queue[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+  return result;
 }
 
 /// Whole calendar days from [from] to [to], through UTC midnights so a clock

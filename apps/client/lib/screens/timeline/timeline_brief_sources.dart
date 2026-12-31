@@ -68,7 +68,11 @@ extension _TimelineBriefSources on TimelineScreenState {
     );
     final facts = prefs.briefStyle.statesFacts
         ? nexBriefFactsSignature(
-            nexBriefFacts(_briefLibrary(), commitments: _model.commitments),
+            nexBriefFacts(
+              _briefLibrary(),
+              commitments: _model.commitments,
+              horizon: nexRecapDepthFor(prefs.briefLength).horizon,
+            ),
             maxLines: (budget - 1).clamp(1, budget),
           )
         : '';

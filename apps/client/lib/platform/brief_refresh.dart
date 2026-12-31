@@ -154,10 +154,13 @@ class NexBriefRefresh {
     return next;
   }
 
+  /// Marker returned when the model succeeded and intentionally said nothing.
+  static const silence = NexBriefSilence();
+
   Future<NexBriefRefreshResult> refresh({
     required String fingerprint,
     required String dateKey,
-    required Future<String?> Function() request,
+    required Future<Object?> Function() request,
     bool force = false,
     bool includesHabits = false,
     String? notesOnlyFallback,
@@ -175,15 +178,32 @@ class NexBriefRefresh {
     final flight = completer.future.whenComplete(() => _pending = null);
     _pending = flight;
     Future.sync(() async {
-      String? text;
+      Object? reply;
+      var refused = false;
       try {
-        text = (await request())?.trim();
+        reply = await request();
       } catch (_) {
-        text = null;
+        refused = true;
       }
       if (includesHabits && !preferences.briefHabitsAllowed) {
         return NexBriefRefreshResult(preferences.aiDaySummaryText);
       }
+      if (!refused && identical(reply, silence)) {
+        if (canPersist != null && !await canPersist()) {
+          return const NexBriefRefreshResult(null);
+        }
+        if (validUntil != null && !_clock().isBefore(validUntil)) {
+          return const NexBriefRefreshResult(null);
+        }
+        await preferences.setAiDaySummarySilence(
+          dateKey: dateKey,
+          at: _clock(),
+          source: fingerprint,
+          validUntil: validUntil,
+        );
+        return const NexBriefRefreshResult(null, silent: true, updated: true);
+      }
+      final text = !refused && reply is String ? reply.trim() : null;
       if (text == null || text.isEmpty) {
         await preferences.setAiDaySummaryFailure(_clock());
         return NexBriefRefreshResult(
@@ -214,13 +234,23 @@ class NexBriefRefresh {
   }
 }
 
+/// Sentinel type for [NexBriefRefresh.silence].
+class NexBriefSilence {
+  const NexBriefSilence();
+
+  @override
+  String toString() => 'NexBriefSilence';
+}
+
 class NexBriefRefreshResult {
   const NexBriefRefreshResult(
     this.text, {
     this.failed = false,
     this.updated = false,
+    this.silent = false,
   });
   final String? text;
   final bool failed;
   final bool updated;
+  final bool silent;
 }

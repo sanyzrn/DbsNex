@@ -5,7 +5,6 @@ import 'package:nex_ai/cloud.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import '../widgets/feature_label.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
 import '../widgets/settings_group.dart';
@@ -179,6 +178,11 @@ class _BriefScreenState extends State<BriefScreen> {
               NexSettingsField(
                 icon: Icons.notes_outlined,
                 label: l10n.briefLengthLabel,
+                note: switch (prefs.briefLength) {
+                  NexBriefLength.short => l10n.briefLengthShortAbout,
+                  NexBriefLength.medium => l10n.briefLengthMediumAbout,
+                  NexBriefLength.long => l10n.briefLengthLongAbout,
+                },
                 child: NexChoiceCards<NexBriefLength>(
                   selected: prefs.briefLength,
                   onSelected: (value) => unawaited(prefs.setBriefLength(value)),
@@ -205,22 +209,8 @@ class _BriefScreenState extends State<BriefScreen> {
                 NexSwitchTile(
                   key: const ValueKey('brief-use-habits'),
                   secondary: const Icon(Icons.event_repeat_outlined),
-                  title: Text(
-                    nexLabel(
-                      context,
-                      'Use habits in the smart summary',
-                      'استفاده از عادت‌ها در خلاصه هوشمند',
-                    ),
-                  ),
-                  subtitle: Text(
-                    nexLabel(
-                      context,
-                      'Include relevant goals, progress and short statistics. '
-                          'Habit reminders stay separate. No notes or raw history are sent.',
-                      'هدف، پیشرفت و آمار کوتاه عادت‌های مرتبط استفاده می‌شود؛ '
-                          'توضیحات شخصی و تاریخچه کامل ارسال نمی‌شود. یادآور هر عادت مستقل است.',
-                    ),
-                  ),
+                  title: Text(l10n.briefHabitsTitle),
+                  subtitle: Text(l10n.briefHabitsSubtitle),
                   value: prefs.briefUseHabits,
                   onChanged: (on) => unawaited(prefs.setBriefUseHabits(on)),
                 ),
@@ -230,20 +220,8 @@ class _BriefScreenState extends State<BriefScreen> {
                 NexSwitchTile(
                   key: const ValueKey('brief-unlimited-tokens'),
                   secondary: const Icon(Icons.all_inclusive),
-                  title: Text(
-                    nexLabel(context, 'No token limit', 'بدون سقف توکن'),
-                  ),
-                  subtitle: Text(
-                    nexLabel(
-                      context,
-                      'For models that think before answering and come back '
-                          'empty under the usual limit. The summary refreshes '
-                          'many times a day, so token use can rise a lot.',
-                      'برای مدل‌هایی که پیش از پاسخ فکر می‌کنند و با سقف معمول '
-                          'پاسخ خالی برمی‌گردانند. خلاصه در طول روز بارها تازه '
-                          'می‌شود، پس مصرف توکن ممکن است بسیار بالا برود.',
-                    ),
-                  ),
+                  title: Text(l10n.briefUnlimitedTitle),
+                  subtitle: Text(l10n.briefUnlimitedSubtitle),
                   value: prefs.aiSummaryUnlimited,
                   onChanged: (on) => unawaited(_setUnlimited(on)),
                 ),
@@ -299,23 +277,8 @@ class _BriefScreenState extends State<BriefScreen> {
       context: context,
       builder: (context) => NexAlertDialog(
         icon: const Icon(Icons.warning_amber_rounded),
-        title: Text(
-          nexLabel(context, 'Remove the token limit?', 'سقف توکن برداشته شود؟'),
-        ),
-        content: Text(
-          nexLabel(
-            context,
-            'Each refresh of the smart summary and the greeting may then use '
-                'as many tokens as your model allows. They refresh several '
-                'times a day, so with a paid provider your costs can grow '
-                'quickly. Turn this on only if your model returns an empty '
-                'summary under the normal limit.',
-            'از این پس هر بار تازه شدن خلاصهٔ هوشمند و خوشامدگویی می‌تواند '
-                'تا سقف مجاز مدل شما توکن مصرف کند. این دو چند بار در روز تازه '
-                'می‌شوند، پس با سرویس پولی هزینه ممکن است سریع بالا برود. فقط '
-                'وقتی روشنش کنید که مدلتان با سقف معمول خلاصهٔ خالی برمی‌گرداند.',
-          ),
-        ),
+        title: Text(l10n.briefUnlimitedDialogTitle),
+        content: Text(l10n.briefUnlimitedDialogBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -323,7 +286,7 @@ class _BriefScreenState extends State<BriefScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(nexLabel(context, 'Remove the limit', 'برداشتن سقف')),
+            child: Text(l10n.briefUnlimitedDialogConfirm),
           ),
         ],
       ),

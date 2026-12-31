@@ -129,6 +129,12 @@ void main() {
         isNot(contains(near.id)),
       );
       repo.setDueAt(repeat.id, null);
+      // Age the undated note past the 7-day idea window so no current work
+      // or recent idea remains, while the library is still non-empty.
+      repo.db.execute('UPDATE notes SET updated_at = ? WHERE id = ?', [
+        now.subtract(const Duration(days: 10)).toIso8601String(),
+        repeat.id,
+      ]);
       expect(repo.nudgeSnapshot([]).notes, isEmpty);
       expect(
         repo.nudgeSnapshot([]).hasData,

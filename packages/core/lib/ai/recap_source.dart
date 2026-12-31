@@ -1,6 +1,57 @@
 import '../models/commitment.dart';
 import '../models/note.dart';
+import '../models/note_repeat.dart';
 import '../text/grapheme_boundaries.dart' show nexCutCodeUnits;
+
+/// Depth profile that scales data selection, windows, and budgets together
+/// across short, standard, and long recaps.
+enum NexRecapDepth {
+  short(
+    maxLines: 14,
+    maxChars: 2200,
+    textLimit: 120,
+    horizon: Duration(days: 3),
+    recentWindow: Duration(hours: 24),
+    recentShare: 4,
+    ledgerBudget: 1200,
+  ),
+  standard(
+    maxLines: 28,
+    maxChars: 5600,
+    textLimit: 200,
+    horizon: Duration(days: 7),
+    recentWindow: Duration(hours: 72),
+    recentShare: 3,
+    ledgerBudget: 2800,
+  ),
+  long(
+    maxLines: 56,
+    maxChars: 11000,
+    textLimit: 320,
+    horizon: Duration(days: 14),
+    recentWindow: Duration(days: 7),
+    recentShare: 2,
+    ledgerBudget: 4400,
+  );
+
+  const NexRecapDepth({
+    required this.maxLines,
+    required this.maxChars,
+    required this.textLimit,
+    required this.horizon,
+    required this.recentWindow,
+    required this.recentShare,
+    required this.ledgerBudget,
+  });
+
+  final int maxLines;
+  final int maxChars;
+  final int textLimit;
+  final Duration horizon;
+  final Duration recentWindow;
+  final int recentShare;
+  final int ledgerBudget;
+}
 
 /// What the daily recap is given to work from.
 ///
@@ -66,9 +117,10 @@ String nexRecapSource(
   DateTime? now,
   int? limit,
   bool forFingerprint = false,
-  Duration horizon = const Duration(days: 7),
+  Duration? horizon,
   int? maxTextLength,
-  Duration recentWindow = const Duration(hours: 48),
+  Duration? recentWindow,
+  NexRecapDepth? depth,
 }) => _recapLines(
   notes,
   commitments: commitments,
@@ -78,6 +130,7 @@ String nexRecapSource(
   horizon: horizon,
   maxTextLength: maxTextLength,
   recentWindow: recentWindow,
+  depth: depth,
 ).map((line) => line.$1).join('\n');
 
 /// The exact text and disclosure IDs for one request, selected together
@@ -86,8 +139,22 @@ String nexRecapSource(
   List<Note> notes, {
   List<NexCommitment> commitments = const [],
   DateTime? now,
+  NexRecapDepth? depth,
+  Duration? horizon,
+  Duration? recentWindow,
+  int? limit,
+  int? maxTextLength,
 }) {
-  final lines = _recapLines(notes, commitments: commitments, now: now);
+  final lines = _recapLines(
+    notes,
+    commitments: commitments,
+    now: now,
+    depth: depth,
+    horizon: horizon,
+    recentWindow: recentWindow,
+    limit: limit,
+    maxTextLength: maxTextLength,
+  );
   return (
     text: lines.map((line) => line.$1).join('\n'),
     noteIds: [for (final (_, id) in lines) ?id],
@@ -101,8 +168,9 @@ List<String> nexRecapNoteIds(
   List<NexCommitment> commitments = const [],
   DateTime? now,
   int? limit,
-  Duration horizon = const Duration(days: 7),
-  Duration recentWindow = const Duration(hours: 48),
+  Duration? horizon,
+  Duration? recentWindow,
+  NexRecapDepth? depth,
 }) => [
   for (final (_, id) in _recapLines(
     notes,
@@ -111,178 +179,285 @@ List<String> nexRecapNoteIds(
     limit: limit,
     horizon: horizon,
     recentWindow: recentWindow,
+    depth: depth,
   ))
     ?id,
 ];
 
 List<(String, String?)> _recapLines(
   List<Note> notes, {
-
-  /// The recurring obligations — the insurance, the rent, the tablet — that
-  /// are not notes and are not on the timeline, but are exactly the sort of
-  /// thing a brief exists to raise.
-  ///
-  /// Only the ones actually waiting are sent, by each one's own lead time, so
-  /// an insurance renewal eleven months out costs nothing and the same
-  /// renewal five days out is in front of the notes. See
-  /// [NexCommitment.isWaiting].
   List<NexCommitment> commitments = const [],
   DateTime? now,
   int? limit,
-
-  /// Absolute facts for cache identity; relative age alone is not new data.
   bool forFingerprint = false,
-
-  /// How far ahead a reminder is labelled as waiting. Later reminders keep
-  /// their date and their priority over ordinary notes, without being called
-  /// due soon.
-  Duration horizon = const Duration(days: 7),
-
-  /// Per note. Null derives the share from the character budget below; a
-  /// long note would otherwise take the budget the others were meant to
-  /// share.
+  Duration? horizon,
   int? maxTextLength,
-
-  /// How recent a note has to be to have a line kept for it.
-  Duration recentWindow = const Duration(hours: 48),
+  Duration? recentWindow,
+  NexRecapDepth? depth,
 }) {
   final local = now ?? DateTime.now();
   final at = local.toUtc();
+  final effectiveHorizon = horizon ?? depth?.horizon ?? const Duration(days: 7);
+  final effectiveRecentWindow =
+      recentWindow ?? depth?.recentWindow ?? const Duration(hours: 48);
+  final recentShare = depth?.recentShare ?? 4;
   // Calendar days are counted in the zone [now] is in: the phone's own in the
   // app, UTC in a test that passes a UTC clock.
   DateTime zoned(DateTime value) =>
       local.isUtc ? value.toUtc() : value.toLocal();
   final live = [
     for (final note in notes)
-      if (note.deletedAt == null) note,
+      if (note.deletedAt == null && !note.isSetAside(local)) note,
   ];
+  final dueOf = <String, DateTime?>{
+    for (final note in live) note.id: note.reminderDueAt(local),
+  };
 
   bool waiting(Note note) {
-    final due = note.dueAt;
-    return due != null && due.toUtc().isBefore(at.add(horizon));
+    final due = dueOf[note.id];
+    return due != null && due.toUtc().isBefore(at.add(effectiveHorizon));
   }
 
   bool unfinished(Note note) =>
       note.type == NoteType.checklist &&
       note.checklistItems.any((item) => !item.done);
 
-  // Separate passes rather than one sort with a composite key: the groups are
-  // ordered by different things — the due ones by when they are due, the rest
-  // by when they were written — and a single comparator that tries to say
-  // that is a comparator nobody can read.
-  final due = [
+  final dueWaiting = [
     for (final note in live)
-      if (note.dueAt != null) note,
-  ]..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
+      if (dueOf[note.id] != null && waiting(note)) note,
+  ]..sort((a, b) => dueOf[a.id]!.compareTo(dueOf[b.id]!));
   final open = [
     for (final note in live)
-      if (note.dueAt == null && unfinished(note)) note,
+      if (!waiting(note) && unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  final rest = [
+  final dueLater = [
     for (final note in live)
-      if (note.dueAt == null && !unfinished(note)) note,
+      if (dueOf[note.id] != null && !waiting(note) && !unfinished(note)) note,
+  ]..sort((a, b) => dueOf[a.id]!.compareTo(dueOf[b.id]!));
+  final rawRest = [
+    for (final note in live)
+      if (dueOf[note.id] == null && !unfinished(note)) note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  final rest = _diversifyRest(rawRest);
 
-  // Waiting commitments precede ordinary notes.
-  // Every one that reaches this point is
-  // already past its lead time — that is what put it here — so it is by
-  // construction more pressing than a note somebody wrote on Tuesday. They
-  // are few (one line each, and only the waiting ones) so they cannot crowd
-  // the notes out of the budget the way a long library could.
   final waitingNow = [
     for (final commitment in commitments)
       if (commitment.isWaiting(local)) commitment,
   ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
-  // The lines kept back for what was just written: never more than there
-  // are recent notes to fill them, and never more than a quarter, so a
-  // morning with a dozen things overdue still leads with them.
-  //
-  // `rest` is newest first, so the recent ones are a prefix of it: the
-  // count stops at the first note outside the window without walking the
-  // library behind it. A note with nothing readable in it was never one of
-  // the lines this count is for, so it does not count either.
-  // Beyond the line ceiling neither the reserved share nor the text
-  // budget changes. Avoid reading the bodies of the remaining notes.
-  const ceiling = 64;
-  final recentLimit = limit == null ? ceiling : limit ~/ 4;
+
+  final ceiling = depth?.maxLines ?? 64;
+  final recentLimit = limit == null ? ceiling : limit ~/ recentShare;
   var recent = 0;
-  for (final note in rest) {
+  for (final note in rawRest) {
     if (recent >= recentLimit ||
-        at.difference(note.updatedAt.toUtc()) >= recentWindow) {
+        at.difference(note.updatedAt.toUtc()) >= effectiveRecentWindow) {
       break;
     }
     if (_hasReadableText(note)) recent++;
   }
 
-  // The derived budget. The character budget grows with the waiting set —
-  // every one of those is a fact the brief exists to state — and the line
-  // count and the per-note share are read from it, so the three move
-  // together. The clamps are the contract: never smaller than the fixed
-  // budget this replaced, never larger than a small local model can hold
-  // beside the prompt, the ledger and the answer.
-  final waitingCount = due.length + open.length + waitingNow.length;
+  // `waitingCount` excludes far-future reminders (`dueLater`) so they neither
+  // inflate the budget nor disguise an otherwise quiet day.
+  final waitingCount = dueWaiting.length + open.length + waitingNow.length;
   final int lineLimit;
   final int textLimit;
+  final int? charLimit;
   if (limit != null) {
     lineLimit = limit;
-    textLimit = maxTextLength ?? 160;
+    textLimit = maxTextLength ?? depth?.textLimit ?? 160;
+    charLimit = depth?.maxChars;
+  } else if (depth != null) {
+    lineLimit = depth.maxLines;
+    textLimit = maxTextLength ?? depth.textLimit;
+    charLimit = depth.maxChars;
   } else {
     final charBudget = (2400 + 150 * waitingCount).clamp(2400, 12000);
     lineLimit = (charBudget ~/ 120).clamp(20, ceiling);
-    // The share is against the lines actually expected, not the ceiling:
-    // one note on a quiet morning is worth more of the budget than one of
-    // sixty on a busy one.
     final expected = (waitingCount + recent).clamp(1, lineLimit);
     textLimit = maxTextLength ?? (charBudget ~/ expected - 45).clamp(60, 240);
+    charLimit = null;
   }
 
   String? line(Note note) {
-    final text = nexOneLine(
-      note.type == NoteType.text ? note.aiSourceText : note.displayText,
-      textLimit,
-    );
+    final text = nexOneLine(_sourceText(note), textLimit);
     if (text.isEmpty) return null;
-    // The day a reminder falls on is part of the fingerprint, so a brief that
-    // says "tomorrow at 9" is written again once the calendar turns and that
-    // has become "today at 9". Only for what is waiting: a note nobody is
-    // waiting on asks for no new brief at midnight.
+    final due = dueOf[note.id];
     final when = forFingerprint
-        ? '${note.id}|${note.dueAt?.toUtc().toIso8601String() ?? ''}|'
-              '${waiting(note) ? '${note.dueAt!.toUtc().isBefore(at) ? 'overdue' : 'upcoming'}|${_dayGap(local, zoned(note.dueAt!))}' : ''}'
-        : _when(note, local, zoned, due: waiting(note));
+        ? '${note.id}|${due?.toUtc().toIso8601String() ?? ''}|'
+              '${note.dueRepeat.wireName}|'
+              '${note.reminderAckedAt?.toUtc().toIso8601String() ?? ''}|'
+              '${due != null && waiting(note) ? '${due.toUtc().isBefore(at) ? 'overdue' : 'upcoming'}|${_dayGap(local, zoned(due))}' : ''}'
+        : _when(note, local, zoned, due: waiting(note), dueMoment: due);
     return '$when | ${_kind(note)}${_tags(note)} | $text';
   }
 
-  // Reserve recent prose first. Stop formatting as soon as the usable
-  // slots are filled, including when commitments alone fill them. Empty
-  // lines must still let the next candidate through.
-  final kept = recent.clamp(0, lineLimit ~/ 4);
+  final kept = recent.clamp(0, lineLimit ~/ recentShare);
   final pressingLimit = lineLimit - kept;
   final selected = <(String, String?)>[];
-  for (final commitment in waitingNow) {
-    if (selected.length >= pressingLimit) break;
-    selected.add((
-      forFingerprint
-          ? '${commitment.id}|${commitment.dueAt.toUtc().toIso8601String()}|'
-                '${commitment.dueAt.isBefore(local) ? 'overdue' : 'upcoming'}|'
-                '${_dayGap(local, zoned(commitment.dueAt))}|'
-                '${_cadenceLabel(commitment)}|${commitment.timesPerDay}|'
-                '${commitment.metOn(local)}|${nexOneLine(commitment.title, 80)}'
-          : _commitmentLine(commitment, local, zoned(commitment.dueAt)),
-      null,
-    ));
+  var usedChars = 0;
+
+  bool tryAdd(String text, String? noteId, {required bool isPressing}) {
+    final cap = isPressing ? pressingLimit : lineLimit;
+    if (selected.length >= cap) return false;
+    final nextChars = usedChars + text.length + (selected.isEmpty ? 0 : 1);
+    if (!forFingerprint &&
+        charLimit != null &&
+        selected.isNotEmpty &&
+        nextChars > charLimit) {
+      return false;
+    }
+    selected.add((text, noteId));
+    usedChars = nextChars;
+    return true;
   }
 
-  for (final note in due.followedBy(open)) {
-    if (selected.length >= pressingLimit) break;
-    if (line(note) case final text?) selected.add((text, note.id));
+  String commitmentText(NexCommitment commitment) => forFingerprint
+      ? '${commitment.id}|${commitment.dueAt.toUtc().toIso8601String()}|'
+            '${commitment.dueAt.isBefore(local) ? 'overdue' : 'upcoming'}|'
+            '${_dayGap(local, zoned(commitment.dueAt))}|'
+            '${_cadenceLabel(commitment)}|${commitment.timesPerDay}|'
+            '${commitment.metOn(local)}|${nexOneLine(commitment.title, 80)}'
+      : _commitmentLine(commitment, local, zoned(commitment.dueAt));
+
+  // Merge waiting commitments and waiting due notes on one earliest-first
+  // timeline, then unfinished checklists, then far-future reminders.
+  var ci = 0;
+  var di = 0;
+  final deferredPressing = <(String, String?)>[];
+  while (selected.length < pressingLimit &&
+      (ci < waitingNow.length || di < dueWaiting.length)) {
+    final takeCommitment =
+        di >= dueWaiting.length ||
+        (ci < waitingNow.length &&
+            waitingNow[ci].dueAt.toUtc().compareTo(
+                  dueOf[dueWaiting[di].id]!.toUtc(),
+                ) <=
+                0);
+    if (takeCommitment) {
+      final commitment = waitingNow[ci++];
+      if (!tryAdd(commitmentText(commitment), null, isPressing: true)) break;
+    } else {
+      final note = dueWaiting[di++];
+      if (line(note) case final text?) {
+        if (!tryAdd(text, note.id, isPressing: true)) {
+          deferredPressing.add((text, note.id));
+        }
+      }
+    }
   }
-  for (final note in rest) {
+  while (ci < waitingNow.length) {
+    deferredPressing.add((commitmentText(waitingNow[ci++]), null));
+  }
+  while (di < dueWaiting.length) {
+    final note = dueWaiting[di++];
+    if (line(note) case final text?) deferredPressing.add((text, note.id));
+  }
+
+  for (final note in open.followedBy(dueLater)) {
+    if (line(note) case final text?) {
+      if (selected.length < pressingLimit) {
+        if (!tryAdd(text, note.id, isPressing: true)) {
+          deferredPressing.add((text, note.id));
+        }
+      } else {
+        deferredPressing.add((text, note.id));
+      }
+    }
+  }
+
+  final recentPool = [
+    for (final note in rest)
+      if (note.pinnedAt != null ||
+          at.difference(note.updatedAt.toUtc()) < effectiveRecentWindow)
+        note,
+  ];
+  final olderRest = [
+    for (final note in rest)
+      if (note.pinnedAt == null &&
+          at.difference(note.updatedAt.toUtc()) >= effectiveRecentWindow)
+        note,
+  ];
+  for (final note in recentPool.followedBy(olderRest)) {
     if (selected.length >= lineLimit) break;
-    if (line(note) case final text?) selected.add((text, note.id));
+    if (line(note) case final text?) tryAdd(text, note.id, isPressing: false);
+  }
+  for (final (text, id) in deferredPressing) {
+    if (selected.length >= lineLimit) break;
+    tryAdd(text, id, isPressing: false);
   }
   if (forFingerprint) selected.sort((a, b) => a.$1.compareTo(b.$1));
   return selected;
+}
+
+final _topicToken = RegExp(r'\p{L}{4,}', unicode: true);
+
+String _topicKey(Note note) {
+  if (note.tags.isNotEmpty) {
+    return 'tag:${note.tags.first.name.trim().toLowerCase()}';
+  }
+  final source = _sourceText(note).toLowerCase();
+  final match = _topicToken.firstMatch(source);
+  if (match != null) return 'word:${match.group(0)}';
+  return 'id:${note.id}';
+}
+
+/// Orders ordinary notes round-robin across topics so a burst on one subject
+/// does not crowd out other active areas, while giving pinned notes a front
+/// slot in round 1.
+List<Note> _diversifyRest(List<Note> notes) {
+  if (notes.length <= 1) return notes;
+  final pinned = <Note>[
+    for (final note in notes)
+      if (note.pinnedAt != null) note,
+  ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  final unpinned = [
+    for (final note in notes)
+      if (note.pinnedAt == null) note,
+  ];
+  final buckets = <String, List<Note>>{};
+  for (final note in unpinned) {
+    buckets.putIfAbsent(_topicKey(note), () => []).add(note);
+  }
+  final result = <Note>[...pinned];
+  final queues = buckets.values.toList();
+  var round = 0;
+  while (true) {
+    var added = false;
+    for (final queue in queues) {
+      if (round < queue.length) {
+        result.add(queue[round]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+  return result;
+}
+
+String _sourceText(Note note) {
+  final title = note.title?.trim() ?? '';
+  if (note.type == NoteType.text) {
+    final body = note.aiSourceText?.trim() ?? '';
+    if (title.isEmpty) return body;
+    if (body.isEmpty) return title;
+    return body.toLowerCase().startsWith(title.toLowerCase())
+        ? body
+        : '$title — $body';
+  }
+  final display = note.displayText?.trim() ?? '';
+  if (note.type == NoteType.checklist) {
+    if (title.isEmpty) return display;
+    if (display.isEmpty) return title;
+    return display.toLowerCase().startsWith(title.toLowerCase())
+        ? display
+        : '$title: $display';
+  }
+  if (title.isEmpty) return display;
+  if (display.isEmpty) return title;
+  return display.toLowerCase().contains(title.toLowerCase())
+      ? display
+      : '$title — $display';
 }
 
 /// The note's tags, as ` #name` each, after the kind. Spaces inside a name
@@ -357,20 +532,27 @@ String _when(
   DateTime now,
   DateTime Function(DateTime) zoned, {
   required bool due,
+  DateTime? dueMoment,
 }) {
-  final moment = note.dueAt == null ? null : zoned(note.dueAt!);
-  if (due && moment != null) return _due(moment, now);
+  final moment = dueMoment == null ? null : zoned(dueMoment);
+  if (due && moment != null) {
+    final said = _due(moment, now);
+    return note.repeats ? '$said, repeats ${note.dueRepeat.wireName}' : said;
+  }
   final gap = _dayGap(zoned(note.updatedAt), now);
   final written = gap <= 0
       ? 'today'
       : gap == 1
       ? 'yesterday'
       : '$gap days ago';
-  // A reminder past the horizon is still a reminder. Without this the brief
-  // saw an important date with nothing set for it and advised setting a
-  // reminder that was already there, a week ahead.
   if (moment != null && moment.isAfter(now)) {
-    return '$written · reminder in ${_dayGap(now, moment)} days';
+    final repeatSuffix = note.repeats
+        ? ', repeats ${note.dueRepeat.wireName}'
+        : '';
+    return '$written · reminder in ${_dayGap(now, moment)} days$repeatSuffix';
+  }
+  if (note.dueAt != null && moment == null && note.reminderAnsweredOn(now)) {
+    return '$written, reminder answered today';
   }
   return written;
 }
@@ -434,12 +616,16 @@ const _weekdays = [
 /// is still outstanding — which is the one thing about a checklist that says
 /// whether it is finished business or not.
 String _kind(Note note) {
-  final name = note.type.name;
-  if (note.type != NoteType.checklist) return name;
+  final base = note.type.name;
+  final files = note.attachmentCount > 0
+      ? ' +${note.attachmentCount} ${note.attachmentCount == 1 ? 'file' : 'files'}'
+      : '';
+  if (note.type != NoteType.checklist) return '$base$files';
   final items = note.checklistItems;
-  if (items.isEmpty) return name;
+  if (items.isEmpty) return '$base$files';
   final left = items.where((item) => !item.done).length;
-  return left == 0 ? '$name done' : '$name $left/${items.length} left';
+  final state = left == 0 ? '$base done' : '$base $left/${items.length} left';
+  return '$state$files';
 }
 
 /// One piece of text as one line of at most [max] characters.
@@ -459,7 +645,4 @@ String nexOneLine(String? text, int max) {
 /// The emptiness half of that function only, and therefore cheaper than
 /// building the line to find out: the recency count walks the newest notes
 /// and must not pay to flatten text it will never show.
-bool _hasReadableText(Note note) {
-  final raw = note.type == NoteType.text ? note.aiSourceText : note.displayText;
-  return raw != null && raw.trim().isNotEmpty;
-}
+bool _hasReadableText(Note note) => _sourceText(note).trim().isNotEmpty;

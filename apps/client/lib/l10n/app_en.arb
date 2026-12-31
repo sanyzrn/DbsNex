@@ -4522,5 +4522,22 @@
   "assistantImpactChanged": "Affected items changed before confirmation. Ask again to review the updated count.",
   "assistantTargetMissing": "That folder or tag is no longer available or is ambiguous.",
   "assistantUndoPartial": "{undone} of {total} changes were undone. Some items changed since.",
-  "@assistantUndoPartial": {"placeholders": {"undone": {"type": "int", "format": "decimalPattern"}, "total": {"type": "int", "format": "decimalPattern"}}}
+  "@assistantUndoPartial": {"placeholders": {"undone": {"type": "int", "format": "decimalPattern"}, "total": {"type": "int", "format": "decimalPattern"}}},
+  "briefHabitsTitle": "Use habits in the recap",
+  "briefHabitsSubtitle": "Include relevant goals, progress and short statistics. Habit reminders stay separate. No notes or raw history are sent.",
+  "briefUnlimitedTitle": "No token limit",
+  "briefUnlimitedSubtitle": "For models that think before answering and come back empty under the usual limit. The recap refreshes many times a day, so token use can rise a lot.",
+  "briefUnlimitedDialogTitle": "Remove the token limit?",
+  "briefUnlimitedDialogBody": "Each refresh of the recap and the greeting may then use as many tokens as your model allows. They refresh several times a day, so with a paid provider your costs can grow quickly. Turn this on only if your model returns an empty recap under the normal limit.",
+  "briefUnlimitedDialogConfirm": "Remove the limit",
+  "briefLengthShortAbout": "Instant triage: up to 2 short lines, 3-day horizon, lowest token use.",
+  "briefLengthMediumAbout": "Balanced overview: up to 4 lines, 7-day horizon, active topics and one insight.",
+  "briefLengthLongAbout": "Deep briefing: up to 8 detailed lines, 14-day horizon, themes, connections and next steps.",
+  "nudgePreviewTitle": "Preview today’s nudge",
+  "nudgePreviewSubtitle": "See what would be sent on this device right now",
+  "nudgePreviewHeading": "Today’s Daily Nudge",
+  "nudgePreviewQuiet": "Quiet today — nothing is waiting and no memory matched, so no notification would be sent.",
+  "nudgePreviewLockNote": "App Lock is on, so lock-screen notifications hide personal details.",
+  "nudgePreviewScheduledAt": "Scheduled daily at {time} · local preview (no AI request)",
+  "@nudgePreviewScheduledAt": {"placeholders": {"time": {"type": "String"}}}
 }

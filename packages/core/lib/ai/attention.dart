@@ -31,6 +31,7 @@ library;
 
 import '../models/commitment.dart';
 import '../models/note.dart';
+import '../models/note_repeat.dart';
 
 /// What an item's date means at the moment it was read.
 enum NexAttentionKind {
@@ -74,6 +75,7 @@ class NexAttentionItem {
     this.opensAt,
     this.canCompleteEarly = false,
     this.recurring = false,
+    this.repeat = NoteRepeat.once,
     this.remaining,
     this.total,
     this.tags = const [],
@@ -104,6 +106,12 @@ class NexAttentionItem {
   final bool canCompleteEarly;
 
   final bool recurring;
+
+  /// A note's own reminder repeat cadence, when it repeats.
+  final NoteRepeat repeat;
+
+  /// Whether the note's reminder repeats on its own.
+  bool get repeats => repeat != NoteRepeat.once;
 
   /// Unticked items, and how many there were, for a checklist.
   final int? remaining;
@@ -272,6 +280,7 @@ NexAttention nexAttention(
   // Factual reports use dates and status only. Tokenising and clustering
   // every title adds no information to those fields.
   bool groupSubjects = true,
+  bool includeMissedToday = true,
   Duration ideaWindow = const Duration(days: 7),
   List<({String a, String b})> semanticPairs = const [],
 }) {
@@ -288,7 +297,10 @@ NexAttention nexAttention(
   final items = <NexAttentionItem>[];
 
   NexAttentionItem noteItem(Note note, String title) {
-    final due = note.dueAt;
+    final due = note.reminderDueAt(
+      local,
+      includeMissedToday: includeMissedToday,
+    );
     final items = note.checklistItems;
     final left = items.where((item) => !item.done).length;
     final hasOpenItems =
@@ -347,6 +359,7 @@ NexAttention nexAttention(
       total: hasOpenItems ? items.length : null,
       tags: [for (final tag in note.tags) tag.name],
       stale: stale,
+      repeat: due == null ? NoteRepeat.once : note.dueRepeat,
       score: _scoreFor(
         kind: kind,
         local: local,
@@ -665,6 +678,7 @@ int _scoreFor({
           opensAt: item.opensAt,
           canCompleteEarly: item.canCompleteEarly,
           recurring: item.recurring,
+          repeat: item.repeat,
           remaining: item.remaining,
           total: item.total,
           tags: item.tags,
@@ -850,7 +864,11 @@ int _dayGap(DateTime from, DateTime to) => DateTime.utc(
 /// invent an overdue one. The brief formats these again for the reader, in the
 /// reader's language — this block is deliberately in English and terse,
 /// because it is prompt material, not copy.
-String nexAttentionLedger(NexAttention attention, {int budget = 3200}) {
+String nexAttentionLedger(
+  NexAttention attention, {
+  int budget = 3200,
+  bool includeSubjects = false,
+}) {
   final counts = [
     '${attention.overdue.length} overdue',
     '${attention.today.length} due today',
@@ -873,8 +891,9 @@ String nexAttentionLedger(NexAttention attention, {int budget = 3200}) {
         ? ''
         : ' | ${item.remaining}/${item.total} left';
     final early = item.canCompleteEarly ? ' | window open to tick it off' : '';
+    final series = item.repeats ? ' | repeats ${item.repeat.wireName}' : '';
     final line =
-        '- ${item.state.toUpperCase()}$when$progress$early | '
+        '- ${item.state.toUpperCase()}$when$progress$early$series | '
         '"${item.title}"';
     // Bounded by a budget rather than by a fixed number of items, and what
     // does not fit is counted out loud. The old cut at twenty-four was a
@@ -901,6 +920,25 @@ String nexAttentionLedger(NexAttention attention, {int budget = 3200}) {
     lines.add(line);
     used += line.length + 1;
   }
+  if (includeSubjects && attention.clusters.isNotEmpty) {
+    final topics = [
+      for (final group in attention.clusters)
+        if (group.items.length >= 2) group,
+    ].take(6);
+    if (topics.isNotEmpty) {
+      const header = 'Topic clusters:';
+      if (used + header.length + 1 <= budget) {
+        lines.add(header);
+        used += header.length + 1;
+        for (final group in topics) {
+          final line = '- ${group.label} (${group.items.length} items)';
+          if (used + line.length + 1 > budget) break;
+          lines.add(line);
+          used += line.length + 1;
+        }
+      }
+    }
+  }
   return lines.join('\n');
 }
 
@@ -926,8 +964,10 @@ DateTime? nexAttentionNextBoundary(NexAttention attention) {
     consider(item.opensAt);
   }
   // The day is the coarsest status there is, and the one every relative
-  // phrase in a brief is written against.
-  consider(DateTime(at.year, at.month, at.day + 1));
+  // phrase in a brief is written against. Midnight in the local zone, never
+  // UTC fields that can fall before `at` or a day late.
+  final day = at.toLocal();
+  consider(DateTime(day.year, day.month, day.day + 1));
   return next;
 }
 

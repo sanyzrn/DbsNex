@@ -1513,7 +1513,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get recapRefreshFailed => 'مرور به‌روز نشد.';
 
   @override
-  String get recapRefreshing => 'در حال تازه کردن خلاصه‌ی هوشمند…';
+  String get recapRefreshing => 'در حال به‌روزرسانی مرور…';
 
   @override
   String get whatsNewAbout => 'همهٔ تغییرات، نسخه به نسخه';
@@ -3557,7 +3557,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get briefEnabled => 'نمایش مرور';
 
   @override
-  String get briefEnabledOn => 'هر روز بالای تایم‌لاین برایتان نوشته می‌شود.';
+  String get briefEnabledOn => 'هر روز بالای خط زمانی برایتان نوشته می‌شود.';
 
   @override
   String get briefEnabledOff =>
@@ -9236,5 +9236,64 @@ class AppLocalizationsFa extends AppLocalizations {
     final String totalString = totalNumberFormat.format(total);
 
     return '$undoneString از $totalString تغییر برگردانده شد. برخی موارد پس از آن تغییر کرده‌اند.';
+  }
+
+  @override
+  String get briefHabitsTitle => 'استفاده از عادت‌ها در مرور';
+
+  @override
+  String get briefHabitsSubtitle =>
+      'هدف، پیشرفت و آمار کوتاه عادت‌های مرتبط استفاده می‌شود؛ توضیحات شخصی و تاریخچهٔ کامل ارسال نمی‌شود. یادآور هر عادت مستقل است.';
+
+  @override
+  String get briefUnlimitedTitle => 'بدون سقف توکن';
+
+  @override
+  String get briefUnlimitedSubtitle =>
+      'برای مدل‌هایی که پیش از پاسخ فکر می‌کنند و با سقف معمول پاسخ خالی برمی‌گردانند. مرور در طول روز بارها تازه می‌شود، پس مصرف توکن ممکن است بسیار بالا برود.';
+
+  @override
+  String get briefUnlimitedDialogTitle => 'سقف توکن برداشته شود؟';
+
+  @override
+  String get briefUnlimitedDialogBody =>
+      'از این پس هر بار تازه‌شدن مرور و خوشامدگویی می‌تواند تا سقف مجاز مدل شما توکن مصرف کند. این دو چند بار در روز تازه می‌شوند، پس با سرویس پولی هزینه ممکن است سریع بالا برود. فقط وقتی روشنش کنید که مدلتان با سقف معمول مرور خالی برمی‌گرداند.';
+
+  @override
+  String get briefUnlimitedDialogConfirm => 'برداشتن سقف';
+
+  @override
+  String get briefLengthShortAbout =>
+      'اولویت‌بندی فوری: حداکثر ۲ خط کوتاه، افق ۳ روزه، کمترین مصرف توکن.';
+
+  @override
+  String get briefLengthMediumAbout =>
+      'نمای متعادل: حداکثر ۴ خط، افق ۷ روزه، موضوع‌های فعال و یک نکتهٔ کاربردی.';
+
+  @override
+  String get briefLengthLongAbout =>
+      'مرور جامع و عمیق: حداکثر ۸ خط دقیق، افق ۱۴ روزه، دسته‌بندی موضوعی، ارتباط‌ها و قدم بعدی.';
+
+  @override
+  String get nudgePreviewTitle => 'پیش‌نمایش یادآوری امروز';
+
+  @override
+  String get nudgePreviewSubtitle =>
+      'ببینید همین حالا روی این دستگاه چه پیامی آماده است';
+
+  @override
+  String get nudgePreviewHeading => 'یادآوری روزانهٔ امروز';
+
+  @override
+  String get nudgePreviewQuiet =>
+      'امروز آرام است؛ موردی در انتظار نیست و خاطره‌ای هم مطابق نشد، بنابراین اعلانی ارسال نمی‌شود.';
+
+  @override
+  String get nudgePreviewLockNote =>
+      'قفل برنامه روشن است؛ بنابراین جزئیات شخصی در اعلان روی صفحهٔ قفل پنهان می‌مانند.';
+
+  @override
+  String nudgePreviewScheduledAt(String time) {
+    return 'زمان‌بندی روزانه ساعت $time · پیش‌نمایش محلی (بدون درخواست هوش مصنوعی)';
   }
 }
