@@ -72,18 +72,15 @@ class _Change {
       case FolderAction.update:
         final old = index.find(id);
         if (old == null || old.revision != folder.revision) return null;
-        final modified =
-            old.name != folder.name.trim() ||
-            old.cover?.encode() != folder.cover?.encode();
+        // Cosmetic edits change the revision, never the membership clock.
         db.execute(
           '''UPDATE home_folders SET name=?,pinned=?,by_type=?,cover=?,revision=revision+1,
-        updated_at=?, pinned_at=? WHERE id=?''',
+        pinned_at=? WHERE id=?''',
           [
             folder.name.trim(),
             folder.pinned ? 1 : 0,
             folder.byType ? 1 : 0,
             folder.cover?.encode(),
-            modified ? now : old.updatedAt!.toIso8601String(),
             folder.pinned ? old.pinnedAt?.toIso8601String() ?? now : null,
             id,
           ],

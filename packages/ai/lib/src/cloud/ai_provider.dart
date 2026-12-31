@@ -2018,7 +2018,6 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     int lines = 3,
     Duration? timeout,
     NexBriefStyle style = NexBriefStyle.assistant,
-    AiResponseStyle tone = AiResponseStyle.natural,
     String instruction = '',
     String written = '',
     String statusLedger = '',
@@ -2031,7 +2030,6 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       return _sideBrief(
         recentNotesText,
         style: style,
-        tone: tone,
         instruction: instruction,
         written: written,
         statusLedger: statusLedger,
@@ -2059,7 +2057,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'unticked. A middle column reading "every month", "every 2h" and so on '
       'is a standing commitment rather than a note — a bill, a renewal, a '
       'tablet — and "3 of 7 today" is how many times it has been done today. '
-      'Say those the way somebody would: "the rent is due on Friday", not '
+      'Describe the specific item: "the rent is due on Friday", not '
       '"you have a monthly commitment". '
       '$_briefTagsKey '
       '$_briefLabelsRule '
@@ -2086,8 +2084,8 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'on the list. Worth noticing: two things due within an hour of each '
       'other, a reminder overdue so long it is worth moving or dropping, the '
       'same task written twice, a standing commitment usually done by now '
-      'that is not, a checklist nothing has been ticked on in a week. Say it '
-      'plainly and say what it means — "the dentist and the school run are '
+      'that is not, a checklist nothing has been ticked on in a week. '
+      'Explain what it means — "the dentist and the school run are '
       'both at 3" — and put it where it belongs in the order, not always '
       'last. '
       // What the lines kept for recent notes are for. Without these the
@@ -2107,9 +2105,6 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       'Never pad to the limit, and never manufacture an '
       'observation to fill one — if nothing about the set is worth saying, '
       'say nothing about the set. '
-      'The tone is somebody who has read your notes and is telling you what '
-      'is in them: dry, warm, plain. Never motivational, never corporate, '
-      'never flattering, no questions. '
       // Sharpened, not relaxed. The rule that matters is about facts and it
       // is the same rule as before: a wrong claim that something is due
       // tomorrow is a missed appointment. What changed is that it now says
@@ -2202,7 +2197,6 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
     String recentNotesText, {
     bool includesHabits = false,
     required NexBriefStyle style,
-    required AiResponseStyle tone,
     required String instruction,
     required String written,
     required String statusLedger,
@@ -2232,7 +2226,7 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       NexBriefStyle.custom =>
         'The person reading this wrote the instruction below, in their own '
             'words, for what they want their daily brief to be. Follow it. '
-            'Where it does not say, fall back on telling them plainly what is '
+            'If no subject is specified, describe what is '
             'waiting on them.\n\nTheir instruction: $instruction',
       // Unreachable: `report` never asks anybody anything, and `assistant`
       // is answered above. Both are written out rather than defaulted so
@@ -2270,7 +2264,6 @@ class CloudAIAdapter implements AIAdapter, QueryEmbeddingAdapter {
       // the card.
       'If there is nothing worth saying, reply with nothing at all rather '
       'than filling the space. '
-      '${tone.promptRule} '
       // Identical to the whole-brief rules, deliberately word for word: a
       // brief that may invent a date under one setting and not another is a
       // brief nobody can trust under any of them.

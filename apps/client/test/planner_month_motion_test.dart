@@ -218,56 +218,69 @@ void main() {
       findsNothing,
     );
   });
-  testWidgets('six fixed rows and no jump during loading, arrows slide', (
-    tester,
-  ) async {
-    final pending = <Completer<Map<DateTime, List<PlanAgendaEntry>>>>[];
-    await _openSheet(
-      tester,
-      initial: DateTime(2026, 2, 15),
-      load: (_, _) {
-        final load = Completer<Map<DateTime, List<PlanAgendaEntry>>>();
-        pending.add(load);
-        return load.future;
-      },
-    );
-    expect(pending, hasLength(1));
-    final bounds = tester.getRect(_viewport);
-    expect(_loading, findsOneWidget);
-    pending.first.complete({});
-    await tester.pumpAndSettle();
-    expect(tester.getRect(_viewport), bounds);
-    expect(_month(tester), 'February 2026');
-    final old = _grid(DateTime(2026, 2));
-    final original = tester.getCenter(old).dx;
-    final next = find.byTooltip('Next');
-    await tester.tap(next);
-    await tester.pump();
-    await tester.pump(NexMotion.standard ~/ 2);
-    expect(tester.getCenter(old).dx, lessThan(original));
-    expect(tester.getRect(_viewport), bounds);
-    await tester.pump(NexMotion.standard);
-    expect(_month(tester), 'March 2026');
-    expect(_loading, findsOneWidget);
-    expect(tester.getRect(_viewport), bounds);
-    expect(pending, hasLength(2));
+  testWidgets(
+    'six fixed rows and no jump during loading, swipe and accessible steps',
+    (tester) async {
+      final pending = <Completer<Map<DateTime, List<PlanAgendaEntry>>>>[];
+      await _openSheet(
+        tester,
+        initial: DateTime(2026, 2, 15),
+        load: (_, _) {
+          final load = Completer<Map<DateTime, List<PlanAgendaEntry>>>();
+          pending.add(load);
+          return load.future;
+        },
+      );
+      expect(pending, hasLength(1));
+      final bounds = tester.getRect(_viewport);
+      expect(_loading, findsOneWidget);
+      pending.first.complete({});
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_viewport), bounds);
+      expect(_month(tester), 'February 2026');
+      final old = _grid(DateTime(2026, 2));
+      final original = tester.getCenter(old).dx;
+      expect(find.byIcon(Icons.navigate_next), findsNothing);
+      expect(find.byIcon(Icons.navigate_before), findsNothing);
+      final drag = await tester.startGesture(tester.getCenter(_viewport));
+      await drag.moveBy(const Offset(-50, 0));
+      await drag.moveBy(const Offset(-240, 0));
+      await tester.pump();
+      expect(tester.getCenter(old).dx, lessThan(original));
+      expect(tester.getRect(_viewport), bounds);
+      await drag.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(_month(tester), 'March 2026');
+      expect(_loading, findsOneWidget);
+      expect(tester.getRect(_viewport), bounds);
+      expect(pending, hasLength(2));
 
-    // A previous month's late reply must not clear the active loading slot.
-    await tester.tap(next);
-    await tester.pump();
-    await tester.pump(NexMotion.standard);
-    expect(_month(tester), 'April 2026');
-    expect(pending, hasLength(3));
-    pending[1].complete({});
-    await tester.pump();
-    expect(_loading, findsOneWidget);
-    expect(tester.getRect(_viewport), bounds);
-    pending[2].complete({});
-    await tester.pumpAndSettle();
-    expect(_loading, findsNothing);
-    expect(tester.getRect(_viewport), bounds);
-    expect(tester.takeException(), isNull);
-  });
+      // A previous month's late reply must not clear the active loading slot.
+      final heading = find
+          .ancestor(
+            of: _heading,
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.onIncrease != null,
+            ),
+          )
+          .first;
+      tester.widget<Semantics>(heading).properties.onIncrease!();
+      await tester.pump();
+      await tester.pump(NexMotion.standard);
+      expect(_month(tester), 'April 2026');
+      expect(pending, hasLength(3));
+      pending[1].complete({});
+      await tester.pump();
+      expect(_loading, findsOneWidget);
+      expect(tester.getRect(_viewport), bounds);
+      pending[2].complete({});
+      await tester.pumpAndSettle();
+      expect(_loading, findsNothing);
+      expect(tester.getRect(_viewport), bounds);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'RTL swipe crosses Jalali year by one month, with fixed geometry',
@@ -368,29 +381,35 @@ void main() {
     },
   );
 
-  testWidgets(
-    'jump to current month never selects a day, expanded date tap still returns it',
-    (t) async {
-      final picks = <DateTime?>[];
-      final target = DateTime(2024, 2, 29);
-      await _openSheet(
-        t,
-        initial: DateTime(2023, 12, 12),
-        today: target,
-        picked: picks.add,
-      );
-      await expand(t);
-      await t.tap(find.byTooltip('This month'));
-      await t.pumpAndSettle();
-      expect(_month(t), 'February 2024');
-      expect(picks, isEmpty);
-      expect(find.text('Month events'), findsOneWidget);
-      await t.tap(cell(target));
-      await t.pumpAndSettle();
-      expect(picks, [target]);
-      expect(panel, findsNothing);
-    },
-  );
+  testWidgets('only the explicit day action returns a date', (t) async {
+    final picks = <DateTime?>[];
+    final target = DateTime(2024, 2, 29);
+    await _openSheet(
+      t,
+      initial: DateTime(2023, 12, 12),
+      today: target,
+      picked: picks.add,
+    );
+    await expand(t);
+    await t.tap(find.text('This month'));
+    await t.pumpAndSettle();
+    expect(_month(t), 'February 2024');
+    expect(picks, isEmpty);
+    expect(find.text('Month events'), findsOneWidget);
+    await t.tap(cell(target));
+    await t.pumpAndSettle();
+    expect(picks, isEmpty);
+    expect(find.text('No events this day'), findsOneWidget);
+    await t.tap(find.text('This month'));
+    await t.pumpAndSettle();
+    expect(find.text('Go to day plan'), findsNothing);
+    await t.tap(cell(target));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Go to day plan'));
+    await t.pumpAndSettle();
+    expect(picks, [target]);
+    expect(panel, findsNothing);
+  });
 
   testWidgets('partial results, retry and errors never claim an empty month', (
     t,
@@ -656,7 +675,7 @@ void main() {
     await t.pump(NexMotion.enter);
     expect(find.text('Loading events…'), findsOneWidget);
     expect(find.text('No events this month'), findsNothing);
-    await t.tap(find.byTooltip('Next'));
+    await t.fling(_viewport, const Offset(-220, 0), 1100);
     await t.pumpAndSettle();
     expect(find.text('Rescheduled'), findsOneWidget);
     pending.complete(event(dec, 'Stale'));
@@ -737,6 +756,9 @@ void main() {
       lessThanOrEqualTo(t.getRect(panel).bottom + .001),
     );
     await t.tap(cell(day));
+    await t.pumpAndSettle();
+    expect(picked, isNull);
+    await t.tap(find.text('Go to day plan').hitTestable());
     await t.pumpAndSettle();
     expect(picked, day);
   });

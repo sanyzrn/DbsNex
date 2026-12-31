@@ -165,6 +165,27 @@ void main() {
     },
   );
 
+  test('folder cosmetics keep position, time and membership intact', () async {
+    final note = (await s.captureText('Original'))!;
+    final original = await create('a', [note.id]);
+    await create('b', []);
+    final cover = NoteCardCover(background: '#333333', foreground: '#FFFFFF');
+    for (final change in <HomeFolder Function(HomeFolder)>[
+      (f) => f.edit(name: 'Renamed'),
+      (f) => f.edit(cover: cover),
+      (f) => f.edit(clearCover: true),
+    ]) {
+      final current = s.homeFolders.find('a')!;
+      await s.changeFolder(FolderChange(FolderAction.update, change(current)));
+      final index = await h.db.folderIndex();
+      expect(index.folders.map((f) => f.id), ['b', 'a']);
+      final updated = index.find('a')!;
+      expect(updated.revision, current.revision + 1);
+      expect(updated.updatedAt, original.updatedAt);
+      expect(updated.visible, [note.id]);
+    }
+  });
+
   test(
     'rename, cover, sort and pin survive reopening a database backup',
     () async {
@@ -378,6 +399,33 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('hold offers creation inline on a narrow phone', (t) async {
+    t.view.physicalSize = const Size(340, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final note = (await s.captureText('My loose note'))!;
+    await t.pumpWidget(h.app());
+    await t.pumpAndSettle();
+    await t.longPress(find.text(note.content!));
+    await t.pumpAndSettle();
+    final add = find.text('Add to folder');
+    await t.ensureVisible(add);
+    await t.tap(add);
+    await t.pumpAndSettle();
+    final panel = t.getRect(find.byKey(const ValueKey('hold-folder-menu')));
+    expect(panel.left, greaterThanOrEqualTo(0));
+    expect(panel.right, lessThanOrEqualTo(340));
+    expect(panel.overlaps(t.getRect(add)), isFalse);
+    await t.tap(find.text('Create new folder'));
+    await t.pumpAndSettle();
+    await enterNexText(t, find.byKey(const ValueKey('folder-name')), 'Work');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('folder-save')));
+    await t.pumpAndSettle();
+    expect(s.homeFolders.owner[note.id], s.homeFolders.folders.single.id);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('search can move a note and marks its current folder in More', (
     tester,
   ) async {
@@ -397,6 +445,15 @@ void main() {
     await tester.tap(find.text('Add to folder'));
     await tester.pumpAndSettle();
     Finder tile(String id) => find.byKey(ValueKey('pick-folder-$id'));
+    final picker = find.byKey(const ValueKey('hold-folder-menu'));
+    final parent = find.text('Add to folder');
+    expect(tester.getRect(picker).overlaps(tester.getRect(parent)), isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(picker, findsNothing);
+    expect(s.homeFolders.owner[n.id], 'a');
+    await tester.tap(parent);
+    await tester.pumpAndSettle();
     expect(tester.widget<ListTile>(tile('a')).enabled, isFalse);
     await tester.tap(tile('b'));
     await tester.pumpAndSettle();
@@ -459,6 +516,80 @@ void main() {
 
   for (final grid in [false, true]) {
     testWidgets(
+      'folder cover fills the face and stays out of the header grid=$grid',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(320, 800);
+        addTearDown(t.view.reset);
+        t.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final note = (await s.captureText('Inside'))!;
+        await create('a', [note.id]);
+        await h.preferences.setLocale(grid ? 'fa' : 'en');
+        await h.preferences.setTimelineGrid(grid);
+        await h.preferences.setCardDensity(NexCardDensity.compact);
+        await h.preferences.setShowDaySummary(false);
+        await t.pumpWidget(h.app());
+        await t.pumpAndSettle();
+        final size = t.getSize(tile);
+        final face = find.descendant(
+          of: tile,
+          matching: find.byType(NexCardCoverFace),
+        );
+        for (final text in ['', 'نام پروژه · Studio']) {
+          await s.changeFolder(
+            FolderChange(
+              FolderAction.update,
+              s.homeFolders
+                  .find('a')!
+                  .edit(
+                    cover: NoteCardCover(
+                      background: '#111122',
+                      foreground: '#FFFFFF',
+                      text: text,
+                    ),
+                  ),
+            ),
+          );
+          await t.pumpAndSettle();
+          expect(t.getSize(tile), size);
+          final padding = grid
+              ? EdgeInsets.zero
+              : nexCardInsetsFor(t.element(tile));
+          expect(
+            t.getSize(face),
+            Size(
+              size.width - padding.horizontal,
+              size.height - padding.vertical,
+            ),
+          );
+          if (text.isNotEmpty) {
+            expect(
+              t.getRect(pick).overlaps(t.getRect(find.text(text))),
+              isFalse,
+            );
+          }
+          await tap(t, pick);
+          expect(t.widget<NexCardCoverFace>(face).selected, isTrue);
+          expect(panel, findsNothing);
+          await tap(t, tile);
+          await tap(t, tile);
+          expect(panel, findsOneWidget);
+          expect(
+            find.descendant(of: panel, matching: find.byType(NexCardCoverFace)),
+            findsNothing,
+          );
+          expect(
+            find.descendant(of: panel, matching: find.byType(FolderMiniatures)),
+            findsNothing,
+          );
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
       'folder picks keep previews and restrict mixed actions grid=$grid',
       (t) async {
         final inside = (await s.captureText('inside'))!;
@@ -515,6 +646,7 @@ void main() {
   ) async {
     final n = (await s.captureText('inside'))!;
     await create('a', [n.id]);
+    await h.preferences.setSmoothnessDepthEnabled(true);
     await t.pumpWidget(h.app());
     await t.pumpAndSettle();
     final home = find.byKey(const ValueKey('home-note-depth'));

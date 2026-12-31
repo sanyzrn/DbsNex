@@ -413,17 +413,6 @@ class _FolderPanelState extends State<_FolderPanel> {
                 padding: const EdgeInsets.all(NexSpacing.md),
                 child: Row(
                   children: [
-                    if (!picking)
-                      SizedBox.square(
-                        dimension: 40,
-                        child: folder.cover == null
-                            ? FolderMiniatures(folder.preview)
-                            : NexCardCoverFace(
-                                cover: folder.cover!,
-                                radius: NexRadius.sm,
-                              ),
-                      ),
-                    const SizedBox(width: NexSpacing.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,7 +427,13 @@ class _FolderPanelState extends State<_FolderPanel> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          Text(count, style: theme.textTheme.labelMedium),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              count,
+                              style: theme.textTheme.labelMedium,
+                            ),
+                          ),
                         ],
                       ),
                     ),

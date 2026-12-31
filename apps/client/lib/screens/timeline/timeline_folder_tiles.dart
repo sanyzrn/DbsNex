@@ -51,11 +51,50 @@ class _FolderCard extends StatelessWidget {
       label: strings.selectLabel,
       onTap: onPick,
     );
-    final art = IgnorePointer(
-      child: folder.cover == null
-          ? FolderMiniatures(folder.preview)
-          : NexCardCoverFace(cover: folder.cover!, radius: NexRadius.sm),
+    Widget frame(Widget child) => Padding(
+      padding: grid ? EdgeInsets.zero : nexCardInsetsFor(context),
+      child: SizedBox(
+        height: grid ? null : nexCardHeightFor(context, timelinePreview: true),
+        child: Semantics(
+          button: true,
+          selected: selected,
+          container: true,
+          label: '${folder.name}, $label, $age',
+          child: child,
+        ),
+      ),
     );
+
+    if (folder.cover case final cover?) {
+      final inset = grid ? metrics.padding : density.inset;
+      final slot = inset + math.max(40.0, mark.size) + NexSpacing.xs;
+      return frame(
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            NexCardCoverFace(
+              cover: cover,
+              radius: radius,
+              selected: selected,
+              onTap: onTap,
+              contentPadding: EdgeInsetsDirectional.only(
+                start: grid ? NexSpacing.sm : slot,
+                top: grid ? slot : NexSpacing.sm,
+                end: NexSpacing.sm,
+                bottom: NexSpacing.sm,
+              ),
+            ),
+            PositionedDirectional(
+              start: inset,
+              top: grid ? inset : 0,
+              bottom: grid ? null : 0,
+              child: Center(child: mark),
+            ),
+          ],
+        ),
+      );
+    }
+    final art = IgnorePointer(child: FolderMiniatures(folder.preview));
     final titleStyle = theme.textTheme.titleSmall?.copyWith(
       fontWeight: FontWeight.w600,
       height: 1.25,
@@ -149,41 +188,29 @@ class _FolderCard extends StatelessWidget {
               SizedBox.square(dimension: density.leading, child: art),
             ],
           );
-    return Padding(
-      padding: grid ? EdgeInsets.zero : nexCardInsetsFor(context),
-      child: SizedBox(
-        height: grid ? null : nexCardHeightFor(context, timelinePreview: true),
-        child: Semantics(
-          button: true,
-          selected: selected,
-          container: true,
-          label: '${folder.name}, $label, $age',
-          child: Material(
-            color: wash.from,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radius),
-              side: edge,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Ink(
-              decoration: BoxDecoration(
-                gradient: appearance.gradient
-                    ? LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        colors: [wash.from, wash.to],
-                      )
-                    : null,
-              ),
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: EdgeInsets.all(
-                    grid ? metrics.padding : density.inset,
-                  ),
-                  child: content,
-                ),
-              ),
+    return frame(
+      Material(
+        color: wash.from,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: edge,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: appearance.gradient
+                ? LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [wash.from, wash.to],
+                  )
+                : null,
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.all(grid ? metrics.padding : density.inset),
+              child: content,
             ),
           ),
         ),

@@ -369,6 +369,7 @@ extension _PlanHubCards on _PlanHubState {
     BuildContext context, {
     required AppLocalizations l10n,
     required PlanDayLoad load,
+    required bool complete,
     required List<PlanAgendaEntry> selectedAll,
     required bool persian,
   }) {
@@ -483,24 +484,30 @@ extension _PlanHubCards on _PlanHubState {
                             ),
                           ),
                         ),
-                        const SizedBox(width: NexSpacing.xs + 2),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: NexSpacing.xs + 2,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: loadColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(NexRadius.pill),
-                          ),
-                          child: Text(
-                            loadText,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: loadColor,
-                              fontWeight: FontWeight.w600,
+                        if (complete &&
+                            (load.totalCount > 0 ||
+                                !selectedAll.any((e) => !e.isOptional))) ...[
+                          const SizedBox(width: NexSpacing.xs + 2),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: NexSpacing.xs + 2,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: loadColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(
+                                NexRadius.pill,
+                              ),
+                            ),
+                            child: Text(
+                              loadText,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: loadColor,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     if (secondary != null)

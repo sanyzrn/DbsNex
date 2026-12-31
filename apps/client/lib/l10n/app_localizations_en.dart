@@ -688,6 +688,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planMonthCurrent => 'This month';
 
   @override
+  String get planMonthOpenDay => 'Go to day plan';
+
+  @override
+  String get planMonthDayEmpty => 'No events this day';
+
+  @override
   String get planMonthEvents => 'Month events';
 
   @override
@@ -3653,9 +3659,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get briefLanguageShared =>
       'One setting, shared: it is also what the assistant answers in and what transcriptions and summaries come back in.';
-
-  @override
-  String get briefToneLabel => 'How it sounds';
 
   @override
   String get briefLengthLabel => 'How much of it';
@@ -8631,10 +8634,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerTomorrowPeek => 'Tomorrow';
 
   @override
-  String get plannerTomorrowEmpty => 'Open day';
+  String get plannerNextDay => 'Next day';
 
   @override
-  String get plannerTomorrowJump => 'Open tomorrow';
+  String get plannerFilteredEmpty => 'No events match your filters';
 
   @override
   String get plannerQuietDay => 'A quiet, open day';

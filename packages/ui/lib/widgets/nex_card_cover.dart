@@ -15,10 +15,12 @@ class NexCardCoverFace extends StatelessWidget {
     required this.radius,
     this.onTap,
     this.selected,
+    this.contentPadding = const EdgeInsets.all(NexSpacing.sm),
   });
 
   final NoteCardCover cover;
   final double radius;
+  final EdgeInsetsGeometry contentPadding;
   final VoidCallback? onTap;
   final bool? selected;
 
@@ -37,7 +39,7 @@ class NexCardCoverFace extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(NexSpacing.sm),
+          padding: contentPadding,
           child: Center(
             child: LayoutBuilder(
               builder: (_, constraints) => FittedBox(

@@ -125,6 +125,21 @@ void main() {
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(BriefScreen)));
     expect(find.text(l10n.briefStyleLabel), findsOneWidget);
+    await preferences.setBriefStyle(NexBriefStyle.custom);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(l10n.briefLengthLabel),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(l10n.briefInstructionLabel), findsOneWidget);
+    expect(find.text('How it sounds'), findsNothing);
+    expect(find.byIcon(Icons.record_voice_over_outlined), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('brief-enabled')),
+      -180,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     await tester.tap(find.byKey(const ValueKey('brief-enabled')));
     await tester.pumpAndSettle();

@@ -36,6 +36,35 @@ void main() {
   });
   tearDown(() => prefs.dispose());
 
+  test('legacy Recap tone and cached prose cannot override Custom', () async {
+    final raw = await SharedPreferences.getInstance();
+    await raw.setString('brief.tone', 'formal');
+    await raw.setString('brief.style', NexBriefStyle.custom.wireName);
+    await raw.setString('brief.instruction', 'Use a playful voice.');
+    await raw.setInt('ai.daySummary.revision', 1);
+    await raw.setString('ai.daySummary.text', 'Old formal recap');
+    await raw.setString('ai.daySummary.notesOnly', 'Old formal fallback');
+    await raw.setInt('ai.daySummary.at', now.millisecondsSinceEpoch);
+    final upgraded = await NexPreferences.load();
+    addTearDown(upgraded.dispose);
+    expect(raw.containsKey('brief.tone'), isFalse);
+    expect(upgraded.briefStyle, NexBriefStyle.custom);
+    expect(upgraded.briefInstruction, 'Use a playful voice.');
+    expect(upgraded.lastRecap, isNull);
+    expect(refresh.needs('new'), isTrue);
+    await raw.setBool('module.habits.on', true);
+    await upgraded.setBriefUseHabits(true);
+    await upgraded.setAiDaySummary(
+      text: 'New recap',
+      dateKey: NexPreferences.daySummaryDateKey(now),
+      includesHabits: true,
+      notesOnlyFallback: 'New fallback',
+    );
+    expect(upgraded.lastRecap, 'New recap');
+    await upgraded.setBriefUseHabits(false);
+    expect(upgraded.lastRecap, 'New fallback');
+  });
+
   test(
     'old-format summaries refresh once without waiting for the old hour',
     () async {

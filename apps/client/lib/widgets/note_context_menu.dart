@@ -19,10 +19,12 @@ class NoteMenuEntry {
     this.icon,
     this.subtitle,
     this.afterCardPaint = false,
+    this.submenu,
   });
 
   final NexHoldAction action;
   final VoidCallback onPressed;
+  final Widget Function(ValueChanged<VoidCallback> dismiss)? submenu;
 
   /// Run after the lifted card has painted back in its original slot.
   /// Only actions that need to sample that slot should opt in.
@@ -54,6 +56,9 @@ class NoteContextMenu extends StatefulWidget {
     this.cardRadius = NexRadius.lg,
     this.cardInsets = EdgeInsets.zero,
   });
+  static bool ownsBack(NexTapGuardController guard) =>
+      guard.owner is _NoteContextMenuState;
+
   final Widget child;
   final double cardRadius;
   final EdgeInsetsGeometry cardInsets;
@@ -88,6 +93,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   Widget? _previewCard;
   late List<NoteMenuEntry> _entries;
   double? _pointerX;
+  late final _submenuAnchor = GlobalKey();
+  NoteMenuEntry? _active;
+  double? _anchorTop;
   bool _expanded = false;
 
   @override
@@ -116,6 +124,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     _pointerX = pointer?.dx;
     nexTick();
     _expanded = false;
+    _active = null;
     _guard?.open(this, close: () => _dismiss(null));
     final motion = _motion ??= AnimationController(vsync: this);
     motion.duration = NexMotion.of(context, _enter);
@@ -125,7 +134,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   }
 
   void _close() {
-    if (_expanded) {
+    if (_active != null) {
+      setState(() => _active = null);
+    } else if (_expanded) {
       setState(() => _expanded = false);
     } else {
       _dismiss(null);
@@ -184,12 +195,31 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     final tint = entry.action == NexHoldAction.delete
         ? nexMenuErrorColor(context)
         : theme.colorScheme.onSurface;
+    final active = _active == entry;
     return MenuItemButton(
+      key: entry.submenu == null ? null : _submenuAnchor,
       overflowAxis: Axis.vertical,
-      onPressed: () =>
-          _dismiss(entry.onPressed, afterCardPaint: entry.afterCardPaint),
+      onPressed: () {
+        if (entry.submenu == null) {
+          _dismiss(entry.onPressed, afterCardPaint: entry.afterCardPaint);
+          return;
+        }
+        final row = _submenuAnchor.currentContext?.findRenderObject();
+        if (row is! RenderBox || !row.hasSize) return;
+        final overlay = Overlay.of(context).context.findRenderObject();
+        _anchorTop = row.localToGlobal(Offset.zero, ancestor: overlay).dy;
+        setState(() => _active = active ? null : entry);
+      },
       style: MenuItemButton.styleFrom(
         foregroundColor: tint,
+        backgroundColor: active
+            ? theme.colorScheme.primary.withValues(alpha: .10)
+            : null,
+        shape: active
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NexRadius.md),
+              )
+            : null,
         iconColor: tint,
         minimumSize: const Size(180, nexMinTapTarget),
         maximumSize: entry.action == NexHoldAction.folder
@@ -219,7 +249,10 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   void _more() {
     if (_motion?.status == AnimationStatus.reverse || _expanded) return;
     nexTick();
-    setState(() => _expanded = true);
+    setState(() {
+      _active = null;
+      _expanded = true;
+    });
   }
 
   // The original menu keeps measuring the overlay while it fades. This
@@ -327,6 +360,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     final panel = widget.onEmoji == null
         ? actions
         : _reactionMenu(context, actions);
+    final submenu = _active?.submenu?.call((action) => _dismiss(action));
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
@@ -357,6 +391,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                       above: above,
                       direction: direction,
                       pointerX: _pointerX,
+                      anchorTop: submenu == null ? null : _anchorTop,
                       progress: progress,
                     ),
                     children: [
@@ -374,6 +409,11 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                           ),
                         ),
                       ),
+                      if (submenu != null)
+                        LayoutId(
+                          id: _Part.submenu,
+                          child: Opacity(opacity: progress, child: submenu),
+                        ),
                     ],
                   ),
                 ],

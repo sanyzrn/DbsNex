@@ -44,6 +44,79 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Flow and Timeline share quiet days and only preview real next days',
+      (t) async {
+        final h = await NexTestHarness.create(
+          preferences: {'appearance.solar_calendar': false},
+        );
+        addTearDown(h.dispose);
+        final now = DateTime.now();
+        DateTime day(int offset) =>
+            DateTime(now.year, now.month, now.day + offset);
+        final quiet = find.text('A quiet, open day');
+        final preview = find.byKey(const ValueKey('plan-tomorrow-toggle'));
+        Future<void> tap(Finder f) async {
+          await t.tap(f);
+          await t.pumpAndSettle();
+        }
+
+        await t.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PlanHub(services: h.services, clock: () => now),
+          ),
+        );
+        expect(quiet, findsNothing);
+        await t.pumpAndSettle();
+        final card = find
+            .ancestor(of: quiet, matching: find.byType(NexSurface))
+            .first;
+        final rect = t.getRect(card);
+        expect(
+          rect.width,
+          t.getSize(find.byType(Scaffold).first).width - 2 * NexSpacing.md,
+        );
+        expect(preview, findsNothing);
+        await tap(find.text('Timeline'));
+        expect(t.getRect(card), rect);
+        expect(find.byIcon(Icons.wb_sunny_outlined), findsOneWidget);
+        expect(find.text('New plan'), findsNothing);
+        final n = (await h.services.captureText('Returns tomorrow'))!;
+        await h.services.setAside(
+          n.id,
+          until: day(1).add(const Duration(hours: 12)).toUtc(),
+        );
+        final next = (await h.services.captureText('Later'))!;
+        await h.services.setDueAt(
+          next.id,
+          day(2).add(const Duration(hours: 12)).toUtc(),
+        );
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pumpAndSettle();
+        expect(find.text('Tomorrow'), findsOneWidget);
+        await tap(preview);
+        expect(find.text('Open tomorrow'), findsNothing);
+        await tap(
+          find.byKey(ValueKey('plan-ribbon-day-${day(1).toIso8601String()}')),
+        );
+        expect(
+          find.byKey(const ValueKey('plan-allday-toggle')),
+          findsOneWidget,
+        );
+        expect(quiet, findsNothing);
+        expect(find.text('Next day'), findsOneWidget);
+        await tap(find.text('Flow'));
+        expect(quiet, findsNothing);
+        await tap(
+          find.byKey(ValueKey('plan-ribbon-day-${day(2).toIso8601String()}')),
+        );
+        expect(preview, findsNothing);
+      },
+    );
+
     testWidgets('Flow is default and switches to Timeline in one tap', (
       tester,
     ) async {
@@ -454,7 +527,7 @@ void main() {
               services: harness.services,
               from: DateTime(2026, 12, 1),
               to: DateTime(2026, 12, 31),
-              builder: (context, dues, hasErrors, retry) {
+              builder: (context, dues, hasErrors, loading, retry) {
                 latest = dues;
                 return const SizedBox.shrink();
               },

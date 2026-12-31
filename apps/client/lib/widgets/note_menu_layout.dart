@@ -1,6 +1,6 @@
 part of 'note_context_menu.dart';
 
-enum _Part { card, menu }
+enum _Part { card, menu, submenu }
 
 Rect _menuBounds(MediaQueryData media, Offset anchor) {
   final regions = DisplayFeatureSubScreen.subScreensInBounds(
@@ -33,6 +33,7 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     required this.above,
     required this.direction,
     required this.pointerX,
+    required this.anchorTop,
     required this.progress,
   });
 
@@ -42,6 +43,7 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
   final bool above;
   final TextDirection direction;
   final double? pointerX;
+  final double? anchorTop;
   final double progress;
 
   @override
@@ -49,10 +51,15 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     const gap = NexSpacing.md;
     final height = safe.height - gap;
     final reserve = math.min(card.height, height / 3);
+    // On a very narrow split screen the picker overlays the actions.
+    // Back still returns to the same parent menu.
+    const spacing = NexSpacing.sm;
+    final beside = hasChild(_Part.submenu) && safe.width >= 288;
+    final actionWidth = beside ? (safe.width - spacing) / 2 : safe.width;
     final menu = layoutChild(
       _Part.menu,
       nexMenuConstraints.enforce(
-        BoxConstraints(maxWidth: safe.width, maxHeight: height - reserve),
+        BoxConstraints(maxWidth: actionWidth, maxHeight: height - reserve),
       ),
     );
     final scale = math.min(
@@ -80,13 +87,34 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     final x = pointerX == null
         ? (rtl ? target.right - menu.width : target.left)
         : card.left - insets.left + pointerX! - (rtl ? menu.width : 0);
-    positionChild(
-      _Part.menu,
-      Offset(
-        x.clamp(safe.left, math.max(safe.left, safe.right - menu.width)),
-        above ? visible.top - gap - menu.height : visible.bottom + gap,
-      ),
-    );
+    var left = x.clamp(safe.left, math.max(safe.left, safe.right - menu.width));
+    final topY = above ? visible.top - gap - menu.height : visible.bottom + gap;
+    if (hasChild(_Part.submenu)) {
+      final room = beside ? safe.width - menu.width - spacing : safe.width;
+      final picker = layoutChild(
+        _Part.submenu,
+        BoxConstraints.tightFor(width: math.min(room, 224.0))
+            .copyWith(maxHeight: safe.height),
+      );
+      final rightSide = left + menu.width / 2 <= safe.center.dx;
+      final pair = menu.width + spacing + picker.width;
+      final double pickerX;
+      if (!beside) {
+        pickerX = safe.center.dx - picker.width / 2;
+      } else if (rightSide) {
+        left = math.max(safe.left, math.min(left, safe.right - pair));
+        pickerX = left + menu.width + spacing;
+      } else {
+        left = math.max(left, safe.left + picker.width + spacing);
+        pickerX = left - spacing - picker.width;
+      }
+      final y = (anchorTop ?? topY).clamp(
+        safe.top,
+        math.max(safe.top, safe.bottom - picker.height),
+      );
+      positionChild(_Part.submenu, Offset(pickerX, y.toDouble()));
+    }
+    positionChild(_Part.menu, Offset(left.toDouble(), topY));
   }
 
   @override
@@ -97,6 +125,7 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
       above != oldDelegate.above ||
       direction != oldDelegate.direction ||
       pointerX != oldDelegate.pointerX ||
+      anchorTop != oldDelegate.anchorTop ||
       progress != oldDelegate.progress;
 }
 

@@ -148,7 +148,11 @@ void main() {
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await refresh();
       expect(inMonth('No events this month'), findsOneWidget);
-      await t.tap(find.byTooltip('Next'));
+      await t.fling(
+        find.byKey(const ValueKey('plan-month-viewport')),
+        const Offset(-230, 0),
+        1100,
+      );
       await t.pumpAndSettle();
       expect(inMonth('January meeting'), findsOneWidget);
       await t.tap(inMonth('January meeting'));

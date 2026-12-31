@@ -539,6 +539,7 @@ extension _TimelineBody on TimelineScreenState {
 
     final beforeLayout = _cardMorph._layout;
     final beforeGroups = _cardMorph._previousGroups;
+    _gridMotion.reflowList(beforeGroups, groups);
     _cardMorph.prepare(groups, desktop: desktop);
     final archive = _gridMotion._archiveLayoutPending;
     _gridMotion._archiveLayoutPending = false;

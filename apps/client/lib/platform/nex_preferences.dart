@@ -213,6 +213,7 @@ class NexPreferences extends _PreferencesStore
   // Device identity and absolute paths belong to the receiving installation.
   static bool _portablePreference(String key) =>
       key != _kDeviceId &&
+      key != 'brief.tone' &&
       key != 'profile.photo' &&
       key != 'update.available' &&
       key != 'update.approvedVersion' &&
@@ -424,10 +425,7 @@ class NexPreferences extends _PreferencesStore
     await _migrateAiProviderStorage(prefs);
     await _migrateSponsorDismissals(prefs);
     await _migrateWidgetTag(prefs);
-    // Nobody who already has a library gets walked through an introduction to
-    // it. The store holding any key at all is exactly "this app has run
-    // before": `load()` is the first thing bootstrap does, ahead of the device
-    // id and every setting, so on a genuinely fresh install it is empty here.
+    // Any stored preference marks a returning installation.
     if (!prefs.containsKey(_kOnboardingComplete) &&
         prefs.getKeys().isNotEmpty) {
       await prefs.setBool(_kOnboardingComplete, true);
@@ -436,6 +434,7 @@ class NexPreferences extends _PreferencesStore
       // the app having forgotten who they are.
       await prefs.setBool(_kTourComplete, true);
     }
+    if (prefs.containsKey('brief.tone')) await prefs.remove('brief.tone');
     if (freshInstall) {
       // Seed only a fresh install. Existing language/system choices survive
       // updates, and a second load must still show the introduction.

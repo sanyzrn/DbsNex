@@ -6,6 +6,8 @@ extension _PlanHubDay on _PlanHubState {
     required AppLocalizations l10n,
     required List<PlanAgendaEntry> selectedAll,
     required List<PlanAgendaEntry> selectedFiltered,
+    required bool loading,
+    required bool incomplete,
     required PlanConflicts conflicts,
   }) {
     final allDayEntries = [
@@ -35,6 +37,27 @@ extension _PlanHubDay on _PlanHubState {
             ),
           );
 
+    if (timedEntries.isEmpty) {
+      if (allDayTotal > 0) return allDayTray;
+      if (loading || incomplete || selectedAll.any((e) => !e.isOptional)) {
+        return Padding(
+          padding: const EdgeInsets.all(NexSpacing.md),
+          child: Text(
+            loading
+                ? l10n.planMonthLoading
+                : incomplete
+                ? l10n.planMonthIncomplete
+                : l10n.plannerFilteredEmpty,
+            textAlign: TextAlign.center,
+          ),
+        );
+      }
+      return SizedBox(
+        width: double.infinity,
+        child: _emptyState(context, l10n),
+      );
+    }
+
     if (_timelineMode) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,10 +76,6 @@ extension _PlanHubDay on _PlanHubState {
           ),
         ],
       );
-    }
-
-    if (timedEntries.isEmpty && allDayTotal == 0) {
-      return _emptyState(context, l10n);
     }
 
     Widget group(String label, List<PlanAgendaEntry> list) {
@@ -435,7 +454,6 @@ extension _PlanHubDay on _PlanHubState {
   Widget _tomorrowPeek(
     BuildContext context,
     AppLocalizations l10n,
-    DateTime tomorrow,
     List<PlanAgendaEntry> tomorrowEntries,
   ) {
     final theme = Theme.of(context);
@@ -444,9 +462,7 @@ extension _PlanHubDay on _PlanHubState {
     final (:publicEntries, :privateGroups) = planPartitionPrivacy(
       tomorrowEntries,
     );
-    final countLabel = tomorrowEntries.isEmpty
-        ? l10n.plannerTomorrowEmpty
-        : l10n.planAgendaCount(tomorrowEntries.length);
+    final countLabel = l10n.planAgendaCount(tomorrowEntries.length);
 
     return NexSurface(
       color: scheme.surfaceContainerLow,
@@ -480,7 +496,9 @@ extension _PlanHubDay on _PlanHubState {
                   const SizedBox(width: NexSpacing.sm),
                   Expanded(
                     child: Text(
-                      l10n.plannerTomorrowPeek,
+                      DateUtils.isSameDay(_selected, _today)
+                          ? l10n.plannerTomorrowPeek
+                          : l10n.plannerNextDay,
                       style: theme.textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -561,13 +579,6 @@ extension _PlanHubDay on _PlanHubState {
                               ],
                             ),
                           ),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton(
-                            onPressed: () => _selectDay(tomorrow),
-                            child: Text(l10n.plannerTomorrowJump),
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -589,11 +600,12 @@ extension _PlanHubDay on _PlanHubState {
           Icon(
             Icons.wb_sunny_outlined,
             size: 28,
-            color: scheme.onSurfaceVariant,
+            color: NexHue.amber.on(context),
           ),
           const SizedBox(height: NexSpacing.sm),
           Text(
             l10n.plannerQuietDay,
+            textAlign: TextAlign.center,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),

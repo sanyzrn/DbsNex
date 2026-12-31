@@ -1140,6 +1140,18 @@ abstract class AppLocalizations {
   /// **'This month'**
   String get planMonthCurrent;
 
+  /// No description provided for @planMonthOpenDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to day plan'**
+  String get planMonthOpenDay;
+
+  /// No description provided for @planMonthDayEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No events this day'**
+  String get planMonthDayEmpty;
+
   /// No description provided for @planMonthEvents.
   ///
   /// In en, this message translates to:
@@ -5777,12 +5789,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One setting, shared: it is also what the assistant answers in and what transcriptions and summaries come back in.'**
   String get briefLanguageShared;
-
-  /// Label above the brief's tone presets.
-  ///
-  /// In en, this message translates to:
-  /// **'How it sounds'**
-  String get briefToneLabel;
 
   /// Label above the brief's length presets.
   ///
@@ -13428,17 +13434,17 @@ abstract class AppLocalizations {
   /// **'Tomorrow'**
   String get plannerTomorrowPeek;
 
-  /// No description provided for @plannerTomorrowEmpty.
+  /// No description provided for @plannerNextDay.
   ///
   /// In en, this message translates to:
-  /// **'Open day'**
-  String get plannerTomorrowEmpty;
+  /// **'Next day'**
+  String get plannerNextDay;
 
-  /// No description provided for @plannerTomorrowJump.
+  /// No description provided for @plannerFilteredEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Open tomorrow'**
-  String get plannerTomorrowJump;
+  /// **'No events match your filters'**
+  String get plannerFilteredEmpty;
 
   /// No description provided for @plannerQuietDay.
   ///

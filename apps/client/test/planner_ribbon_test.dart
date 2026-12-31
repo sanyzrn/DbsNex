@@ -165,6 +165,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    _expectSelected(tester, DateTime(2027, 1, 1));
+    await tester.tap(find.byKey(const ValueKey('plan-month-open-day')));
+    await tester.pumpAndSettle();
     _expectSelected(tester, DateTime(2027, 1, 7));
     await tester.tap(_today);
     await tester.pumpAndSettle();

@@ -12,6 +12,9 @@ import java.security.MessageDigest
 
 /** Recap-only override. Never changes the timeline/plan files or the app's AI cache. */
 internal object NexRecapWidgetCache {
+    // Match _BriefPreferences so cached text from older prompts is retired.
+    private const val RECAP_REVISION = 2L
+
     private fun preferences(context: Context): SharedPreferences =
         context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
 
@@ -57,7 +60,7 @@ internal object NexRecapWidgetCache {
     fun settings(context: Context): String {
         val prefs = preferences(context)
         val relevant = prefs.all.toSortedMap().filterKeys {
-            it in setOf("flutter.brief.style", "flutter.brief.tone", "flutter.brief.length",
+            it in setOf("flutter.brief.style", "flutter.brief.length",
                     "flutter.brief.instruction", "flutter.brief.unlimited_tokens", "flutter.brief.useHabits",
                     "flutter.ai.enabled", "flutter.ai.outputLanguage",
                     "flutter.ai.provider", "flutter.ai.cloud_opt_in",
@@ -65,7 +68,7 @@ internal object NexRecapWidgetCache {
                     "flutter.module.habits.on") ||
                 it.startsWith("flutter.ai.baseUrl.") || it.startsWith("flutter.ai.model.")
         }
-        val values = JSONArray()
+        val values = JSONArray().put(RECAP_REVISION)
         values.put(DateFormat.is24HourFormat(context))
         values.put(NexWidgetAppearance.localized(context).resources.configuration.locales[0].toLanguageTag())
         for ((key, value) in relevant) values.put(JSONArray().put(key).put(value.toString()))
@@ -98,7 +101,10 @@ internal object NexRecapWidgetCache {
     }
 
     @Synchronized fun read(context: Context): NexWidgetSnapshot? {
-        val base = NexWidgetSnapshot.read(context)
+        val base = NexWidgetSnapshot.read(context)?.let { snapshot ->
+            val revision = preferences(context).getLong("flutter.ai.daySummary.revision", 0L)
+            if (revision == RECAP_REVISION) snapshot else snapshot.copy(recap = "")
+        }
         if (!canRefresh(context)) {
             // Drop old overrides on lock, AI/summary off, or a restore. In
             // particular, they must not reappear after toggling a setting back.

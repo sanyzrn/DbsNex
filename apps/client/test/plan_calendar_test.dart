@@ -307,7 +307,11 @@ void main() {
     // The sheet opens on Plan's selected day, not necessarily today's month.
     final monthOffset = (day.year - from.year) * 12 + day.month - from.month;
     for (var i = 0; i < monthOffset.abs(); i++) {
-      await tester.tap(find.byTooltip(monthOffset > 0 ? 'Next' : 'Previous'));
+      await tester.fling(
+        find.byKey(const ValueKey('plan-month-viewport')),
+        Offset(monthOffset > 0 ? -230 : 230, 0),
+        1200,
+      );
       await tester.pumpAndSettle();
     }
     final cell = find.byKey(
@@ -317,6 +321,8 @@ void main() {
     expect(label, contains(nexDisplayDate(day)));
     expect(label, endsWith(', $markerCount'));
     await tester.tap(cell);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('plan-month-open-day')));
     await tester.pumpAndSettle();
   }
 
@@ -388,6 +394,7 @@ void main() {
 
         final harness = await NexTestHarness.create(
           name: 'nex_plan_cal_',
+          preferences: {'lab.smoothness.depth_enabled': true},
           onboarded: true,
         );
         try {

@@ -395,6 +395,9 @@ extension _TimelineNoteActions on TimelineScreenState {
                           [note.id],
                         ),
                 ),
+                submenu: folderId == null
+                    ? homeFolderSubmenu(context, widget.services, note.id)
+                    : null,
                 label: folderId == null ? null : folderRemoveLabel(context),
                 icon: folderId == null ? null : Icons.drive_file_move_outline,
               ),
