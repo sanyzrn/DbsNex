@@ -176,46 +176,6 @@ class _BriefScreenState extends State<BriefScreen> {
                     ),
                   ),
                 ),
-              // Tone is about prose, and the plain report has none: there is
-              // nothing for it to colour that is not a fact. A control that
-              // visibly does nothing is worse than a control that is absent.
-              if (style.usesModel)
-                NexSettingsField(
-                  icon: Icons.record_voice_over_outlined,
-                  label: l10n.briefToneLabel,
-                  child: NexChoiceCards<AiResponseStyle>(
-                    selected: prefs.briefTone,
-                    onSelected: (value) => unawaited(prefs.setBriefTone(value)),
-                    choices: [
-                      NexChoice(
-                        value: AiResponseStyle.natural,
-                        label: l10n.assistantStyleNatural,
-                        preview: const NexScriptSample(icon: Icons.waves),
-                      ),
-                      NexChoice(
-                        value: AiResponseStyle.friendly,
-                        label: l10n.assistantStyleFriendly,
-                        preview: const NexScriptSample(
-                          icon: Icons.sentiment_satisfied_alt,
-                        ),
-                      ),
-                      NexChoice(
-                        value: AiResponseStyle.formal,
-                        label: l10n.assistantStyleFormal,
-                        preview: const NexScriptSample(
-                          icon: Icons.work_outline,
-                        ),
-                      ),
-                      NexChoice(
-                        value: AiResponseStyle.serious,
-                        label: l10n.assistantStyleSerious,
-                        preview: const NexScriptSample(
-                          icon: Icons.gavel_outlined,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               NexSettingsField(
                 icon: Icons.notes_outlined,
                 label: l10n.briefLengthLabel,
@@ -421,7 +381,7 @@ class _StyleEntry {
 
 /// One preset, with the sentence that says what picking it does.
 ///
-/// A row rather than one of the small cards the tone and length use, because
+/// A row rather than one of the small cards the length choices use, because
 /// these five cannot be told apart by looking at them. "Planner" and
 /// "Assistant" are both a model writing a line; what separates them is a
 /// sentence, so the sentence is on the control.

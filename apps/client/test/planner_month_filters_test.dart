@@ -146,6 +146,7 @@ void main() {
       expect(find.text('Water'), findsOneWidget);
       final height = t.getSize(key('plan-month-panel')).height;
       await tap(filters);
+      expect(find.text('Modules'), findsOneWidget);
       expect(key('month-source-parking'), findsNothing);
       await tap(key('month-source-habits'));
       await tap(key('month-source-recurring'));
@@ -173,6 +174,7 @@ void main() {
       final modules = key('month-source-modules');
       await tap(filters);
       await tap(modules);
+      expect(find.text('Modules'), findsOneWidget);
       expect(key('month-source-medicine'), findsNothing);
       await tap(save);
       expect(label(), endsWith('1'));

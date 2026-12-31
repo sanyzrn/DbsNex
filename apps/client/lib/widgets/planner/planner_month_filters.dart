@@ -196,11 +196,6 @@ class _MonthFiltersState extends State<_MonthFilters> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            l.modulesTitle,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: NexSpacing.sm),
                           option(
                             _modulesOff,
                             l.modulesTitle,

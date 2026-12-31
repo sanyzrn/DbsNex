@@ -3628,9 +3628,6 @@ class AppLocalizationsFa extends AppLocalizations {
       'یک تنظیم مشترک: دستیار هم با همین زبان جواب می‌دهد و رونویسی و خلاصه‌ها هم با همین برمی‌گردند.';
 
   @override
-  String get briefToneLabel => 'چه لحنی داشته باشد';
-
-  @override
   String get briefLengthLabel => 'چقدر باشد';
 
   @override

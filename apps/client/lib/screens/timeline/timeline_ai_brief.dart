@@ -142,7 +142,6 @@ extension _TimelineAiBrief on TimelineScreenState {
         ? _headlineLanguage
         : prefs.aiOutputLanguage;
     final unlimited = prefs.aiSummaryUnlimited;
-    final tone = prefs.briefTone;
     final instruction = prefs.briefInstruction;
     final settings = _briefSettingsSignature();
     if (mounted) _rebuild(() => _aiSummaryLoading = true);
@@ -197,7 +196,6 @@ extension _TimelineAiBrief on TimelineScreenState {
                 includesHabits: includesHabits,
                 lines: budget,
                 style: style,
-                tone: tone,
                 instruction: instruction,
                 written: written ?? '',
                 statusLedger: nexAttentionLedger(attention),

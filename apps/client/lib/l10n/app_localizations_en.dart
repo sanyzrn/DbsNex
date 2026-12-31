@@ -3661,9 +3661,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'One setting, shared: it is also what the assistant answers in and what transcriptions and summaries come back in.';
 
   @override
-  String get briefToneLabel => 'How it sounds';
-
-  @override
   String get briefLengthLabel => 'How much of it';
 
   @override

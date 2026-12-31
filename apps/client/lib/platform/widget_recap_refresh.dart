@@ -101,7 +101,6 @@ Future<void> runWidgetRecapJob({
               includesHabits: inputs.habits.source.isNotEmpty,
               lines: draft.lines,
               style: style,
-              tone: prefs.briefTone,
               instruction: prefs.briefInstruction,
               written: draft.written,
               statusLedger: draft.statusLedger,

@@ -372,7 +372,7 @@ Locking sooner takes one tap; making Nex lock later, or only when you ask, asks 
 - **Gestures and menus**: what each swipe of a card does and what the hold menu holds.
 - **Reminders and notifications**: the daily nudge and its time, the sound of reminders, and a test notification.
 - **Home screen widget**: which notes the Timeline widget shows, and what widgets show while the lock is closed.
-- **Intelligence**: the AI provider or offline model, which AI features are on, on-device search, the **Assistant** (what it calls you, its voice — natural, friendly, formal, serious, romantic or your own — how long and how inventive its answers are, how many recent notes it can see, **Stay in my notes**, and checking spoken questions before they are sent) and the **Smart summary** (its style — Assistant, Facts plus one observation, Plain report, Planner or My own brief — how it sounds, how much of it, and **No token limit**).
+- **Intelligence**: the AI provider or offline model, which AI features are on, on-device search, the **Assistant** (what it calls you, its voice — natural, friendly, formal, serious, romantic or your own — how long and how inventive its answers are, how many recent notes it can see, **Stay in my notes**, and checking spoken questions before they are sent) and the **Smart summary** (its style — Assistant, Facts plus one observation, Plain report, Planner or My own brief — its length, and **No token limit**). To set a tone for Recap, describe it in **My own brief**.
 - **Security and privacy**: app lock, what left this device, speed and reliability.
 - **Data and backup**: backup and restore, export, import from Google Keep or Markdown.
 - **About**: version, updates, guide, feedback, diagnostics and the privacy policy.

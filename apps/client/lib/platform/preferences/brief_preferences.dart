@@ -10,29 +10,17 @@ mixin _BriefPreferences on _PreferencesStore {
 
   bool get aiDaySummaryIncludesHabits =>
       _prefs.getBool('ai.daySummary.habits') ?? false;
-  // Revision 1 includes ordinary notes in factual briefs and balances habits.
-  // Older generated summaries may stay visible until their replacement arrives.
-  bool get aiDaySummaryCurrent => _prefs.getInt('ai.daySummary.revision') == 1;
+  // Revision 2 excludes preset tone instructions, including from the
+  // notes-only fallback used when habit access is withdrawn.
+  static const _summaryRevision = 2;
+  bool get aiDaySummaryCurrent =>
+      _prefs.getInt('ai.daySummary.revision') == _summaryRevision;
+
   NexBriefStyle get briefStyle =>
       NexBriefStyle.fromWire(_prefs.getString('brief.style'));
 
   Future<void> setBriefStyle(NexBriefStyle value) async {
     await _prefs.setString('brief.style', value.wireName);
-    _notifyNow();
-  }
-
-  /// How the brief sounds, under the styles that have a model write anything.
-  ///
-  /// Its own key rather than the assistant's: the two are read in different
-  /// places for different reasons — a chat you opened, and a card that writes
-  /// itself while you are looking at something else — and somebody who wants
-  /// their assistant playful may well want the thing telling them what is
-  /// overdue to be flat.
-  AiResponseStyle get briefTone =>
-      AiResponseStyle.fromWire(_prefs.getString('brief.tone'));
-
-  Future<void> setBriefTone(AiResponseStyle value) async {
-    await _prefs.setString('brief.tone', value.wireName);
     _notifyNow();
   }
 
@@ -84,10 +72,13 @@ mixin _BriefPreferences on _PreferencesStore {
   /// No [notifyListeners] here: this cache is read by the one screen that
   /// writes it, on its own schedule, not something the rest of the app
   /// reacts to.
-  String? get aiDaySummaryText =>
-      aiDaySummaryIncludesHabits && !briefHabitsAllowed
-      ? _prefs.getString('ai.daySummary.notesOnly')
-      : _prefs.getString('ai.daySummary.text');
+  String? get aiDaySummaryText {
+    if (!aiDaySummaryCurrent) return null;
+    return aiDaySummaryIncludesHabits && !briefHabitsAllowed
+        ? _prefs.getString('ai.daySummary.notesOnly')
+        : _prefs.getString('ai.daySummary.text');
+  }
+
   String? get aiDaySummaryDate => _prefs.getString('ai.daySummary.date');
 
   /// When the recap on file was written, and a fingerprint of the notes it
@@ -174,13 +165,12 @@ mixin _BriefPreferences on _PreferencesStore {
     if (includesHabits && !briefHabitsAllowed) return;
     if (!includesHabits) {
       await _prefs.setString('ai.daySummary.notesOnly', text);
-    } else if (_prefs.getString('ai.daySummary.notesOnly') == null) {
+    } else if (!aiDaySummaryCurrent ||
+        _prefs.getString('ai.daySummary.notesOnly') == null) {
       await _prefs.setString(
         'ai.daySummary.notesOnly',
         !aiDaySummaryIncludesHabits
-            ? (_prefs.getString('ai.daySummary.text') ??
-                  notesOnlyFallback ??
-                  '')
+            ? (aiDaySummaryText ?? notesOnlyFallback ?? '')
             : (notesOnlyFallback ?? ''),
       );
     }
@@ -200,7 +190,7 @@ mixin _BriefPreferences on _PreferencesStore {
         validUntil.millisecondsSinceEpoch,
       );
     }
-    await _prefs.setInt('ai.daySummary.revision', 1);
+    await _prefs.setInt('ai.daySummary.revision', _summaryRevision);
     await _prefs.remove('ai.daySummary.failedAt');
   }
 

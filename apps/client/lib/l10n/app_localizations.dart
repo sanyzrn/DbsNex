@@ -5790,12 +5790,6 @@ abstract class AppLocalizations {
   /// **'One setting, shared: it is also what the assistant answers in and what transcriptions and summaries come back in.'**
   String get briefLanguageShared;
 
-  /// Label above the brief's tone presets.
-  ///
-  /// In en, this message translates to:
-  /// **'How it sounds'**
-  String get briefToneLabel;
-
   /// Label above the brief's length presets.
   ///
   /// In en, this message translates to:

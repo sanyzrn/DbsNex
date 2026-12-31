@@ -19,7 +19,6 @@ extension _TimelineBriefSources on TimelineScreenState {
           // reading as a change.
           '|${_briefLocale ?? ''}',
       style: prefs.briefStyle,
-      tone: prefs.briefTone,
       length: prefs.briefLength,
       language: prefs.aiOutputLanguage,
       instruction: prefs.briefInstruction,
@@ -79,7 +78,6 @@ extension _TimelineBriefSources on TimelineScreenState {
           '${config.provider.wireName}|${config.resolvedBaseUrl}|${config.resolvedModel}|'
           '${prefs.aiSummaryUnlimited}|${prefs.briefStyle.statesFacts ? Localizations.localeOf(context) : ''}',
       style: prefs.briefStyle,
-      tone: prefs.briefTone,
       length: prefs.briefLength,
       language: prefs.aiOutputLanguage,
       instruction: prefs.briefInstruction,

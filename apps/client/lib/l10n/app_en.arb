@@ -2442,8 +2442,6 @@
   "@briefInstructionHint": {"description": "Placeholder for the custom brief instruction field."},
   "briefLanguageShared": "One setting, shared: it is also what the assistant answers in and what transcriptions and summaries come back in.",
   "@briefLanguageShared": {"description": "Note under the brief's language picker saying the setting is not the brief's alone."},
-  "briefToneLabel": "How it sounds",
-  "@briefToneLabel": {"description": "Label above the brief's tone presets."},
   "briefLengthLabel": "How much of it",
   "@briefLengthLabel": {"description": "Label above the brief's length presets."},
   "briefLineOverdue": "{title} — {span} overdue",

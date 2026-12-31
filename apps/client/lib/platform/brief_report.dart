@@ -184,7 +184,7 @@ String nexBriefFactsSignature(NexBriefFacts facts, {required int maxLines}) => [
 ///
 /// The notes are the obvious half and were the only half for a while, which
 /// was the bug: the recap is cached against what it was written from, so a
-/// brief written under one style, tone, length or language stayed on the card
+/// brief written under one style, length or language stayed on the card
 /// after any of them changed. The setting appeared to do nothing — nothing
 /// had asked for a new brief.
 ///
@@ -197,10 +197,9 @@ String nexBriefFactsSignature(NexBriefFacts facts, {required int maxLines}) => [
 String nexBriefSignature({
   required String source,
   required NexBriefStyle style,
-  required AiResponseStyle tone,
   required NexBriefLength length,
   required AiOutputLanguage language,
   required String instruction,
 }) =>
-    '${style.wireName}|${tone.wireName}|${length.wireName}'
+    '${style.wireName}|${length.wireName}'
     '|${language.wireName}|${instruction.trim()}\n$source';
