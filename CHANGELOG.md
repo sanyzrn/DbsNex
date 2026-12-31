@@ -4,6 +4,9 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Folder covers** — Covers fill the card. Tap the round icon to select a folder or the rest of the cover to open it.
+- **Day preview** — Tap a date to see its events in the calendar. Tap it again for the full month, or choose **Go to day plan** to change days. Flow and Timeline now show the same quiet day and preview the next day only when it has events.
+
 ## v2.15.1
 
 - **Home folders** — Tap the round folder icon to select it without losing the preview. Swipe to pin or delete. A date group with folders lets you choose whether to keep their contents.

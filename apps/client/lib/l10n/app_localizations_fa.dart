@@ -677,7 +677,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get planWeek => 'هفته';
 
   @override
-  String get planMonthCurrent => 'ماه جاری';
+  String get planMonthCurrent => 'این ماه';
+
+  @override
+  String get planMonthOpenDay => 'رفتن به برنامه روز';
+
+  @override
+  String get planMonthDayEmpty => 'این روز رویدادی ندارد';
 
   @override
   String get planMonthEvents => 'رویدادهای ماه';
@@ -8509,10 +8515,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get plannerTomorrowPeek => 'فردا';
 
   @override
-  String get plannerTomorrowEmpty => 'روز آزاد';
+  String get plannerNextDay => 'روز بعد';
 
   @override
-  String get plannerTomorrowJump => 'رفتن به فردا';
+  String get plannerFilteredEmpty => 'رویدادی با این فیلترها پیدا نشد';
 
   @override
   String get plannerQuietDay => 'روزی آرام و آزاد';

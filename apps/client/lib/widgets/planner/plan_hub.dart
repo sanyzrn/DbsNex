@@ -210,6 +210,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
 
   Future<void> _reloadCore() async {
     final gen = ++_coreLoadGen;
+    if (_loadedOnce) setState(() {});
     _rangeLoadGen++; // Invalidate older partial range loads.
     final services = widget.services;
     final (from, to) = _dataWindow();
@@ -261,7 +262,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       setState(() {
         _notes = notes;
         _notesFailed = false;
-        _requestedNotesRange = (from, to, _dataRevision);
+        _requestedNotesRange = (from, to, ++_dataRevision);
       });
     } catch (_) {
       if (mounted && coreGen == _coreLoadGen && rangeGen == _rangeLoadGen) {
@@ -342,6 +343,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       if (next != _selected) {
         _selected = next;
         _filterKey = null;
+        _tomorrowOpen = false;
         _allDayTouched = false;
       }
     });
@@ -375,16 +377,25 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
       from: from,
       to: to,
       clock: widget.clock,
-      builder: (context, moduleDues, moduleErrors, retryModules) {
-        final byDay = _buildByDay(moduleDues, from: from, to: to);
-        return _buildScaffold(
-          context,
-          moduleDues: moduleDues,
-          moduleErrors: moduleErrors,
-          retryModules: retryModules,
-          byDay: byDay,
-        );
-      },
+      builder:
+          (context, moduleDues, moduleErrors, modulesLoading, retryModules) {
+            final range = _requestedNotesRange;
+            final byDay = _buildByDay(moduleDues, from: from, to: to);
+            return _buildScaffold(
+              context,
+              moduleDues: moduleDues,
+              moduleErrors: moduleErrors,
+              loading:
+                  modulesLoading ||
+                  (!_notesFailed &&
+                      (_resolvedCoreGen != _coreLoadGen ||
+                          range == null ||
+                          _selected.isBefore(range.$1) ||
+                          _selected.isAfter(range.$2))),
+              retryModules: retryModules,
+              byDay: byDay,
+            );
+          },
     );
   }
 
@@ -392,6 +403,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
     BuildContext context, {
     required List<PlanModuleDue> moduleDues,
     required bool moduleErrors,
+    required bool loading,
     required VoidCallback retryModules,
     required Map<DateTime, List<PlanAgendaEntry>> byDay,
   }) {
@@ -495,6 +507,7 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
                 children: [
                   _compactPulseRow(
                     context,
+                    complete: !loading && !moduleErrors && !_notesFailed,
                     l10n: l10n,
                     load: load,
                     selectedAll: selectedAll,
@@ -541,11 +554,15 @@ class _PlanHubState extends State<PlanHub> with WidgetsBindingObserver {
                         l10n: l10n,
                         selectedAll: selectedAll,
                         selectedFiltered: selectedFiltered,
+                        loading: loading,
+                        incomplete: moduleErrors || _notesFailed,
                         conflicts: conflicts,
                       ),
                     ),
-                  const SizedBox(height: NexSpacing.md),
-                  _tomorrowPeek(context, l10n, tomorrow, tomorrowEntries),
+                  if (tomorrowEntries.isNotEmpty) ...[
+                    const SizedBox(height: NexSpacing.md),
+                    _tomorrowPeek(context, l10n, tomorrowEntries),
+                  ],
                   const SizedBox(height: NexSpacing.sm),
                 ],
               ),

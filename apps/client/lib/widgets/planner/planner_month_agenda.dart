@@ -32,9 +32,12 @@ DateTime? _deadline(PlanAgendaEntry entry) {
   };
 }
 
-List<_MonthRow> _monthRows(PlanMonthDays days) {
+List<_MonthRow> _monthRows(PlanMonthDays days, {DateTime? only}) {
   final rows = <_MonthRow>[];
-  for (final day in days.keys.toList()..sort()) {
+  final dates = only == null
+      ? (days.keys.toList()..sort())
+      : [if (days.containsKey(only)) only];
+  for (final day in dates) {
     // These are the panel's own lists, never the underlying Plan collections.
     final items = days[day]!;
     items.sort((a, b) {
@@ -44,7 +47,7 @@ List<_MonthRow> _monthRows(PlanMonthDays days) {
       final order = a.at.compareTo(b.at);
       return order == 0 ? a.id.compareTo(b.id) : order;
     });
-    rows.add(_MonthRow(day));
+    if (only == null) rows.add(_MonthRow(day));
     // Mirror Plan's separate date-only and timed privacy groups, keeping
     // each group at the position of its earliest member.
     final groups = <(String, bool), List<PlanAgendaEntry>>{};
@@ -84,6 +87,8 @@ List<_MonthRow> _monthRows(PlanMonthDays days) {
 class _MonthAgenda extends StatelessWidget {
   const _MonthAgenda({
     required this.rows,
+    required this.day,
+    required this.filteredOut,
     required this.loading,
     required this.incomplete,
     required this.now,
@@ -92,6 +97,8 @@ class _MonthAgenda extends StatelessWidget {
     required this.retry,
   });
   final List<_MonthRow> rows;
+  final DateTime? day;
+  final bool filteredOut;
   final bool loading, incomplete, solar;
   final DateTime now;
   final Future<void> Function(_MonthRow) onOpen;
@@ -117,13 +124,40 @@ class _MonthAgenda extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Divider(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
-                  child: Text(
-                    l.planMonthEvents,
-                    style: theme.textTheme.titleMedium,
+                if (day case final selected?)
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Semantics(
+                        header: true,
+                        liveRegion: true,
+                        child: Text(
+                          nexDisplayDate(
+                            selected,
+                            solar: solar,
+                            persian: solar,
+                          ),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      TextButton(
+                        key: const ValueKey('plan-month-open-day'),
+                        onPressed: () => Navigator.pop(context, selected),
+                        child: Text(l.planMonthOpenDay),
+                      ),
+                    ],
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: NexSpacing.sm,
+                    ),
+                    child: Text(
+                      l.planMonthEvents,
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
-                ),
                 if (incomplete && !loading)
                   Row(
                     children: [
@@ -151,7 +185,13 @@ class _MonthAgenda extends StatelessWidget {
                           ),
                         const SizedBox(height: NexSpacing.sm),
                         Text(
-                          loading ? l.planMonthLoading : l.planMonthEmpty,
+                          loading
+                              ? l.planMonthLoading
+                              : day == null
+                              ? l.planMonthEmpty
+                              : filteredOut
+                              ? l.plannerFilteredEmpty
+                              : l.planMonthDayEmpty,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colors.onSurfaceVariant,

@@ -179,6 +179,9 @@ void main() {
       expect(t.getSize(key('plan-month-panel')).height, height);
       expect(loads, 1);
       await tap(cell);
+      expect(picked, isNull);
+      expect(find.text('No events match your filters'), findsOneWidget);
+      await tap(key('plan-month-open-day'));
       expect(picked, day);
       await open();
       expect(label(), endsWith('0'));
@@ -191,6 +194,25 @@ void main() {
       expect(snapshot[day], hasLength(5));
       expect(isPlanEntrySensitive(bill), isTrue);
       await tap(cell);
+      expect(find.text('Meeting'), findsOneWidget);
+      expect(find.text('Hidden prescription'), findsNothing);
+      final otherDay = day.add(const Duration(days: 1));
+      await tap(key('plan-month-day-${otherDay.toIso8601String()}'));
+      expect(find.text('No events this day'), findsOneWidget);
+      expect(find.text('Meeting'), findsNothing);
+      await tap(key('plan-month-day-${otherDay.toIso8601String()}'));
+      expect(find.text('Month events'), findsOneWidget);
+      expect(find.text('Meeting'), findsOneWidget);
+      expect(loads, 2);
+      await tap(cell);
+      await t.fling(key('plan-month-viewport'), const Offset(-230, 0), 1100);
+      await t.pumpAndSettle();
+      expect(key('plan-month-open-day'), findsNothing);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(picked, isNull);
     },
   );
 }

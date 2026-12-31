@@ -459,6 +459,80 @@ void main() {
 
   for (final grid in [false, true]) {
     testWidgets(
+      'folder cover fills the face and stays out of the header grid=$grid',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(320, 800);
+        addTearDown(t.view.reset);
+        t.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final note = (await s.captureText('Inside'))!;
+        await create('a', [note.id]);
+        await h.preferences.setLocale(grid ? 'fa' : 'en');
+        await h.preferences.setTimelineGrid(grid);
+        await h.preferences.setCardDensity(NexCardDensity.compact);
+        await h.preferences.setShowDaySummary(false);
+        await t.pumpWidget(h.app());
+        await t.pumpAndSettle();
+        final size = t.getSize(tile);
+        final face = find.descendant(
+          of: tile,
+          matching: find.byType(NexCardCoverFace),
+        );
+        for (final text in ['', 'نام پروژه · Studio']) {
+          await s.changeFolder(
+            FolderChange(
+              FolderAction.update,
+              s.homeFolders
+                  .find('a')!
+                  .edit(
+                    cover: NoteCardCover(
+                      background: '#111122',
+                      foreground: '#FFFFFF',
+                      text: text,
+                    ),
+                  ),
+            ),
+          );
+          await t.pumpAndSettle();
+          expect(t.getSize(tile), size);
+          final padding = grid
+              ? EdgeInsets.zero
+              : nexCardInsetsFor(t.element(tile));
+          expect(
+            t.getSize(face),
+            Size(
+              size.width - padding.horizontal,
+              size.height - padding.vertical,
+            ),
+          );
+          if (text.isNotEmpty) {
+            expect(
+              t.getRect(pick).overlaps(t.getRect(find.text(text))),
+              isFalse,
+            );
+          }
+          await tap(t, pick);
+          expect(t.widget<NexCardCoverFace>(face).selected, isTrue);
+          expect(panel, findsNothing);
+          await tap(t, tile);
+          await tap(t, tile);
+          expect(panel, findsOneWidget);
+          expect(
+            find.descendant(of: panel, matching: find.byType(NexCardCoverFace)),
+            findsNothing,
+          );
+          expect(
+            find.descendant(of: panel, matching: find.byType(FolderMiniatures)),
+            findsNothing,
+          );
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
       'folder picks keep previews and restrict mixed actions grid=$grid',
       (t) async {
         final inside = (await s.captureText('inside'))!;

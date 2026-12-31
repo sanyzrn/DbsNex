@@ -45,8 +45,6 @@ class PlannerTimelineView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final persian = l10n.localeName.startsWith('fa');
     final isToday = DateUtils.isSameDay(day, now);
@@ -56,44 +54,7 @@ class PlannerTimelineView extends StatelessWidget {
         if (!e.isOptional && !isPlanAllDay(e)) e,
     ]..sort((a, b) => a.at.compareTo(b.at));
 
-    if (timed.isEmpty) {
-      return NexSurface(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        padding: const EdgeInsets.all(NexSpacing.lg),
-        child: Column(
-          children: [
-            Icon(Icons.wb_sunny_outlined, size: 28, color: scheme.primary),
-            const SizedBox(height: NexSpacing.sm),
-            Text(
-              l10n.plannerQuietDay,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: NexSpacing.xs),
-            Text(
-              l10n.plannerQuietDayHint,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: NexSpacing.sm),
-            FilledButton.tonalIcon(
-              onPressed: () => onAddAtSlot(
-                TimeOfDay(
-                  hour: isToday ? (now.hour + 1).clamp(8, 20) : 10,
-                  minute: 0,
-                ),
-              ),
-              icon: const Icon(Icons.add),
-              label: Text(l10n.plannerQuickAddTitle),
-            ),
-          ],
-        ),
-      );
-    }
+    if (timed.isEmpty) return const SizedBox.shrink();
 
     var startHour = planDayStartHour;
     var endHour = planDayEndHour;

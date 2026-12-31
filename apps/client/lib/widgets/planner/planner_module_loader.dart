@@ -137,6 +137,7 @@ class PlanModuleDuesLoader extends StatefulWidget {
     BuildContext context,
     List<PlanModuleDue> dues,
     bool hasErrors,
+    bool loading,
     VoidCallback retry,
   )
   builder;
@@ -149,6 +150,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
   final Map<String, List<ModuleDue>> _rawByModule = {};
   final Set<String> _failedModules = {};
   final Set<String> _pendingModules = {};
+  final Set<String> _reading = {};
   final Map<String, int> _moduleGen = {};
   Set<String> _activeIds = {};
   StreamSubscription<String>? _changes;
@@ -222,6 +224,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
           _rawByModule.remove(id);
           _failedModules.remove(id);
           _pendingModules.remove(id);
+          _reading.remove(id);
           _moduleGen[id] = (_moduleGen[id] ?? 0) + 1;
         }
         _projectionRevision++;
@@ -234,6 +237,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
 
   void _onModuleChanged(String moduleId) {
     if (!_activeIds.contains(moduleId)) return;
+    if (_reading.add(moduleId)) setState(() {});
     _pendingModules.add(moduleId);
     _debounce?.cancel();
     _debounce = Timer(NexMotion.pop, () {
@@ -249,6 +253,9 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
     _rangeGen++;
     final rangeGen = _rangeGen;
     final modules = _modules();
+    _reading
+      ..clear()
+      ..addAll(_activeIds);
     final from = widget.from;
     final to = widget.to;
     final now = widget.clock?.call() ?? DateTime.now();
@@ -303,6 +310,9 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
       targets.add((id, module));
     }
 
+    if (!_reading.containsAll(expected.keys)) {
+      setState(() => _reading.addAll(expected.keys));
+    }
     final results = await Future.wait([
       for (final (_, module) in targets)
         _safeReadModule(services, module, from, to, now),
@@ -359,11 +369,13 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
   void _applyBatch(Map<String, ({List<ModuleDue> dues, bool failed})> updates) {
     if (updates.isEmpty) return;
     var changed = false;
+    final wasLoading = _reading.isNotEmpty;
     for (final entry in updates.entries) {
+      if (!_pendingModules.contains(entry.key)) _reading.remove(entry.key);
       if (_mutateModuleResult(entry.key, entry.value)) changed = true;
     }
-    if (!changed) return;
-    setState(() => _projectionRevision++);
+    if (changed) _projectionRevision++;
+    if (changed || (wasLoading && _reading.isEmpty)) setState(() {});
   }
 
   List<PlanModuleDue> _project(AppLocalizations l10n) {
@@ -391,6 +403,7 @@ class _PlanModuleDuesLoaderState extends State<PlanModuleDuesLoader> {
       context,
       _project(l10n),
       _failedModules.isNotEmpty,
+      _reading.isNotEmpty,
       () => unawaited(_loadModules(_failedModules.toList())),
     );
   }

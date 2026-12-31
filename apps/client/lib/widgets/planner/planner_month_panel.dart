@@ -44,6 +44,37 @@ class _MonthPanelState extends State<_MonthPanel>
     if (_scroll.hasClients && _scroll.offset != 0) _scroll.jumpTo(0);
   }
 
+  final _scrollingGrid = GlobalKey();
+
+  void showAgenda() {
+    if (!_expanded) _snap(true);
+    final grid = _scrollingGrid.currentContext?.size;
+    if (grid == null || !_scroll.hasClients) {
+      resetScroll();
+      return;
+    }
+    // On short screens make room for the day action and the first event.
+    // The grid remains in the same scroll view, reachable by dragging down.
+    final viewport =
+        _scroll.position.viewportDimension + (1 - _extent.value) * _travel;
+    final room = math.min(
+      viewport,
+      MediaQuery.textScalerOf(context).scale(170),
+    );
+    final target = (grid.height + room - viewport).clamp(0.0, grid.height);
+    if (_reduce) {
+      _scroll.jumpTo(target);
+    } else if (target != _scroll.offset) {
+      unawaited(
+        _scroll.animateTo(
+          target,
+          duration: NexMotion.enter,
+          curve: NexMotion.moveCurve,
+        ),
+      );
+    }
+  }
+
   void _snap(bool expand) {
     if (!expand) resetScroll();
     setState(() {
@@ -235,6 +266,7 @@ class _MonthPanelState extends State<_MonthPanel>
                           if (!pinCalendar)
                             SliverToBoxAdapter(
                               child: Padding(
+                                key: _scrollingGrid,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: margin,
                                 ),
@@ -252,6 +284,109 @@ class _MonthPanelState extends State<_MonthPanel>
           );
         },
       ),
+    );
+  }
+}
+
+class _MonthHeader extends StatelessWidget {
+  const _MonthHeader({
+    required this.monthTitle,
+    required this.secondaryHint,
+    required this.showFilters,
+    required this.filtered,
+    required this.filters,
+    required this.current,
+    required this.step,
+  });
+
+  final String monthTitle;
+  final String? secondaryHint;
+  final bool showFilters, filtered;
+  final VoidCallback? filters;
+  final VoidCallback current;
+  final ValueChanged<int> step;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.pageUp): () => step(-1),
+              const SingleActivator(LogicalKeyboardKey.pageDown): () => step(1),
+            },
+            child: Focus(
+              child: Semantics(
+                header: true,
+                liveRegion: true,
+                onIncrease: () => step(1),
+                onDecrease: () => step(-1),
+                increasedValue: l.planNextPeriod,
+                decreasedValue: l.planPreviousPeriod,
+                value: monthTitle,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Text(
+                          monthTitle,
+                          key: const ValueKey('plan-month-heading'),
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      if (secondaryHint case final hint?)
+                        Text(
+                          hint,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (showFilters)
+          IconButton(
+            key: const ValueKey('plan-month-filters'),
+            tooltip: l.filters,
+            icon: Badge(
+              isLabelVisible: filtered,
+              backgroundColor: theme.colorScheme.primary,
+              child: const Icon(Icons.tune_rounded, size: 20),
+            ),
+            onPressed: filters,
+          ),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: math.min(172, MediaQuery.sizeOf(context).width * .4),
+          ),
+          child: TextButton(
+            key: const ValueKey('plan-month-current'),
+            onPressed: current,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.today_outlined, size: 18),
+                  const SizedBox(width: NexSpacing.xs),
+                  Text(l.planMonthCurrent),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
