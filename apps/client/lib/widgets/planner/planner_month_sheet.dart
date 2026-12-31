@@ -397,7 +397,9 @@ class _PlannerMonthSheetState extends State<_PlannerMonthSheet>
         filtered: _hidden.isNotEmpty,
         showFilters: widget.services != null,
         filters: _savingFilters ? null : _filters,
-        current: _currentMonth,
+        current: today.isBefore(from) || today.isAfter(to)
+            ? _currentMonth
+            : null,
         step: _step,
       ),
       loading: _loading,

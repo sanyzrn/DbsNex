@@ -37,9 +37,10 @@ class _LastViewed {
 }
 
 extension _TimelineViewedCard on TimelineScreenState {
-  Widget _viewedOutline(Note note, double radius) {
+  Widget _viewedOutline(Note note, double radius, {bool? folderSelected}) {
     // Give selection and high-contrast borders their own, unobscured edge.
-    final selected = _selecting && _selected.contains(note.id);
+    final selected =
+        folderSelected ?? (_selecting && _selected.contains(note.id));
     final inside = selected
         ? 2.0
         : MediaQuery.highContrastOf(context)

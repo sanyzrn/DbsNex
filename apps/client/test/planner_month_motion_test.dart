@@ -337,6 +337,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('panel continues moving on the first frame after release', (
+    t,
+  ) async {
+    await _openSheet(t, initial: DateTime(2026, 2, 15));
+    await t.pumpAndSettle();
+    for (final sign in [-1.0, 1.0]) {
+      final drag = await t.startGesture(t.getCenter(_heading));
+      await drag.moveBy(Offset(0, sign * 100));
+      await t.pump();
+      final released = t.getRect(panel).top;
+      await drag.up();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
+      expect((t.getRect(panel).top - released) * sign, greaterThan(2));
+      await t.pumpAndSettle();
+    }
+  });
+
   testWidgets(
     'empty month expands to the safe area and closes one stop per swipe',
     (t) async {
@@ -400,7 +418,8 @@ void main() {
     await t.pumpAndSettle();
     expect(picks, isEmpty);
     expect(find.text('No events this day'), findsOneWidget);
-    await t.tap(find.text('This month'));
+    expect(find.text('This month'), findsNothing);
+    await t.tap(cell(target));
     await t.pumpAndSettle();
     expect(find.text('Go to day plan'), findsNothing);
     await t.tap(cell(target));

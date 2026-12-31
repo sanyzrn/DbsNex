@@ -66,46 +66,86 @@ class _FolderCard extends StatelessWidget {
     );
 
     if (folder.cover case final cover?) {
-      final inset = grid ? metrics.padding : density.inset;
-      final slot = inset + math.max(40.0, mark.size) + NexSpacing.xs;
       return frame(
-        Stack(
-          fit: StackFit.expand,
-          children: [
-            NexCardCoverFace(
-              cover: cover,
-              radius: radius,
-              selected: selected,
-              onTap: onTap,
-              contentPadding: EdgeInsetsDirectional.only(
-                start: grid ? NexSpacing.sm : slot,
-                top: grid ? slot : NexSpacing.sm,
-                end: NexSpacing.sm,
-                bottom: NexSpacing.sm,
-              ),
-            ),
-            PositionedDirectional(
-              start: inset,
-              top: grid ? inset : 0,
-              bottom: grid ? null : 0,
-              child: Center(child: mark),
-            ),
-          ],
+        NexCardCoverFace(
+          cover: cover,
+          radius: radius,
+          selected: selected,
+          onTap: onTap,
+          grid: grid,
+          inset: grid ? metrics.padding : density.inset,
+          mark: mark,
         ),
       );
     }
-    final art = IgnorePointer(child: FolderMiniatures(folder.preview));
-    final titleStyle = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.w600,
-      height: 1.25,
-      color: wash.primaryInk,
+
+    final samples = folder.preview;
+    Widget preview(int index) {
+      final item = samples[index];
+      final text = item.label.isEmpty
+          ? strings.noteOfType(item.type.name)
+          : item.label;
+      return Flexible(
+        child: Container(
+          key: ValueKey('folder-preview-${item.id}'),
+          height: grid ? 36 : 26,
+          decoration: BoxDecoration(
+            color: grid
+                ? colors.surface.withValues(alpha: .50)
+                : wash.tint.withValues(alpha: .065),
+            borderRadius: BorderRadius.circular(
+              appearance.radiusFor(NexRadius.sm),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
+          child: Row(
+            children: [
+              Icon(
+                nexNoteTypeIcon(item.type.wireName),
+                color: wash.tint,
+                size: grid ? 16 : 14,
+              ),
+              const SizedBox(width: NexSpacing.xs),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    text,
+                    textDirection: nexDirectionOf(text),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      height: 1.15,
+                      color: wash.primaryInk,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final previews = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var index = 0; index < 2 && index < samples.length; index++) ...[
+          if (index != 0) const SizedBox(height: NexSpacing.xs),
+          preview(index),
+        ],
+      ],
     );
-    Widget title(int lines) => Text(
+    final title = Text(
       folder.name,
-      maxLines: lines,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textDirection: nexDirectionOf(folder.name),
-      style: titleStyle,
+      style: theme.textTheme.titleSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        color: wash.primaryInk,
+      ),
     );
     Widget caption(String text) => FittedBox(
       fit: BoxFit.scaleDown,
@@ -115,78 +155,53 @@ class _FolderCard extends StatelessWidget {
         style: theme.textTheme.labelSmall?.copyWith(color: wash.muted),
       ),
     );
-
-    final content = grid
-        ? LayoutBuilder(
+    Widget heading(bool narrow) => Row(
+      children: [
+        mark,
+        const SizedBox(width: NexSpacing.sm),
+        Expanded(
+          flex: 3,
+          child: narrow
+              ? caption(
+                  nexDigits(
+                    '${folder.visible.length}',
+                    persian:
+                        Localizations.localeOf(context).languageCode == 'fa',
+                  ),
+                )
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(child: title),
+                    Flexible(child: caption(grid ? '$label · $age' : label)),
+                  ],
+                ),
+        ),
+        if (!grid && samples.isNotEmpty) ...[
+          const SizedBox(width: NexSpacing.sm),
+          Expanded(flex: 4, child: previews),
+        ],
+      ],
+    );
+    final content = !grid
+        ? heading(false)
+        : LayoutBuilder(
             builder: (context, bounds) {
-              // Share the mark's row with metadata. Leave two 20 dp rows
-              // plus gutters for thumbnails, even in a short adaptive row.
-              const header = 40.0;
-              const preview = 56.0;
-              final room =
-                  bounds.maxHeight - header - 2 * NexSpacing.xs - preview;
-              final line =
-                  MediaQuery.textScalerOf(context)
-                      .scale(titleStyle?.fontSize ?? 16) *
-                  (titleStyle?.height ?? 1.25);
-              final count = bounds.maxWidth < header + 48
-                  ? nexDigits(
-                      '${folder.visible.length}',
-                      persian:
-                          Localizations.localeOf(context).languageCode == 'fa',
-                    )
-                  : label;
+              final narrow = bounds.maxWidth < 108;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    height: header,
-                    child: Row(
-                      children: [
-                        mark,
-                        const SizedBox(width: NexSpacing.xs),
-                        Expanded(
-                          child: metrics.showKind
-                              ? Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Flexible(child: caption(count)),
-                                    Flexible(child: caption(age)),
-                                  ],
-                                )
-                              : caption(count),
-                        ),
-                      ],
-                    ),
+                    height: (bounds.maxHeight * .42).clamp(40.0, 56.0),
+                    child: heading(narrow),
                   ),
+                  if (narrow) title,
                   const SizedBox(height: NexSpacing.xs),
-                  Expanded(child: SizedBox.expand(child: art)),
-                  const SizedBox(height: NexSpacing.xs),
-                  title(room >= 2 * line.ceil() ? 2 : 1),
+                  Expanded(child: previews),
                 ],
               );
             },
-          )
-        : Row(
-            children: [
-              mark,
-              const SizedBox(width: NexSpacing.contentGap),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(child: title(1)),
-                    Flexible(child: caption(label)),
-                    if (density == NexCardDensity.readable)
-                      Flexible(child: caption(age)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: NexSpacing.sm),
-              SizedBox.square(dimension: density.leading, child: art),
-            ],
           );
     return frame(
       Material(
@@ -209,7 +224,12 @@ class _FolderCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.all(grid ? metrics.padding : density.inset),
+              padding: grid
+                  ? EdgeInsets.all(metrics.padding)
+                  : EdgeInsets.symmetric(
+                      horizontal: density.inset,
+                      vertical: NexSpacing.sm,
+                    ),
               child: content,
             ),
           ),

@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:nex_core/nex_core.dart';
 
 import '../tokens/nex_text_direction.dart';
 import '../tokens/nex_tokens.dart';
 import 'nex_card_parts.dart';
+import 'note_card.dart' show NexCardPickMark;
 
 /// The same solid face on a covered timeline card and in its live preview.
 /// No inferred colors or note data: both pigments and the text are the
@@ -15,18 +18,25 @@ class NexCardCoverFace extends StatelessWidget {
     required this.radius,
     this.onTap,
     this.selected,
-    this.contentPadding = const EdgeInsets.all(NexSpacing.sm),
+    this.mark,
+    this.grid = false,
+    this.inset = 0,
   });
 
   final NoteCardCover cover;
   final double radius;
-  final EdgeInsetsGeometry contentPadding;
   final VoidCallback? onTap;
   final bool? selected;
+  final NexCardPickMark? mark;
+  final bool grid;
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final slot = mark == null
+        ? NexSpacing.sm
+        : inset + math.max(40.0, mark!.size) + NexSpacing.xs;
     return Material(
       color: nexParseTagColor(cover.background)!,
       shape: RoundedRectangleBorder(
@@ -38,27 +48,52 @@ class NexCardCoverFace extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: contentPadding,
-          child: Center(
-            child: LayoutBuilder(
-              builder: (_, constraints) => FittedBox(
-                fit: BoxFit.scaleDown,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                  child: Text(
-                    cover.text,
-                    textDirection: nexDirectionOf(cover.text),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: nexParseTagColor(cover.foreground),
-                      fontWeight: FontWeight.w600,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: grid
+                  ? EdgeInsets.symmetric(
+                      horizontal: NexSpacing.sm,
+                      vertical: slot,
+                    )
+                  : EdgeInsetsDirectional.only(
+                      start: slot,
+                      end: NexSpacing.sm,
+                      top: NexSpacing.sm,
+                      bottom: NexSpacing.sm,
+                    ),
+
+              child: Center(
+                child: LayoutBuilder(
+                  builder: (_, constraints) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth,
+                      ),
+                      child: Text(
+                        cover.text,
+                        textDirection: nexDirectionOf(cover.text),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: nexParseTagColor(cover.foreground),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+            if (mark != null)
+              PositionedDirectional(
+                start: inset,
+                top: grid ? inset : 0,
+                bottom: grid ? null : 0,
+                child: Center(child: mark),
+              ),
+          ],
         ),
       ),
     );
@@ -78,6 +113,9 @@ class NexCoveredNoteCard extends StatelessWidget {
     required this.emptyLabel,
     this.onTap,
     this.selected,
+    this.mark,
+    this.grid = false,
+    this.inset = 0,
     this.cardOutline,
   });
 
@@ -87,6 +125,9 @@ class NexCoveredNoteCard extends StatelessWidget {
   final String emptyLabel;
   final VoidCallback? onTap;
   final bool? selected;
+  final NexCardPickMark? mark;
+  final bool grid;
+  final double inset;
   final Widget? cardOutline;
 
   @override
@@ -98,6 +139,9 @@ class NexCoveredNoteCard extends StatelessWidget {
       child: NexCardCoverFace(
         key: const ValueKey('note-card-cover'),
         cover: cover,
+        mark: mark,
+        grid: grid,
+        inset: inset,
         radius: radius,
         selected: selected,
         onTap: onTap,

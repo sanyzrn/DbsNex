@@ -4,6 +4,10 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Folders** — See two item previews beside the name in List and below it in Grid. The folder picker opens without moving the hold menu. Inside a folder, the last note you opened is outlined. Tap empty space to clear your selection.
+- **Covers** — Tap the round icon to select a covered note. Cover text stays vertically centered.
+- **Plan** — The calendar slides more smoothly between views. **This month** appears next to Filters when you browse another month.
+
 ## v2.15.2
 
 - **Device sync** — Experimental device sync is temporarily paused. Local notes and backup remain available.

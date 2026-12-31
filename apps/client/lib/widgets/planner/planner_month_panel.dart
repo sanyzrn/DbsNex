@@ -45,6 +45,14 @@ class _MonthPanelState extends State<_MonthPanel>
   }
 
   final _scrollingGrid = GlobalKey();
+  Widget? _calendar;
+  double? _available;
+
+  @override
+  void didUpdateWidget(_MonthPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.calendar != widget.calendar) _calendar = null;
+  }
 
   void showAgenda() {
     if (!_expanded) _snap(true);
@@ -75,29 +83,50 @@ class _MonthPanelState extends State<_MonthPanel>
     }
   }
 
-  void _snap(bool expand) {
-    if (!expand) resetScroll();
+  void _snap(bool expand, {double? releaseVelocity}) {
+    final target = expand ? 1.0 : 0.0;
+    // Continue a drag immediately. Restarting ease-in here stalls for a few
+    // frames, particularly when most of the distance was already dragged.
+    final remaining = (target - _extent.value).abs();
+    final base = expand ? NexMotion.enter : NexMotion.exit;
+    final duration = releaseVelocity == null
+        ? base
+        : Duration(
+            milliseconds: math
+                .min(
+                  base.inMilliseconds * math.sqrt(remaining),
+                  2000 *
+                      remaining *
+                      _travel /
+                      math.max(1.0, releaseVelocity.abs()),
+                )
+                .round()
+                .clamp(80, base.inMilliseconds),
+          );
+    final curve = releaseVelocity == null
+        ? NexMotion.moveCurve
+        : Curves.easeOutQuad;
+    if (!expand && _scroll.hasClients && _scroll.offset != 0) {
+      if (_reduce) {
+        resetScroll();
+      } else {
+        unawaited(_scroll.animateTo(0, duration: duration, curve: curve));
+      }
+    }
     setState(() {
       _expanded = expand;
       _showAgenda = expand || (!_reduce && _extent.value > 0);
       _pulling = false;
     });
-    final target = expand ? 1.0 : 0.0;
     if (_reduce) {
       _extent.value = target;
     } else {
       unawaited(
-        _extent
-            .animateTo(
-              target,
-              duration: expand ? NexMotion.enter : NexMotion.exit,
-              curve: NexMotion.moveCurve,
-            )
-            .then((_) {
-              if (mounted && !_expanded && !_pulling && _showAgenda) {
-                setState(() => _showAgenda = false);
-              }
-            }),
+        _extent.animateTo(target, duration: duration, curve: curve).then((_) {
+          if (mounted && !_expanded && !_pulling && _showAgenda) {
+            setState(() => _showAgenda = false);
+          }
+        }),
       );
     }
   }
@@ -136,6 +165,7 @@ class _MonthPanelState extends State<_MonthPanel>
           : upward
           ? true
           : _expanded,
+      releaseVelocity: velocity,
     );
   }
 
@@ -187,7 +217,11 @@ class _MonthPanelState extends State<_MonthPanel>
           final available = compact - handle - top - NexSpacing.xs;
           // Preserve usable rows on very short landscape windows. The
           // compact grid itself can scroll in that case, without the agenda.
-          final calendar = widget.calendar(available);
+          if (_available != available) _calendar = null;
+          _available = available;
+          final calendar = _calendar ??= RepaintBoundary(
+            child: widget.calendar(available),
+          );
           final label = _expanded ? l.planMonthCollapse : l.planMonthExpand;
           return AnimatedBuilder(
             animation: _extent,
@@ -303,7 +337,7 @@ class _MonthHeader extends StatelessWidget {
   final String? secondaryHint;
   final bool showFilters, filtered;
   final VoidCallback? filters;
-  final VoidCallback current;
+  final VoidCallback? current;
   final ValueChanged<int> step;
 
   @override
@@ -355,6 +389,43 @@ class _MonthHeader extends StatelessWidget {
             ),
           ),
         ),
+        IgnorePointer(
+          ignoring: current == null,
+          child: AnimatedSwitcher(
+            duration: NexMotion.of(context, NexMotion.fast),
+            switchInCurve: Curves.easeOut,
+            transitionBuilder: (child, animation) => SizeTransition(
+              axis: Axis.horizontal,
+              sizeFactor: animation,
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: current == null
+                ? const SizedBox.shrink()
+                : ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: math.min(
+                        172,
+                        MediaQuery.sizeOf(context).width * .4,
+                      ),
+                    ),
+                    child: TextButton(
+                      key: const ValueKey('plan-month-current'),
+                      onPressed: current,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.today_outlined, size: 18),
+                            const SizedBox(width: NexSpacing.xs),
+                            Text(l.planMonthCurrent),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
         if (showFilters)
           IconButton(
             key: const ValueKey('plan-month-filters'),
@@ -366,26 +437,6 @@ class _MonthHeader extends StatelessWidget {
             ),
             onPressed: filters,
           ),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: math.min(172, MediaQuery.sizeOf(context).width * .4),
-          ),
-          child: TextButton(
-            key: const ValueKey('plan-month-current'),
-            onPressed: current,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.today_outlined, size: 18),
-                  const SizedBox(width: NexSpacing.xs),
-                  Text(l.planMonthCurrent),
-                ],
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }

@@ -325,7 +325,7 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0, 2.5]) {
-    testWidgets('small folder grid keeps four previews at scale $scale', (
+    testWidgets('small folder grid keeps two preview rows at scale $scale', (
       t,
     ) async {
       t.view.devicePixelRatio = 1;
@@ -350,21 +350,19 @@ void main() {
       final tile = find.byKey(const ValueKey('folder-a'));
       final art = find.descendant(
         of: tile,
-        matching: find.byType(FolderMiniatures),
+        matching: find.textContaining('Member '),
       );
       for (final density in [NexCardDensity.compact, NexCardDensity.standard]) {
         await h.preferences.setCardDensity(density);
         await t.pumpAndSettle();
-        expect(
-          MediaQuery.textScalerOf(t.element(art)).scale(16),
-          closeTo(16 * scale, .1),
+        expect(art, findsNWidgets(2));
+        final row = find.byKey(
+          ValueKey('folder-preview-${f.preview.first.id}'),
         );
-        expect(t.widget<FolderMiniatures>(art).samples, hasLength(4));
-        // Two 20 dp rows plus the miniature frame and gutters.
+        expect(t.getSize(row).height, greaterThanOrEqualTo(20));
         expect(
-          t.getSize(art).height,
-          greaterThanOrEqualTo(56),
-          reason: '$density',
+          t.getRect(art.first).bottom,
+          lessThanOrEqualTo(t.getRect(art.last).top),
         );
         expect(t.takeException(), isNull);
       }
@@ -410,9 +408,11 @@ void main() {
     await t.pumpAndSettle();
     final add = find.text('Add to folder');
     await t.ensureVisible(add);
+    final before = t.getRect(add);
     await t.tap(add);
     await t.pumpAndSettle();
     final panel = t.getRect(find.byKey(const ValueKey('hold-folder-menu')));
+    expect(t.getRect(add), before);
     expect(panel.left, greaterThanOrEqualTo(0));
     expect(panel.right, lessThanOrEqualTo(340));
     expect(panel.overlaps(t.getRect(add)), isFalse);
@@ -565,6 +565,10 @@ void main() {
           );
           if (text.isNotEmpty) {
             expect(
+              t.getCenter(find.text(text)).dy,
+              closeTo(t.getCenter(face).dy, 1),
+            );
+            expect(
               t.getRect(pick).overlaps(t.getRect(find.text(text))),
               isFalse,
             );
@@ -613,7 +617,7 @@ void main() {
         await t.pumpAndSettle();
         final preview = find.descendant(
           of: tile,
-          matching: find.byType(FolderMiniatures),
+          matching: find.byKey(ValueKey('folder-preview-${inside.id}')),
         );
         expect(preview, findsOneWidget);
         await tap(t, pick);

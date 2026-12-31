@@ -34,13 +34,14 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     required this.direction,
     required this.pointerX,
     required this.anchorTop,
+    required this.reserveSubmenu,
     required this.progress,
   });
 
   final Rect card;
   final EdgeInsets insets;
   final Rect safe;
-  final bool above;
+  final bool above, reserveSubmenu;
   final TextDirection direction;
   final double? pointerX;
   final double? anchorTop;
@@ -54,8 +55,13 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
     // On a very narrow split screen the picker overlays the actions.
     // Back still returns to the same parent menu.
     const spacing = NexSpacing.sm;
-    final beside = hasChild(_Part.submenu) && safe.width >= 288;
-    final actionWidth = beside ? (safe.width - spacing) / 2 : safe.width;
+    final beside = reserveSubmenu && safe.width >= 288;
+    final actionWidth = beside
+        ? math.min(
+            safe.width - spacing - 140,
+            math.max(192.0, (safe.width - spacing) / 2),
+          )
+        : safe.width;
     final menu = layoutChild(
       _Part.menu,
       nexMenuConstraints.enforce(
@@ -89,25 +95,31 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
         : card.left - insets.left + pointerX! - (rtl ? menu.width : 0);
     var left = x.clamp(safe.left, math.max(safe.left, safe.right - menu.width));
     final topY = above ? visible.top - gap - menu.height : visible.bottom + gap;
+    // Keep the same parent geometry before, during and after the picker.
+    final rightSide = left + menu.width / 2 <= safe.center.dx;
+    final room = rightSide ? safe.right - left - menu.width : left - safe.left;
+    final pickerWidth = beside
+        ? math.min(
+            safe.width - menu.width - spacing,
+            (room - spacing).clamp(160.0, 224.0),
+          )
+        : math.min(safe.width, 224.0);
+    if (beside) {
+      left = rightSide
+          ? math.min(left, safe.right - menu.width - spacing - pickerWidth)
+          : math.max(left, safe.left + pickerWidth + spacing);
+    }
     if (hasChild(_Part.submenu)) {
-      final room = beside ? safe.width - menu.width - spacing : safe.width;
       final picker = layoutChild(
         _Part.submenu,
-        BoxConstraints.tightFor(width: math.min(room, 224.0))
+        BoxConstraints.tightFor(width: pickerWidth)
             .copyWith(maxHeight: safe.height),
       );
-      final rightSide = left + menu.width / 2 <= safe.center.dx;
-      final pair = menu.width + spacing + picker.width;
-      final double pickerX;
-      if (!beside) {
-        pickerX = safe.center.dx - picker.width / 2;
-      } else if (rightSide) {
-        left = math.max(safe.left, math.min(left, safe.right - pair));
-        pickerX = left + menu.width + spacing;
-      } else {
-        left = math.max(left, safe.left + picker.width + spacing);
-        pickerX = left - spacing - picker.width;
-      }
+      final pickerX = !beside
+          ? safe.center.dx - picker.width / 2
+          : rightSide
+          ? left + menu.width + spacing
+          : left - spacing - picker.width;
       final y = (anchorTop ?? topY).clamp(
         safe.top,
         math.max(safe.top, safe.bottom - picker.height),
@@ -123,6 +135,7 @@ class _NoteMenuLayout extends MultiChildLayoutDelegate {
       insets != oldDelegate.insets ||
       safe != oldDelegate.safe ||
       above != oldDelegate.above ||
+      reserveSubmenu != oldDelegate.reserveSubmenu ||
       direction != oldDelegate.direction ||
       pointerX != oldDelegate.pointerX ||
       anchorTop != oldDelegate.anchorTop ||
