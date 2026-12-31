@@ -48,11 +48,11 @@ void main() {
     for (var i = 0; i < 21; i++) {
       await tester.pump(const Duration(microseconds: 8333));
       if (blur.evaluate().isEmpty) continue;
-      final clip = tester.renderObject<RenderClipRect>(
-        find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+      final clip = tester.renderObject<RenderClipRRect>(
+        find.ancestor(of: blur, matching: find.byType(ClipRRect)).first,
       );
       // Inspect the applied layer, not a second invocation of the clipper.
-      final bounds = (clip.debugLayer! as ClipRectLayer).clipRect!;
+      final bounds = (clip.debugLayer! as ClipRRectLayer).clipRRect!.outerRect;
       final top = tester.getTopLeft(find.byType(NexGlassSurface).last).dy;
       expect(
         clip.localToGlobal(bounds.bottomLeft).dy,

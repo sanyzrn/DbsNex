@@ -37,10 +37,10 @@ void main() {
 
   double? blurClipBottom(WidgetTester tester) {
     if (blur.evaluate().isEmpty) return null;
-    final clip = tester.renderObject<RenderClipRect>(
-      find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+    final clip = tester.renderObject<RenderClipRRect>(
+      find.ancestor(of: blur, matching: find.byType(ClipRRect)).first,
     );
-    return clip.clipper!.getClip(clip.size).bottom;
+    return (clip.debugLayer! as ClipRRectLayer).clipRRect!.outerRect.bottom;
   }
 
   double sheetTopInSource(WidgetTester tester) {

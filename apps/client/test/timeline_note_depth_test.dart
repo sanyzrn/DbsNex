@@ -84,10 +84,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(blur, findsOneWidget);
       double filteredHeight() {
-        final clip = tester.renderObject<RenderClipRect>(
-          find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+        final clip = tester.renderObject<RenderClipRRect>(
+          find.ancestor(of: blur, matching: find.byType(ClipRRect)).first,
         );
-        return clip.clipper!.getClip(clip.size).height;
+        return (clip.debugLayer! as ClipRRectLayer).clipRRect!.outerRect.height;
       }
 
       final before = filteredHeight();
@@ -377,10 +377,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 65));
     expect(blur, findsOneWidget);
-    final clip = tester.renderObject<RenderClipRect>(
-      find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+    final clip = tester.renderObject<RenderClipRRect>(
+      find.ancestor(of: blur, matching: find.byType(ClipRRect)).first,
     );
-    final midHeight = clip.clipper!.getClip(clip.size).height;
+    final midHeight =
+        (clip.debugLayer! as ClipRRectLayer).clipRRect!.outerRect.height;
     // Linear progress (0.25) would keep the clip around ~700px; tracking
     // ease-out lift trims the hidden area behind the rising sheet well below
     // 600px while preserving the corner overlap.
@@ -505,10 +506,11 @@ void main() {
           if (blur.evaluate().isEmpty) return;
           final sheetSurface = find.byType(NexGlassSurface);
           if (sheetSurface.evaluate().isEmpty) return;
-          final clip = tester.renderObject<RenderClipRect>(
-            find.ancestor(of: blur, matching: find.byType(ClipRect)).first,
+          final clip = tester.renderObject<RenderClipRRect>(
+            find.ancestor(of: blur, matching: find.byType(ClipRRect)).first,
           );
-          final clipRect = clip.clipper!.getClip(clip.size);
+          final clipRect =
+              (clip.debugLayer! as ClipRRectLayer).clipRRect!.outerRect;
           final blurBottomY = clip.localToGlobal(clipRect.bottomLeft).dy;
           final surfaceBottomY = clip
               .localToGlobal(Offset(0, clip.size.height))

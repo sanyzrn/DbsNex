@@ -13197,7 +13197,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabMeasureHint.
   ///
   /// In en, this message translates to:
-  /// **'Returns to Home and opens a text note automatically for about 30 seconds. Keep the app in front and do not touch the screen. No settings or notes are changed.'**
+  /// **'The selected depth and blur settings run first. To measure a cold opening, force-stop and relaunch Nex, then come here before opening any notes or folders. Leave Home untouched in the foreground for about 30 seconds as it opens and closes a text note. No settings or notes are changed.'**
   String get smoothnessLabMeasureHint;
 
   /// No description provided for @smoothnessLabMeasureUnavailable.

@@ -54,9 +54,9 @@ void main() {
     );
     final cases = nexMeasurementCases(base);
     expect(cases.map((c) => (c.depthEnabled, c.effectiveDepthBlur)), [
+      (false, true),
       (false, false),
       (true, false),
-      (false, true),
       (true, true),
     ]);
     for (final config in cases) {
@@ -67,6 +67,48 @@ void main() {
     }
     expect(base.depthEnabled, isFalse);
     expect(base.depthBlurEnabled, isTrue);
+  });
+
+  test('only the chosen case can be cold, and only before any requests', () {
+    for (final base in nexMeasurementCases(const NexSmoothnessLabConfig())) {
+      final cases = nexMeasurementCases(base);
+      expect(cases.first, base);
+      expect(cases.toSet(), hasLength(4));
+    }
+    final windows = [
+      for (var i = 0; i < 5; i++)
+        (
+          startWallUs: _wallEpoch + i * 100000,
+          endWallUs: _wallEpoch + i * 100000 + 50000,
+          elapsedUs: 50000,
+        ),
+    ];
+    String report(int prior, int index, {bool missing = false}) =>
+        nexDetailSampleReport(
+          priorRequests: prior,
+          caseIndex: index,
+          opening: windows,
+          closing: windows,
+          stats: (samples) => NexFrameStats.from(
+            [
+              if (!missing) frame(0, raster: 71000),
+              for (var i = 1; i < 5; i++) frame(i * 100000),
+            ],
+            samples,
+            120,
+          ),
+        );
+    final lines = report(0, 0).split('\n');
+    expect(lines.first, startsWith('COLD'));
+    expect(lines.first, contains('71.00'));
+    expect(lines[2], startsWith('WARM OPEN: 4 frames'));
+    expect(lines[2], isNot(contains('71.00')));
+    expect(report(0, 1), isNot(contains('COLD')));
+    expect(report(1, 0), isNot(contains('COLD')));
+    expect(
+      report(0, 0, missing: true).split('\n').first,
+      contains('insufficient timing data'),
+    );
   });
 
   test('correlates frames via wall time across different monotonic epochs and computes p50/p95/max', () {
@@ -482,7 +524,17 @@ void main() {
       expect(report, contains('Depth ON, blur OFF'));
       expect(report, contains('Depth OFF, blur ON'));
       expect(report, contains('Depth ON, blur ON'));
-      expect(report, contains('OPEN:'));
+      expect(
+        report.indexOf('Depth OFF, blur ON'),
+        lessThan(report.indexOf('Depth OFF, blur OFF')),
+      );
+      expect(
+        'COLD (first sheet request) OPEN'.allMatches(report),
+        hasLength(1),
+      );
+      expect('FIRST IN CASE'.allMatches(report), hasLength(3));
+      expect('WARM OPEN:'.allMatches(report), hasLength(4));
+      expect('WARM CLOSE:'.allMatches(report), hasLength(4));
       expect(report, contains('CLOSE:'));
       expect(report, contains('Open 240 ms / close 170 ms'));
       expect(report, contains('curve faster_start'));
