@@ -49,10 +49,12 @@ part 'ai_chat/chat_library.dart';
 part 'ai_chat/chat_lookups.dart';
 part 'ai_chat/chat_note_ops.dart';
 part 'ai_chat/chat_panels.dart';
+part 'ai_chat/chat_preflight.dart';
 part 'ai_chat/chat_sending.dart';
 part 'ai_chat/chat_settings.dart';
 part 'ai_chat/chat_thinking.dart';
 part 'ai_chat/chat_thread.dart';
+part 'ai_chat/chat_undo.dart';
 
 /// The assistant, reached by holding the capture button.
 ///

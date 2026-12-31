@@ -51,45 +51,66 @@ extension _ChatNoteOps on _AiChatSheetState {
       created = await widget.services.captureText(text);
     }
     if (created == null) throw StateError('create failed');
+    final createdId = created.id;
+    FolderChange? folderReceipt;
     try {
       if (action.title != null) {
-        await widget.services.setTitle(created.id, action.title);
+        await widget.services.setTitle(createdId, action.title);
       }
       for (final tagName in action.addTags) {
-        await widget.services.addTag(noteId: created.id, name: tagName);
+        await widget.services.addTag(noteId: createdId, name: tagName);
       }
       if (action.deliverAt case final deliverAt?) {
         final scheduled = await widget.services.scheduleNote(
-          created.id,
+          createdId,
           deliverAt,
         );
         if (scheduled == null) {
           throw _Refused(l10n.assistantScheduleNotAllowed);
         }
+        final postRev = (await widget.services.getById(createdId))?.rev;
         undoSteps.add(() async {
-          await widget.services.discardScheduled(created!.id);
+          final current = (await widget.services.scheduledNotes())
+              .where((s) => s.id == createdId)
+              .firstOrNull;
+          if (current == null ||
+              !_sameInstant(current.releaseAt, scheduled.releaseAt) ||
+              current.content != scheduled.content ||
+              (await widget.services.getById(createdId))?.rev != postRev) {
+            return false;
+          }
+          await widget.services.discardScheduled(createdId);
           return true;
         });
         return;
       }
       if (action.at case final at?) {
         await widget.services.setDueAt(
-          created.id,
+          createdId,
           at,
           repeat: action.repeat,
           clears: action.clears,
         );
       }
       if (action.folderName case final folderName?) {
-        final receipt = await _moveToFolder(created.id, folderName);
+        final receipt = await _moveToFolder(createdId, folderName);
         if (receipt == null) throw StateError('folder change refused');
+        folderReceipt = receipt;
       }
     } catch (_) {
-      await widget.services.deleteNote(created.id);
+      await widget.services.deleteNote(createdId);
       rethrow;
     }
+    final post = await _captureNoteSnapshot(createdId);
+    if (post == null) return;
     undoSteps.add(() async {
-      await widget.services.deleteNote(created!.id);
+      if (!await _matchesNoteSnapshot(createdId, post, checkRev: true)) {
+        return false;
+      }
+      if (folderReceipt != null) {
+        await widget.services.changeFolder(folderReceipt);
+      }
+      await widget.services.deleteNote(createdId);
       return true;
     });
   }
@@ -108,6 +129,14 @@ extension _ChatNoteOps on _AiChatSheetState {
       final prior = note.content ?? '';
       await widget.services.updateNote(note.id, text);
       undoSteps.add(() async {
+        final current = await widget.services.getById(note.id);
+        if (current == null ||
+            current.type != NoteType.text ||
+            current.isSetAside() ||
+            await _isScheduled(note.id) ||
+            (current.content ?? '') != text) {
+          return false;
+        }
         await widget.services.updateNote(note.id, prior);
         return true;
       });
@@ -126,6 +155,14 @@ extension _ChatNoteOps on _AiChatSheetState {
       if (next.trim().isEmpty) throw _Refused(l10n.assistantEmptyNoteRefused);
       await widget.services.updateNote(note.id, next);
       undoSteps.add(() async {
+        final current = await widget.services.getById(note.id);
+        if (current == null ||
+            current.type != NoteType.checklist ||
+            current.isSetAside() ||
+            await _isScheduled(note.id) ||
+            (current.content ?? '') != next) {
+          return false;
+        }
         await widget.services.updateNote(note.id, prior);
         return true;
       });
@@ -138,11 +175,12 @@ extension _ChatNoteOps on _AiChatSheetState {
       expectedCaption: priorCaption,
     );
     if (!saved) throw _Refused(l10n.assistantActionFailed);
+    final expectedCaption = (await widget.services.getById(note.id))?.caption;
     undoSteps.add(
-      () => widget.services.replaceCaption(
+      () => _undoCaption(
         note.id,
-        priorCaption ?? '',
-        expectedCaption: text,
+        priorCaption: priorCaption,
+        expectedCaption: expectedCaption,
       ),
     );
   }
@@ -172,8 +210,17 @@ extension _ChatNoteOps on _AiChatSheetState {
         ...parseChecklist(prior),
         for (final line in additions) ChecklistItem(text: line, done: false),
       ];
-      await widget.services.updateNote(note.id, formatChecklist(items));
+      final updated = formatChecklist(items);
+      await widget.services.updateNote(note.id, updated);
       undoSteps.add(() async {
+        final current = await widget.services.getById(note.id);
+        if (current == null ||
+            current.type != NoteType.checklist ||
+            current.isSetAside() ||
+            await _isScheduled(note.id) ||
+            (current.content ?? '') != updated) {
+          return false;
+        }
         await widget.services.updateNote(note.id, prior);
         return true;
       });
@@ -185,12 +232,12 @@ extension _ChatNoteOps on _AiChatSheetState {
       final priorCaption = note.caption;
       final saved = await widget.services.appendCaption(note.id, text);
       if (!saved) throw _Refused(l10n.assistantActionFailed);
-      final updated = await widget.services.getById(note.id);
+      final expectedCaption = (await widget.services.getById(note.id))?.caption;
       undoSteps.add(
-        () => widget.services.replaceCaption(
+        () => _undoCaption(
           note.id,
-          priorCaption ?? '',
-          expectedCaption: updated?.caption,
+          priorCaption: priorCaption,
+          expectedCaption: expectedCaption,
         ),
       );
       return;
@@ -200,6 +247,14 @@ extension _ChatNoteOps on _AiChatSheetState {
     final updated = existing.isEmpty ? text : '$existing\n$text';
     await widget.services.updateNote(note.id, updated);
     undoSteps.add(() async {
+      final current = await widget.services.getById(note.id);
+      if (current == null ||
+          current.type != NoteType.text ||
+          current.isSetAside() ||
+          await _isScheduled(note.id) ||
+          (current.content ?? '') != updated) {
+        return false;
+      }
       await widget.services.updateNote(note.id, prior);
       return true;
     });
@@ -218,18 +273,25 @@ extension _ChatNoteOps on _AiChatSheetState {
       throw _Refused(l10n.assistantCaptionOnlyMedia);
     }
     final priorCaption = note.caption;
-    final nextCaption = action.text ?? '';
-    final saved = await widget.services.replaceCaption(
-      note.id,
-      nextCaption,
-      expectedCaption: priorCaption,
-    );
-    if (!saved) throw _Refused(l10n.assistantActionFailed);
-    undoSteps.add(
-      () => widget.services.replaceCaption(
+    final trimmed = (action.text ?? '').trim();
+    if (trimmed.isEmpty) {
+      if (priorCaption == null) return;
+      await widget.services.setCaption(note.id, '');
+    } else {
+      final saved = await widget.services.replaceCaption(
         note.id,
-        priorCaption ?? '',
-        expectedCaption: nextCaption.trim().isEmpty ? null : nextCaption,
+        trimmed,
+        expectedCaption: priorCaption,
+      );
+      if (!saved) throw _Refused(l10n.assistantActionFailed);
+    }
+    final expectedCaption = (await widget.services.getById(note.id))?.caption;
+    if (priorCaption == expectedCaption) return;
+    undoSteps.add(
+      () => _undoCaption(
+        note.id,
+        priorCaption: priorCaption,
+        expectedCaption: expectedCaption,
       ),
     );
   }
@@ -237,6 +299,7 @@ extension _ChatNoteOps on _AiChatSheetState {
   Future<void> _merge(
     AssistantAction action,
     List<Future<bool> Function()> undoSteps,
+    _UndoContext undoCtx,
     AppLocalizations l10n,
     DateTime now,
   ) async {
@@ -376,7 +439,26 @@ extension _ChatNoteOps on _AiChatSheetState {
     }
     if (pinnedIds.isNotEmpty) await widget.services.pinNote(createdId);
     _threadsOf.clear();
+    final createdSnapshot = await _captureNoteSnapshot(createdId);
+    final sourceStamps = <String, _TrashStamp?>{
+      for (final note in notes) note.id: await _captureTrashStamp(note.id),
+    };
     undoSteps.add(() async {
+      if (createdSnapshot == null ||
+          !await _matchesNoteSnapshot(
+            createdId,
+            createdSnapshot,
+            checkRev: true,
+          )) {
+        return false;
+      }
+      for (final note in notes) {
+        final stamp = sourceStamps[note.id];
+        if (stamp == null ||
+            !await _matchesTrashStamp(note.id, stamp, undoCtx)) {
+          return false;
+        }
+      }
       await widget.services.unpinNote(createdId);
       await widget.services.deleteNote(createdId);
       for (final note in notes) {
@@ -393,6 +475,7 @@ extension _ChatNoteOps on _AiChatSheetState {
   Future<void> _toChecklist(
     AssistantAction action,
     List<Future<bool> Function()> undoSteps,
+    _UndoContext undoCtx,
     AppLocalizations l10n,
     DateTime now,
   ) async {
@@ -468,7 +551,19 @@ extension _ChatNoteOps on _AiChatSheetState {
     await widget.services.deleteNote(note.id);
     if (wasPinned) await widget.services.pinNote(created.id);
     _threadsOf.clear();
+    final createdSnapshot = await _captureNoteSnapshot(created.id);
+    final sourceStamp = await _captureTrashStamp(note.id);
     undoSteps.add(() async {
+      if (createdSnapshot == null ||
+          sourceStamp == null ||
+          !await _matchesNoteSnapshot(
+            created.id,
+            createdSnapshot,
+            checkRev: true,
+          ) ||
+          !await _matchesTrashStamp(note.id, sourceStamp, undoCtx)) {
+        return false;
+      }
       if (wasPinned) await widget.services.unpinNote(created.id);
       await widget.services.deleteNote(created.id);
       await widget.services.undelete(note.id);
@@ -492,9 +587,20 @@ extension _ChatNoteOps on _AiChatSheetState {
     if (index >= items.length) throw RangeError.index(index, items);
     final want = action.flag;
     if (want != null && items[index].done == want) return;
+    final prior = note.content ?? '';
     await widget.services.toggleChecklistItem(action.noteId!, index);
+    final expectedContent = (await widget.services.getById(action.noteId!))
+        ?.content;
     undoSteps.add(() async {
-      await widget.services.toggleChecklistItem(action.noteId!, index);
+      final current = await widget.services.getById(action.noteId!);
+      if (current == null ||
+          current.type != NoteType.checklist ||
+          current.isSetAside() ||
+          await _isScheduled(action.noteId!) ||
+          current.content != expectedContent) {
+        return false;
+      }
+      await widget.services.updateNote(action.noteId!, prior);
       return true;
     });
   }
@@ -525,6 +631,19 @@ extension _ChatNoteOps on _AiChatSheetState {
     }
     if (removedNames.isEmpty && addedNames.isEmpty) return;
     undoSteps.add(() async {
+      final current = await widget.services.getById(action.noteId!);
+      if (current == null) return false;
+      final currentNames = {for (final t in current.tags) t.name.toLowerCase()};
+      for (final name in addedNames) {
+        if (!currentNames.contains(name.toLowerCase())) return false;
+      }
+      for (final name in removedNames) {
+        if (currentNames.contains(name.toLowerCase())) return false;
+      }
+      if (current.tags.length - addedNames.length + removedNames.length >
+          nexMaxTagsPerNote) {
+        return false;
+      }
       final all = await widget.services.listTags();
       for (final name in addedNames) {
         final tag = all

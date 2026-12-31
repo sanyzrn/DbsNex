@@ -1,17 +1,5 @@
 part of '../ai_chat_sheet.dart';
 
-/// True when [rawName] omits a `#N` ordinal and matches more than one folder.
-bool _isAmbiguousFolder(FolderIndex index, String rawName) {
-  final trimmed = rawName.trim();
-  if (RegExp(r'^(.*?)\s*#(\d+)$').hasMatch(trimmed)) return false;
-  final wanted = trimmed.toLowerCase();
-  var count = 0;
-  for (final folder in index.folders) {
-    if (folder.name.trim().toLowerCase() == wanted && ++count > 1) return true;
-  }
-  return false;
-}
-
 /// Resolves a folder by case-insensitive name, honoring an optional `#N`
 /// suffix when multiple folders share the same name. Returns null when missing
 /// or ambiguous.
@@ -63,7 +51,17 @@ extension _ChatLibrary on _AiChatSheetState {
         await widget.services.deleteNote(created.id);
         throw _Refused(l10n.assistantScheduleNotAllowed);
       }
+      final postRev = (await widget.services.getById(created.id))?.rev;
       undoSteps.add(() async {
+        final current = (await widget.services.scheduledNotes())
+            .where((s) => s.id == created.id)
+            .firstOrNull;
+        if (current == null ||
+            !_sameInstant(current.releaseAt, scheduled.releaseAt) ||
+            current.content != scheduled.content ||
+            (await widget.services.getById(created.id))?.rev != postRev) {
+          return false;
+        }
         await widget.services.discardScheduled(created.id);
         return true;
       });
@@ -78,7 +76,14 @@ extension _ChatLibrary on _AiChatSheetState {
       final moved = await widget.services.rescheduleNote(noteId, at);
       if (!moved) throw _Refused(l10n.assistantActionFailed);
       undoSteps.add(() async {
-        if (!priorAt.isAfter(DateTime.now().toUtc())) return false;
+        final current = (await widget.services.scheduledNotes())
+            .where((s) => s.id == noteId)
+            .firstOrNull;
+        if (current == null ||
+            !_sameInstant(current.releaseAt, at) ||
+            !priorAt.isAfter(DateTime.now().toUtc())) {
+          return false;
+        }
         return widget.services.rescheduleNote(noteId, priorAt);
       });
       return;
@@ -98,6 +103,14 @@ extension _ChatLibrary on _AiChatSheetState {
     final scheduled = await widget.services.scheduleNote(noteId, at);
     if (scheduled == null) throw _Refused(l10n.assistantScheduleNotAllowed);
     undoSteps.add(() async {
+      final current = (await widget.services.scheduledNotes())
+          .where((s) => s.id == noteId)
+          .firstOrNull;
+      if (current == null ||
+          !_sameInstant(current.releaseAt, scheduled.releaseAt) ||
+          current.content != scheduled.content) {
+        return false;
+      }
       final released = await widget.services.releaseScheduledNow(noteId);
       if (released == null) return false;
       if (priorDue != null &&
@@ -149,53 +162,63 @@ extension _ChatLibrary on _AiChatSheetState {
     );
   }
 
-  Future<Future<bool> Function()?> _renameFolder(
+  Future<void> _renameFolder(
     String rawOldName,
     String rawNewName,
+    List<Future<bool> Function()> undoSteps,
+    _UndoContext undoCtx,
   ) async {
     final index = await widget.services.worker.folderIndex();
     final folder = _resolveFolder(index, rawOldName);
     final newName = _clampFolderName(rawNewName);
-    if (folder == null || newName.isEmpty) return null;
+    if (folder == null || newName.isEmpty) {
+      throw StateError('folder change refused');
+    }
+    if (folder.name == newName) return;
     final priorName = folder.name;
     final result = await widget.services.changeFolder(
       FolderChange(FolderAction.update, folder.edit(name: newName)),
     );
-    if (result == null) return null;
-    return () async {
+    if (result == null) throw StateError('folder change refused');
+    undoSteps.add(() async {
       final latest = (await widget.services.worker.folderIndex()).find(
         folder.id,
       );
-      if (latest == null) return false;
+      if (latest == null || latest.name != newName) return false;
       final reverted = await widget.services.changeFolder(
         FolderChange(FolderAction.update, latest.edit(name: priorName)),
       );
+      if (reverted != null) undoCtx.folderUpdatedIds.add(folder.id);
       return reverted != null;
-    };
+    });
   }
 
-  Future<Future<bool> Function()?> _pinFolder(
+  Future<void> _pinFolder(
     String rawName,
     bool pinned,
+    List<Future<bool> Function()> undoSteps,
+    _UndoContext undoCtx,
   ) async {
     final index = await widget.services.worker.folderIndex();
     final folder = _resolveFolder(index, rawName);
-    if (folder == null) return null;
+    if (folder == null) throw StateError('folder change refused');
+    if (folder.pinned == pinned) return;
     final priorPinned = folder.pinned;
     final result = await widget.services.changeFolder(
       FolderChange(FolderAction.update, folder.edit(pinned: pinned)),
     );
-    if (result == null) return null;
-    return () async {
+    if (result == null) throw StateError('folder change refused');
+    undoSteps.add(() async {
       final latest = (await widget.services.worker.folderIndex()).find(
         folder.id,
       );
-      if (latest == null) return false;
+      if (latest == null || latest.pinned != pinned) return false;
       final reverted = await widget.services.changeFolder(
         FolderChange(FolderAction.update, latest.edit(pinned: priorPinned)),
       );
+      if (reverted != null) undoCtx.folderUpdatedIds.add(folder.id);
       return reverted != null;
-    };
+    });
   }
 
   Future<FolderChange?> _deleteFolder(
@@ -227,13 +250,36 @@ extension _ChatLibrary on _AiChatSheetState {
       await widget.services.addToThread(thread.id, id);
       if (!existingNotes.contains(id)) added.add(id);
     }
-    undoSteps.add(() async {
-      if (created) {
+    if (created) {
+      final expectedName = thread.name;
+      final expectedMembers = added.toSet();
+      undoSteps.add(() async {
+        final current = (await widget.services.threads())
+            .where((t) => t.id == thread.id)
+            .firstOrNull;
+        if (current == null || current.name != expectedName) return false;
+        final currentMembers = {
+          for (final n in await widget.services.threadNotes(thread.id)) n.id,
+        };
+        if (!setEquals(currentMembers, expectedMembers)) return false;
         await widget.services.deleteThread(thread.id);
-      } else {
-        for (final id in added) {
-          await widget.services.removeFromThread(thread.id, id);
-        }
+        _threadsOf.clear();
+        return true;
+      });
+      return;
+    }
+    if (added.isEmpty) return;
+    undoSteps.add(() async {
+      final current = (await widget.services.threads())
+          .where((t) => t.id == thread.id)
+          .firstOrNull;
+      if (current == null) return false;
+      final currentMembers = {
+        for (final n in await widget.services.threadNotes(thread.id)) n.id,
+      };
+      if (!currentMembers.containsAll(added)) return false;
+      for (final id in added) {
+        await widget.services.removeFromThread(thread.id, id);
       }
       _threadsOf.clear();
       return true;
@@ -256,6 +302,19 @@ extension _ChatLibrary on _AiChatSheetState {
     }
     if (removed.isEmpty) return;
     undoSteps.add(() async {
+      final current = (await widget.services.threads())
+          .where((t) => t.id == thread.id)
+          .firstOrNull;
+      if (current == null) return false;
+      final currentMembers = {
+        for (final n in await widget.services.threadNotes(thread.id)) n.id,
+      };
+      for (final id in removed) {
+        if (await widget.services.getById(id) == null ||
+            currentMembers.contains(id)) {
+          return false;
+        }
+      }
       for (final id in removed) {
         await widget.services.addToThread(thread.id, id);
       }
@@ -273,8 +332,14 @@ extension _ChatLibrary on _AiChatSheetState {
       throw StateError('thread not found');
     }
     final priorName = thread.name;
-    await widget.services.renameThread(thread.id, action.text!);
+    final expectedName = action.text!.trim();
+    if (priorName == expectedName) return;
+    await widget.services.renameThread(thread.id, expectedName);
     undoSteps.add(() async {
+      final current = (await widget.services.threads())
+          .where((t) => t.id == thread.id)
+          .firstOrNull;
+      if (current == null || current.name != expectedName) return false;
       await widget.services.renameThread(thread.id, priorName);
       _threadsOf.clear();
       return true;
@@ -303,8 +368,21 @@ extension _ChatLibrary on _AiChatSheetState {
     final tag = await _tagNamed(action.tagName);
     if (tag == null || action.text == null) throw StateError('tag not found');
     final priorName = tag.name;
-    await widget.services.renameTag(tag.id, action.text!);
+    final expectedName = action.text!.trim();
+    if (priorName == expectedName) return;
+    await widget.services.renameTag(tag.id, expectedName);
     undoSteps.add(() async {
+      final all = await widget.services.listTags();
+      final current = all.where((t) => t.id == tag.id).firstOrNull;
+      if (current == null ||
+          current.name != expectedName ||
+          all.any(
+            (t) =>
+                t.id != tag.id &&
+                t.name.toLowerCase() == priorName.toLowerCase(),
+          )) {
+        return false;
+      }
       await widget.services.renameTag(tag.id, priorName);
       return true;
     });
@@ -317,8 +395,13 @@ extension _ChatLibrary on _AiChatSheetState {
     final tag = await _tagNamed(action.tagName);
     if (tag == null) throw StateError('tag not found');
     final priorColor = tag.color;
+    if (priorColor == action.text) return;
     await widget.services.setTagColor(tagId: tag.id, color: action.text);
     undoSteps.add(() async {
+      final current = (await widget.services.listTags())
+          .where((t) => t.id == tag.id)
+          .firstOrNull;
+      if (current == null || current.color != action.text) return false;
       await widget.services.setTagColor(tagId: tag.id, color: priorColor);
       return true;
     });
@@ -342,6 +425,7 @@ extension _ChatLibrary on _AiChatSheetState {
   Future<void> _saveCommitment(
     AssistantAction action,
     List<Future<bool> Function()> undoSteps,
+    _UndoContext undoCtx,
   ) async {
     final name = action.commitmentName!;
     final cadence = action.cadence!;
@@ -363,7 +447,7 @@ extension _ChatLibrary on _AiChatSheetState {
           updatedAt: now,
         ),
       );
-      undoSteps.add(() => _restoreCommitment(existing, saved.rev));
+      undoSteps.add(() => _restoreCommitment(existing, saved.rev, undoCtx));
       return;
     }
     final created = await widget.services.saveCommitment(
@@ -390,6 +474,14 @@ extension _ChatLibrary on _AiChatSheetState {
       ),
     );
     undoSteps.add(() async {
+      final latest = (await widget.services.commitments())
+          .where((c) => c.id == created.id)
+          .firstOrNull;
+      if (latest == null ||
+          latest.rev !=
+              _expectedCommitmentRev(created.id, created.rev, undoCtx)) {
+        return false;
+      }
       await widget.services.deleteCommitment(created.id);
       return true;
     });
@@ -398,16 +490,18 @@ extension _ChatLibrary on _AiChatSheetState {
   Future<Future<bool> Function()?> _skipCommitment(
     AssistantAction action,
     DateTime now,
+    _UndoContext undoCtx,
   ) async {
     final existing = await _commitmentByName(action.commitmentName);
     if (existing == null) return null;
     final saved = await widget.services.saveCommitment(existing.skipped(now));
-    return () => _restoreCommitment(existing, saved.rev);
+    return () => _restoreCommitment(existing, saved.rev, undoCtx);
   }
 
   Future<Future<bool> Function()?> _snoozeCommitment(
     AssistantAction action,
     DateTime now,
+    _UndoContext undoCtx,
   ) async {
     final existing = await _commitmentByName(action.commitmentName);
     if (existing == null || action.at == null) return null;
@@ -421,27 +515,42 @@ extension _ChatLibrary on _AiChatSheetState {
         updatedAt: now,
       ),
     );
-    return () => _restoreCommitment(existing, saved.rev);
+    return () => _restoreCommitment(existing, saved.rev, undoCtx);
   }
 
   Future<Future<bool> Function()?> _pauseCommitment(
     AssistantAction action,
     DateTime now,
+    _UndoContext undoCtx,
   ) async {
     final existing = await _commitmentByName(action.commitmentName);
     if (existing == null) return null;
     final saved = await widget.services.saveCommitment(
       existing.copyWith(paused: action.flag ?? true, updatedAt: now),
     );
-    return () => _restoreCommitment(existing, saved.rev);
+    return () => _restoreCommitment(existing, saved.rev, undoCtx);
   }
 
-  Future<bool> _restoreCommitment(NexCommitment before, int expectedRev) async {
+  int _expectedCommitmentRev(String id, int expectedRev, _UndoContext undoCtx) {
+    final handoff = undoCtx.commitmentRevs[id];
+    return handoff != null && handoff.logicalRev == expectedRev
+        ? handoff.actualRev
+        : expectedRev;
+  }
+
+  Future<bool> _restoreCommitment(
+    NexCommitment before,
+    int expectedRev,
+    _UndoContext undoCtx,
+  ) async {
     final latest = (await widget.services.commitments())
         .where((c) => c.id == before.id)
         .firstOrNull;
-    if (latest == null || latest.rev != expectedRev) return false;
-    await widget.services.saveCommitment(
+    if (latest == null ||
+        latest.rev != _expectedCommitmentRev(before.id, expectedRev, undoCtx)) {
+      return false;
+    }
+    final restored = await widget.services.saveCommitment(
       NexCommitment(
         id: before.id,
         title: before.title,
@@ -461,6 +570,10 @@ extension _ChatLibrary on _AiChatSheetState {
         details: before.details,
         rev: latest.rev + 1,
       ),
+    );
+    undoCtx.commitmentRevs[before.id] = (
+      actualRev: restored.rev,
+      logicalRev: before.rev,
     );
     return true;
   }
