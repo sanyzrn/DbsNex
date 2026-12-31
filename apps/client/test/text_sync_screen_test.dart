@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/text_sync_pairing.dart';
 import 'package:nex_client/screens/backup_screen.dart';
@@ -39,6 +40,53 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: child,
       );
+
+  testWidgets('shipping build pauses sync without losing the pairing', (
+    tester,
+  ) async {
+    debugTextSyncBetaAvailable = null;
+    expect(nexTextSyncBetaAvailable, isFalse);
+    await h.preferences.saveTextSyncPairing(
+      TextSyncPairing(
+        server: Uri.parse('https://sync.example.com'),
+        libraryId: 'lib-1',
+        deviceId: 'dev-1',
+        token: 't' * 43,
+      ),
+    );
+    final reloaded = await NexPreferences.load();
+    expect(reloaded.textSyncPairing?.connected, isTrue);
+    reloaded.dispose();
+    expect(h.services.textSyncConnected, isFalse);
+
+    var requests = 0;
+    final transport = MockClient((request) async {
+      if (request.url.host == 'sync.example.com') requests++;
+      return http.Response('', 503);
+    });
+    try {
+      await http.runWithClient(() async {
+        h.services.setTextSyncForeground(true);
+        await h.services.syncTextNow();
+        await h.services.refreshTextSyncStatus();
+        expect(h.services.textSyncStatus.value.phase, TextSyncPhase.idle);
+        await expectLater(
+          h.services.pairTextSync('https://sync.example.com', 'A' * 43),
+          throwsStateError,
+        );
+        expect(h.services.inviteTextSyncDevice, throwsStateError);
+        await expectLater(h.services.unlinkTextSyncServer(), throwsStateError);
+        expect(await h.services.disconnectTextSync(), isFalse);
+        final note = (await h.services.captureText('Still local'))!;
+        await tester.pump(NexAutoSyncServices.autoSyncInterval);
+        expect(await h.services.getById(note.id), isNotNull);
+        expect(h.preferences.textSyncPairing?.connected, isTrue);
+        expect(requests, 0);
+      }, () => transport);
+    } finally {
+      h.services.setTextSyncForeground(false);
+    }
+  });
 
   for (final (lang, dark) in [('en', false), ('fa', true)]) {
     testWidgets(
@@ -94,9 +142,8 @@ void main() {
   }
 
   testWidgets(
-    'Normal Android Settings pairs, shows a partial pull, and retries sync',
+    'Test-enabled Settings pairs, shows a partial pull, and retries sync',
     (tester) async {
-      debugTextSyncBetaAvailable = null;
       expect(nexTextSyncBetaAvailable, isTrue);
       expect(h.services.textSyncConnected, isFalse);
       tester.view.physicalSize = const Size(800, 1400);
