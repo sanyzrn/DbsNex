@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/assistant_settings.dart';
+import '../widgets/settings_group.dart';
+import 'memory_screen.dart';
 
 /// How the assistant behaves, as opposed to which provider answers it.
 ///
@@ -74,7 +78,40 @@ class AssistantScreen extends StatelessWidget {
           ),
           Expanded(
             child: NexScrollFrame(
-              child: AssistantSettingsBody(preferences: preferences),
+              child: AssistantSettingsBody(
+                preferences: preferences,
+                extraSections: [
+                  NexSettingsGroup(
+                    title: l10n.assistantPermissionsGroup,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.psychology_outlined),
+                        title: Text(l10n.assistantMemoryShortcut),
+                        subtitle: Text(l10n.assistantMemoryShortcutSubtitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => unawaited(
+                          Navigator.of(context).push<void>(
+                            NexPageRoute<void>(
+                              builder: (_) =>
+                                  MemoryScreen(preferences: preferences),
+                            ),
+                          ),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.search_outlined),
+                        title: Text(l10n.assistantPermissionsReadTitle),
+                        subtitle: Text(l10n.assistantPermissionsReadSubtitle),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.verified_user_outlined),
+                        title: Text(l10n.assistantPermissionsWriteTitle),
+                        subtitle: Text(l10n.assistantPermissionsWriteSubtitle),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

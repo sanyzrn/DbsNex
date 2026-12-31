@@ -43,6 +43,7 @@ class AssistantSettingsBody extends StatefulWidget {
       NexSpacing.lg,
     ),
     this.shrinkWrap = false,
+    this.extraSections = const [],
   });
 
   final NexPreferences preferences;
@@ -53,6 +54,7 @@ class AssistantSettingsBody extends StatefulWidget {
 
   final EdgeInsets padding;
   final bool shrinkWrap;
+  final List<Widget> extraSections;
 
   @override
   State<AssistantSettingsBody> createState() => _AssistantSettingsBodyState();
@@ -277,6 +279,8 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                       preferences.aiNotesContextCount,
                     )
                     ? l10n.assistantContextSlow
+                    : preferences.aiNotesContextCount == 0
+                    ? l10n.assistantContextNoneNote
                     : null,
                 child: NexChoiceCards<int>(
                   selected: preferences.aiNotesContextCount,
@@ -330,6 +334,7 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                 ),
             ],
           ),
+          ...widget.extraSections,
         ],
       ),
     );

@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Assistant** — Now manages Archive, scheduled notes, Home folders (including reading folder contents), captions, emoji reactions, thread management, tag deletion and merging (with exact note counts), and recurring skip, snooze, pause, and resume. Supports 17 more app, calendar, recap, Home layout, and assistant settings, plus Undo for reversible actions, per-line dismiss on confirmation cards, New conversation, Save as note, Regenerate, conversation search, and a live provider and context summary in the header.
+- **Assistant accuracy & privacy** — Better natural-language and Persian search, Solar Hijri dates in the clock, no duplicate notes sent per turn, caption-safe edits on media/link notes, read-only protection for archived notes, live context-limit updates, fresh per-step batch execution, lossless attachment/reminder/metadata preservation on compatible merges and checklist conversions, confirmation gating and revalidation for sensitive tag/folder deletions and merges, Undo preserved after partial failures, stale-Undo checks that never overwrite newer edits while preserving chained reverse-order Undo, and clearer refusal messages.
 - **Folders** — See two item previews beside the name in List and below it in Grid. The folder picker opens without moving the hold menu. Inside a folder, the last note you opened is outlined. Tap empty space to clear your selection.
 - **Covers** — Tap the round icon to select a covered note. Cover text stays vertically centered.
 - **Plan** — The calendar slides more smoothly between views. **This month** appears next to Filters when you browse another month.

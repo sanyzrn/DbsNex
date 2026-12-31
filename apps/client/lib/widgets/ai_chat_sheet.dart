@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart'
+    show FolderAction, FolderChange, FolderIndex, HomeFolder;
 import 'package:nex_ui/nex_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:record/record.dart';
@@ -29,6 +31,7 @@ import '../platform/crash_reporter.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
 import '../platform/theme_presets.dart';
+import '../platform/timeline_shelves.dart';
 import '../platform/tools_for_assistant.dart';
 import 'card_strings.dart';
 import 'commitments_sheet.dart' show nexCadenceLabel;
@@ -38,13 +41,20 @@ import 'nex_dialog.dart';
 import 'nex_text_field.dart';
 import 'recording_sheet.dart';
 
-part 'ai_chat/chat_thread.dart';
-part 'ai_chat/chat_thinking.dart';
-part 'ai_chat/chat_composer.dart';
-part 'ai_chat/chat_panels.dart';
-part 'ai_chat/chat_context.dart';
-part 'ai_chat/chat_sending.dart';
+part 'ai_chat/chat_action_card.dart';
 part 'ai_chat/chat_actions.dart';
+part 'ai_chat/chat_composer.dart';
+part 'ai_chat/chat_context.dart';
+part 'ai_chat/chat_library.dart';
+part 'ai_chat/chat_lookups.dart';
+part 'ai_chat/chat_note_ops.dart';
+part 'ai_chat/chat_panels.dart';
+part 'ai_chat/chat_preflight.dart';
+part 'ai_chat/chat_sending.dart';
+part 'ai_chat/chat_settings.dart';
+part 'ai_chat/chat_thinking.dart';
+part 'ai_chat/chat_thread.dart';
+part 'ai_chat/chat_undo.dart';
 
 /// The assistant, reached by holding the capture button.
 ///
@@ -213,17 +223,46 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
   File? _voiceFile;
   Timer? _voiceLimit;
 
-  /// The identity of this conversation in [ChatHistory]. Fixed for the life
-  /// of the sheet, so every save replaces the same thread rather than filling
-  /// the list with one entry per exchange.
-  late final String _threadId;
+  /// The identity of this conversation in [ChatHistory]. Updated when starting
+  /// a fresh conversation in place.
+  late String _threadId;
 
-  /// The user's recent notes, formatted once when the sheet opens.
-  ///
-  /// Not refreshed per message: the conversation is about the notes as they
-  /// were when it started, and re-reading the library between turns would
-  /// silently change what earlier answers were based on.
+  /// The user's recent notes, formatted once when the sheet opens or after a
+  /// library change or context-limit change.
   String _notesContext = '';
+
+  /// Notes currently volunteered in [_notesContext], kept so retrieved notes
+  /// are never duplicated in the same prompt.
+  List<Note> _volunteeredNotes = const [];
+
+  /// The retrieved note objects matching the latest question.
+  List<Note> _retrievedNotes = const [];
+
+  /// Exact live library statistics line for the latest question when enabled.
+  String _libraryStatsLine = '';
+
+  /// Fresh Home folder index for context marks, lookups, and confirmation cards.
+  FolderIndex _folderIndex = FolderIndex.empty;
+
+  /// Waiting scheduled notes for confirmation cards and execution checks.
+  List<ScheduledNote> _waiting = const [];
+
+  /// Loaded impact counts and exact folder snapshots for the current `_pending`
+  /// confirmation card.
+  _PendingImpact _pendingImpact = const _PendingImpact(
+    ready: true,
+    failed: false,
+  );
+
+  /// Bumped whenever `_pending` changes or impact loading is retried.
+  int _pendingMetaGeneration = 0;
+
+  /// Reversible steps from the last confirmed action batch, run in reverse on
+  /// Undo. Each returns `true` when it cleanly reverted its change.
+  List<Future<bool> Function()> _undoSteps = const [];
+
+  /// Tracks live privacy setting changes for `aiNotesContextCount`.
+  late int _lastNotesContextCount;
 
   /// "Gentle companion" says today is a harder day: answer more softly.
   /// Worked out again before every question, so a chat left open overnight
@@ -272,6 +311,7 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
         resumed?.id ?? DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     if (resumed != null) _turns.addAll(resumed.messages);
     _imageAccess = widget.preferences.effectiveAiCapabilities.ocr;
+    _lastNotesContextCount = widget.preferences.aiNotesContextCount;
     _adapter = CloudAIAdapter(
       config: widget.preferences.aiProvider,
       outputLanguageProvider: () => widget.preferences.aiOutputLanguage,
@@ -291,12 +331,37 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
   void _preferencesChanged() {
     if (!mounted) return;
     final allowed = widget.preferences.effectiveAiCapabilities.ocr;
+    final count = widget.preferences.aiNotesContextCount;
+    final countChanged = count != _lastNotesContextCount;
     _rebuild(() {
       if (allowed != _imageAccess) {
         _imageAccess = allowed;
         _focusedImages = null;
       }
+      if (countChanged) {
+        _lastNotesContextCount = count;
+        if (count == 0 && widget.focus == null && widget.scope == null) {
+          _notesContext = '';
+          _volunteeredNotes = const [];
+          _libraryStatsLine = '';
+        }
+      }
     });
+    if (countChanged && widget.focus == null && widget.scope == null) {
+      unawaited(_loadNotesContext());
+    }
+  }
+
+  String _headerSubtitle(AppLocalizations l10n) {
+    final provider = widget.preferences.aiProvider;
+    final providerName = provider.isUsable
+        ? provider.provider.label
+        : l10n.assistantProviderOnDevice;
+    final count = widget.preferences.aiNotesContextCount;
+    final scope = count == 0
+        ? l10n.assistantContextNone
+        : l10n.assistantContextCount(count);
+    return '$providerName · $scope';
   }
 
   String get _composerDraftKey =>
@@ -497,10 +562,28 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
+                              )
+                            else
+                              GestureDetector(
+                                onTap: _openSettings,
+                                child: Text(
+                                  _headerSubtitle(l10n),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
                       ),
+                      if (_turns.isNotEmpty)
+                        IconButton(
+                          tooltip: l10n.assistantNewChat,
+                          onPressed: _newConversation,
+                          icon: const Icon(Icons.add_comment_outlined),
+                        ),
                       IconButton(
                         tooltip: l10n.chatHistory,
                         onPressed: _openHistory,
@@ -522,23 +605,24 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                   child: _turns.isEmpty && _failure == null
                       ? _Suggestions(
                           code: widget.focus?.snippetPreview != null,
-                          // The sheet's own scrollable has to be the one
-                          // DraggableScrollableSheet handed down, or dragging the
-                          // body does not resize the sheet.
+                          checklist: widget.focus?.type == NoteType.checklist,
+                          focused: widget.focus != null,
+                          scoped: widget.scope != null,
                           controller: sheetScroll,
                           onPick: (text) => unawaited(_send(text)),
                         )
                       : _Thread(
-                          // Same controller as the suggestions above: the thread
-                          // has to be the sheet's own scrollable too, or dragging
-                          // it up stops resizing the sheet the moment the first
-                          // message lands.
                           controller: sheetScroll,
                           turns: _turns,
                           sending: _sending,
                           failure: _failure,
                           notes: _notes,
                           onOpenNote: _openCited,
+                          onSaveAsNote: (text) =>
+                              unawaited(_saveReplyAsNote(text)),
+                          onRegenerate: _sending
+                              ? null
+                              : () => unawaited(_regenerateLast()),
                         ),
                 ),
                 if (_failure != null && _retryText != null && !_sending)
@@ -547,9 +631,6 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                     icon: const Icon(Icons.refresh),
                     label: Text(l10n.retry),
                   ),
-                // Flexible, so a long card shares a short sheet with the
-                // thread and scrolls its own list instead of pushing the
-                // composer off the bottom.
                 if (_pending.isNotEmpty)
                   Flexible(
                     child: _ActionCard(
@@ -557,8 +638,12 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                       persian: l10n.localeName == 'fa',
                       actions: _pending,
                       notes: _notes,
+                      impact: _pendingImpact,
                       onApply: () => unawaited(_runPending()),
-                      onDismiss: () => setState(() => _pending = const []),
+                      onDismiss: _dismissAllPending,
+                      onDismissIndices: _dismissPendingIndices,
+                      onRetryImpact: () =>
+                          unawaited(_preparePendingMeta(_pending)),
                     ),
                   ),
                 if (_actionResult case final result?)
@@ -574,10 +659,16 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                           color: theme.colorScheme.secondary,
                         ),
                         const SizedBox(width: NexSpacing.sm),
-                        // Wraps: a result is sometimes a sentence, not a word.
                         Flexible(
                           child: Text(result, style: theme.textTheme.bodySmall),
                         ),
+                        if (_undoSteps.isNotEmpty) ...[
+                          const SizedBox(width: NexSpacing.sm),
+                          TextButton(
+                            onPressed: () => unawaited(_undoLastActions()),
+                            child: Text(l10n.undo),
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -13,7 +13,7 @@ class ChatHistoryChoice {
   final ChatThread? thread;
 }
 
-class ChatHistorySheet extends StatelessWidget {
+class ChatHistorySheet extends StatefulWidget {
   const ChatHistorySheet({
     super.key,
     required this.history,
@@ -32,6 +32,33 @@ class ChatHistorySheet extends StatelessWidget {
     builder: (_) =>
         ChatHistorySheet(history: history, activeThreadId: activeThreadId),
   );
+
+  @override
+  State<ChatHistorySheet> createState() => _ChatHistorySheetState();
+}
+
+class _ChatHistorySheetState extends State<ChatHistorySheet> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  ChatHistory get history => widget.history;
+  String? get activeThreadId => widget.activeThreadId;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool _matches(ChatThread thread, String needle) {
+    if (needle.isEmpty) return true;
+    if (thread.title.toLowerCase().contains(needle)) return true;
+    return thread.messages.any(
+      (message) =>
+          !message.content.startsWith('<<<NOTES\n') &&
+          message.content.toLowerCase().contains(needle),
+    );
+  }
 
   Future<void> _clear(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
@@ -88,7 +115,14 @@ class ChatHistorySheet extends StatelessWidget {
     builder: (context, _) {
       final l10n = AppLocalizations.of(context);
       final theme = Theme.of(context);
-      final threads = history.threads;
+      final allThreads = history.threads;
+      final needle = _query.trim().toLowerCase();
+      final threads = needle.isEmpty
+          ? allThreads
+          : [
+              for (final thread in allThreads)
+                if (_matches(thread, needle)) thread,
+            ];
       final rows = <Object>[];
       final today = DateUtils.dateOnly(DateTime.now());
       String? previous;
@@ -145,6 +179,20 @@ class ChatHistorySheet extends StatelessWidget {
                   ),
                 ),
               ),
+              if (allThreads.length > 3)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    NexSpacing.md,
+                    0,
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                  ),
+                  child: NexSearchField(
+                    controller: _search,
+                    hintText: l10n.assistantSearchHistoryHint,
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                ),
               if (threads.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(NexSpacing.xl),

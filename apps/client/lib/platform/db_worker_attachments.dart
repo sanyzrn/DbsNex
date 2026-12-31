@@ -60,6 +60,9 @@ mixin _DbAttachments {
   Future<void> attachmentSetOcr(String id, String? text) =>
       _send<void>(_DbCommand.attachmentSetOcr, {'id': id, 'text': text});
 
+  Future<void> attachmentSetTranscript(String id, String? text) =>
+      _send<void>(_DbCommand.attachmentSetTranscript, {'id': id, 'text': text});
+
   Future<bool> attachmentReadText(String id, {bool refresh = false}) =>
       _send<bool>(_DbCommand.attachmentReadText, {
         'id': id,
@@ -116,6 +119,10 @@ Object? _attachmentCommand(
   _DbCommand.attachmentPromote => attachments.promote(arg('id')! as String),
   _DbCommand.attachmentSetCaption => NexDbWorker._voided(
     () => attachments.setCaption(arg('id')! as String, arg('text') as String?),
+  ),
+  _DbCommand.attachmentSetTranscript => NexDbWorker._voided(
+    () =>
+        attachments.setTranscript(arg('id')! as String, arg('text') as String?),
   ),
   _ => NexDbWorker._voided(
     () => attachments.setOcrText(arg('id')! as String, arg('text') as String?),

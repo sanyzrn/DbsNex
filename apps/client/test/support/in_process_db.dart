@@ -539,6 +539,10 @@ class InProcessDb with _LibraryDb implements NexDb {
   Future<void> attachmentSetOcr(String id, String? text) async =>
       _attachments.setOcrText(id, text);
 
+  @override
+  Future<void> attachmentSetTranscript(String id, String? text) async =>
+      _attachments.setTranscript(id, text);
+
   late final _attachmentText = AttachmentTextReader(_attachments, _enrichment);
 
   @override

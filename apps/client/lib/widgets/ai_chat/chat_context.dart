@@ -1,16 +1,14 @@
 part of '../ai_chat_sheet.dart';
 
-/// What the assistant is given: the notes in front of it, the focused
-/// note's file and pictures, retrieval and citations.
-/// A checklist as words a model reads: what is still to do and what is
-/// already done, said outright. Its `- [x]` marks, flattened onto one line,
-/// were read as unticked — the assistant called done items still to do.
+/// What the assistant is given: notes in front of it, focused note files and
+/// pictures, keyword-relaxed retrieval, and citations.
+
+/// A checklist as words a model reads: what is still to do and what is done,
+/// keeping each item's real 0-based index for `check`.
 @visibleForTesting
 String? checklistContextLine(Note note) {
   final items = note.checklistItems;
   if (items.isEmpty) return note.content;
-  // Each item keeps its place in the list as a number: `check` names an item
-  // by that index, and the two groups below are not in list order.
   String said(bool done) => [
     for (var i = 0; i < items.length; i++)
       if (items[i].done == done && items[i].text.trim().isNotEmpty)
@@ -24,35 +22,29 @@ String? checklistContextLine(Note note) {
   ].join('. ');
 }
 
-/// What a note's line says about it besides its words: pinned, its
-/// reminder, the day it was written. The assistant offered to pin what was
-/// pinned and could not answer "what did I write last week".
+/// Note metadata marks shown before the note body.
 @visibleForTesting
 String noteContextMarks(
   Note note,
   DateTime now, {
   List<String> threads = const [],
+  String? folder,
 }) {
   final written = note.createdAt.toLocal();
-  // Only for a note that is in one, and only its name: a mark every line
-  // carried would be noise the model has to read past.
   final named = [for (final name in threads.take(3)) '"$name"'].join(', ');
   return [
     if (note.pinnedAt != null) 'pinned',
     ?reminderContextLabel(note, now),
+    ?archiveContextLabel(note, now),
+    if (folder != null && folder.trim().isNotEmpty) 'in folder "$folder"',
     if (threads.isNotEmpty)
       threads.length == 1 ? 'in thread $named' : 'in threads $named',
+    if (note.emoji != null && note.emoji!.isNotEmpty) 'emoji ${note.emoji}',
     'written ${written.year}-${nexPad2(written.month)}-${nexPad2(written.day)}',
   ].join('; ');
 }
 
-/// A note's reminder as words a model reads, or null when it has none still
-/// to come. Without it the assistant could not tell a note with a reminder
-/// from one without, and offered to set one that was already set.
-///
-/// Local time in the same `YYYY-MM-DDTHH:MM` shape the `remind` action takes,
-/// so changing it is a matter of copying it. A one-off reminder that has
-/// already gone off is nothing to wait on and is left out.
+/// A note's reminder as words a model reads, or null when none is pending.
 @visibleForTesting
 String? reminderContextLabel(Note note, DateTime now) {
   final due = note.dueAt;
@@ -63,41 +55,192 @@ String? reminderContextLabel(Note note, DateTime now) {
   final at =
       '${local.year}-${nexPad2(local.month)}-${nexPad2(local.day)}'
       'T${nexPad2(local.hour)}:${nexPad2(local.minute)}';
-  return repeats
-      ? 'reminder set: $at, repeats ${note.dueRepeat.wireName}'
-      : 'reminder set: $at';
+  return [
+    'reminder set: $at',
+    if (repeats) 'repeats ${note.dueRepeat.wireName}',
+    if (note.dueClears) 'removed when done',
+  ].join(', ');
 }
 
-/// A recurring item as the assistant reads it: its name — what the
-/// commitment actions name it by — how often it comes round, and when next.
+/// Archive (set-aside) state as words a model reads, or null when active.
 @visibleForTesting
-String commitmentContextLine(NexCommitment item) {
+String? archiveContextLabel(Note note, DateTime now) {
+  if (!note.isSetAside(now)) return null;
+  final until = note.setAsideUntil?.toLocal();
+  if (until == null) return 'archived';
+  return 'archived, back '
+      '${until.year}-${nexPad2(until.month)}-${nexPad2(until.day)}'
+      'T${nexPad2(until.hour)}:${nexPad2(until.minute)}';
+}
+
+/// A recurring item as the assistant reads it.
+@visibleForTesting
+String commitmentContextLine(NexCommitment item, {DateTime? now}) {
+  final clock = now ?? DateTime.now();
   final next = item.dueAt.toLocal();
   final unit = item.cadence.wireName;
   final every = item.every == 1
       ? 'every ${unit.substring(0, unit.length - 1)}'
       : 'every ${item.every} $unit';
+  String stamp(DateTime value) {
+    final local = value.toLocal();
+    return '${local.year}-${nexPad2(local.month)}-${nexPad2(local.day)}'
+        'T${nexPad2(local.hour)}:${nexPad2(local.minute)}';
+  }
+
   return [
     '- ${item.title}: $every',
-    'next due ${next.year}-${nexPad2(next.month)}-${nexPad2(next.day)}'
-        'T${nexPad2(next.hour)}:${nexPad2(next.minute)}',
+    'next due ${stamp(next)}',
     if (item.paused) 'paused',
+    if (!item.notify) 'silent',
+    if (item.details['scheduledDue'] != null) 'snoozed',
+    if (!item.paused && !item.canComplete(clock))
+      'done opens ${stamp(item.completionOpensAt)}',
   ].join(', ');
 }
 
+/// A scheduled (waiting) note as the assistant reads it.
+@visibleForTesting
+String scheduledContextLine(ScheduledNote note) {
+  final local = note.releaseAt.toLocal();
+  final when =
+      '${local.year}-${nexPad2(local.month)}-${nexPad2(local.day)}'
+      'T${nexPad2(local.hour)}:${nexPad2(local.minute)}';
+  final body = note.content.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final preview = body.length <= 160 ? body : '${body.substring(0, 159)}…';
+  return '[${note.id}] scheduled for $when: $preview';
+}
+
+const _questionStopWords = {
+  'the',
+  'and',
+  'for',
+  'with',
+  'that',
+  'this',
+  'from',
+  'have',
+  'has',
+  'had',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'whom',
+  'why',
+  'how',
+  'did',
+  'does',
+  'are',
+  'was',
+  'were',
+  'will',
+  'would',
+  'could',
+  'should',
+  'can',
+  'about',
+  'into',
+  'your',
+  'mine',
+  'note',
+  'notes',
+  'find',
+  'show',
+  'list',
+  'tell',
+  'search',
+  'saved',
+  'wrote',
+  'written',
+  'remember',
+  'anything',
+  'something',
+  'از',
+  'در',
+  'به',
+  'با',
+  'که',
+  'را',
+  'این',
+  'آن',
+  'من',
+  'تو',
+  'او',
+  'ما',
+  'شما',
+  'هم',
+  'یا',
+  'اگر',
+  'بود',
+  'است',
+  'هست',
+  'شد',
+  'شود',
+  'کرد',
+  'کن',
+  'دارم',
+  'داشتم',
+  'چه',
+  'چی',
+  'کجا',
+  'کی',
+  'کدام',
+  'چند',
+  'چرا',
+  'چطور',
+  'درباره',
+  'راجع',
+  'مورد',
+  'یادداشت',
+  'یادداشتها',
+  'یادداشتهای',
+  'پیدا',
+  'نشان',
+  'بگو',
+  'بده',
+  'نوشتم',
+  'نوشته',
+  'ذخیره',
+};
+
+/// Extracts meaningful keywords from a natural-language English or Persian
+/// question so SQLite FTS's implicit AND query does not return `[]`.
+@visibleForTesting
+List<String> questionKeywords(String question) {
+  final folded = nexSearchFold(question.toLowerCase());
+  final tokens = folded.split(RegExp(r'[\s,.:;!?،؛؟"«»()\[\]{}/\\|–—-]+'));
+  final seen = <String>{};
+  final kept = <String>[];
+  for (final raw in tokens) {
+    final token = raw.trim();
+    if (token.length < 2) continue;
+    final stripped = token.replaceAll('\u200c', '');
+    if (_questionStopWords.contains(token) ||
+        _questionStopWords.contains(stripped)) {
+      continue;
+    }
+    if (seen.add(token)) kept.add(token);
+  }
+  return kept;
+}
+
 extension _ChatContext on _AiChatSheetState {
-  /// Reads the recent notes the assistant is allowed to see.
-  ///
-  /// Bounded by the user's own setting, and each note reduced to one line
-  /// with its id in front — the id is what makes "delete that one" possible
-  /// to act on without the model guessing which note was meant.
+  /// Loads the fresh Home folder index so marks and cards never read stale cache.
+  Future<void> _knowFolders() async {
+    try {
+      _folderIndex = await widget.services.worker.folderIndex();
+    } catch (_) {
+      // Keep the previous index if the worker fails temporarily.
+    }
+  }
+
+  /// Reads the notes the assistant is allowed to see.
   Future<void> _loadNotesContext() async {
+    await _knowFolders();
     final focused = widget.focus;
     if (focused != null) {
-      // A far bigger budget than a volunteered note gets, because this one is
-      // the subject: somebody opened the assistant on it to ask about it, and
-      // four hundred characters of a document is a paragraph of an answer
-      // about a page nobody read.
       await _knowThreads([focused]);
       final line = _contextLine(
         focused,
@@ -107,24 +250,34 @@ extension _ChatContext on _AiChatSheetState {
       _remember([focused]);
       if (mounted) {
         _rebuild(() {
+          _volunteeredNotes = [focused];
           if (line != null) _notesContext = line;
         });
       }
       return;
     }
-    // A whole date run, and all of it: the reader picked this set, so it is
-    // not the app's place to trim it down to the context setting — that
-    // number is about how much of the *library* to volunteer when nobody has
-    // said what the question is about.
     if (widget.scope case final scoped?) {
       _remember(scoped);
       await _knowThreads(scoped);
       final lines = <String>[for (final note in scoped) ?_contextLine(note)];
-      if (mounted) _rebuild(() => _notesContext = lines.join('\n'));
+      if (mounted) {
+        _rebuild(() {
+          _volunteeredNotes = List.of(scoped);
+          _notesContext = lines.join('\n');
+        });
+      }
       return;
     }
     final count = widget.preferences.aiNotesContextCount;
-    if (count == 0) return;
+    if (count == 0) {
+      if (mounted) {
+        _rebuild(() {
+          _volunteeredNotes = const [];
+          _notesContext = '';
+        });
+      }
+      return;
+    }
     List<Note> notes;
     try {
       notes = await widget.services.timeline(limit: count);
@@ -135,21 +288,12 @@ extension _ChatContext on _AiChatSheetState {
     await _knowThreads(notes);
     final lines = <String>[for (final note in notes) ?_contextLine(note)];
     if (!mounted) return;
-    _rebuild(() => _notesContext = lines.join('\n'));
+    _rebuild(() {
+      _volunteeredNotes = notes;
+      _notesContext = lines.join('\n');
+    });
   }
 
-  /// The focused note in a few words, for the line that says what this chat is
-  /// about.
-  ///
-  /// Title first where there is one, then whatever the note carries in words —
-  /// a recording's transcript and a photo's extracted text included, because
-  /// those are exactly the notes with nothing typed on them and exactly the
-  /// ones someone opens this from.
-  ///
-  /// [Note.displayText] rather than a list of fields of our own: it already
-  /// knows that a photo's caption is the person's own line on it, and a
-  /// checklist's items are its words — the fields listed by hand missed the
-  /// caption, so a photo someone had captioned introduced itself as "Photo".
   String _focusLabel(Note note) {
     final source = (note.title?.trim().isNotEmpty ?? false)
         ? note.title!.trim()
@@ -163,19 +307,11 @@ extension _ChatContext on _AiChatSheetState {
     return line.length <= 40 ? line : '${line.substring(0, 39)}…';
   }
 
-  /// One note as the assistant sees it: its id, then whatever words it has.
-  ///
-  /// The id goes first because it is what an action refers back to — without
-  /// one, "delete that one" can only be guessed at. The text is everything
-  /// the note carries in words rather than only what its card shows: a
-  /// photo's OCR read and a recording's transcript are the only way the
-  /// assistant knows those notes exist as anything but "a photo".
   String? _contextLine(Note note, {int limit = 400, String? fileText}) {
     final isCode = note.snippetPreview != null;
     final words =
         [
               note.title,
-              // The person's own line on a photo, voice or file note.
               note.caption,
               if (note.type == NoteType.checklist)
                 checklistContextLine(note)
@@ -184,15 +320,6 @@ extension _ChatContext on _AiChatSheetState {
               note.transcriptText,
               note.ocrText,
               note.linkExcerpt,
-              // What is *inside* an attached file, for the kinds this app can
-              // read. Without it the assistant knew a note had a markdown
-              // file on it and nothing about what the file said — so a
-              // question about a document sitting open on the screen was
-              // answered from its filename.
-              //
-              // Passed in rather than read here: a `.docx` has to be unzipped
-              // on another isolate, and this method is synchronous because
-              // the twenty volunteered notes go through it in a loop.
               fileText,
             ]
             .whereType<String>()
@@ -200,8 +327,6 @@ extension _ChatContext on _AiChatSheetState {
             .where((part) => part.isNotEmpty)
             .join(' — ')
             .replaceAll(RegExp(r'\s+'), ' ');
-    // Put the original fence and source first so a long caption cannot
-    // crowd out the code. Only prose goes through whitespace normalization.
     final text = isCode
         ? [note.content!, if (words.isNotEmpty) words].join('\n')
         : words;
@@ -213,23 +338,19 @@ extension _ChatContext on _AiChatSheetState {
       end--;
     }
     final clipped = text.length > limit ? '${text.substring(0, end)}…' : text;
-    // Its tags, so "the ones tagged work" can be answered from what is
-    // already in front of the model, and acted on without a search.
     final tags = [for (final tag in note.tags) '#${tag.name}'].join(' ');
-    // Pinned, its reminder and its date, so "remind me about it" is not
-    // offered for a note that already has one and "when is it?" is answered
-    // rather than guessed.
+    final folderId = _folderIndex.owner[note.id];
+    final folder = folderId == null ? null : _folderIndex.find(folderId)?.name;
     final marks = noteContextMarks(
       note,
       DateTime.now(),
       threads: _threadsOf[note.id] ?? const [],
+      folder: folder,
     );
-    return '[${note.id}] ${isCode ? 'code' : note.type.wireName}${tags.isEmpty ? '' : ' $tags'}'
-        ' ($marks): $clipped';
+    return '[${note.id}] ${isCode ? 'code' : note.type.wireName}'
+        '${tags.isEmpty ? '' : ' $tags'} ($marks): $clipped';
   }
 
-  /// Which threads each of [notes] is in, by name, for [_contextLine] —
-  /// asked once per note and kept for the conversation.
   Future<void> _knowThreads(Iterable<Note> notes) async {
     for (final note in notes) {
       if (_threadsOf.containsKey(note.id)) continue;
@@ -244,21 +365,6 @@ extension _ChatContext on _AiChatSheetState {
     }
   }
 
-  /// The text of the file attached to [note], for the kinds Nex can read.
-  ///
-  /// The same kinds the detail sheet renders in place, which is the honest
-  /// boundary: if the app can show it to you, it can tell the assistant about
-  /// it. Markdown, plain text, code and delimited tables are read straight
-  /// off the disk; a `.docx` is a zip of XML, so it goes to the same reader
-  /// the note's own preview uses, on another isolate. A PDF is still named
-  /// and not read — Nex has no renderer for one, and handing the assistant a
-  /// file it cannot read only produces a confident guess.
-  ///
-  /// The focused note only. The volunteered notes — the recent ones nobody
-  /// has pointed at — are read in a loop when the sheet opens, and opening a
-  /// sheet is the one moment that must not stall. It is also the narrower
-  /// answer on what leaves the device, which is the right way round for a
-  /// file somebody attached rather than typed.
   Future<String?> _fileText(Note note) async {
     final path = note.mediaUri;
     if (path == null || path.isEmpty) return null;
@@ -281,29 +387,14 @@ extension _ChatContext on _AiChatSheetState {
           kind != NexFileKind.table) {
         return null;
       }
-      // A cap in bytes before a cap in characters: a log somebody attached
-      // could be megabytes, and reading it whole to throw most of it away is
-      // the work this guard exists to skip.
       if (file.lengthSync() > 512 * 1024) return null;
       final text = file.readAsStringSync().trim();
       return text.isEmpty ? null : text;
     } catch (_) {
-      // A binary mislabelled as text, a document this reader cannot parse, or
-      // a file the OS took back. None of them is worth an error in a chat
-      // sheet: the note's own words still go.
       return null;
     }
   }
 
-  /// The focused note's picture, if the provider can see one.
-  ///
-  /// Only the focused note. Attaching the images of twenty recent notes to
-  /// every question would be a bill nobody agreed to and a prompt no model
-  /// answers well; the note somebody opened the assistant *on* is the one
-  /// they are asking about.
-  ///
-  /// Read on demand when sending, so opening the conversation never allocates
-  /// the full picture. Large pictures read without blocking the UI isolate.
   Future<List<NexChatAttachment>> _imagesFor(Note note) async {
     if (!widget.preferences.effectiveAiCapabilities.ocr ||
         !widget.preferences.aiProvider.supportsImages) {
@@ -318,8 +409,6 @@ extension _ChatContext on _AiChatSheetState {
     try {
       final file = File(path);
       if (!file.existsSync()) return const [];
-      // Providers reject a base64 image past a few megabytes, and a photo
-      // that big says nothing a smaller one does not.
       final size = file.lengthSync();
       if (size > 8 * 1024 * 1024) return const [];
       return [
@@ -341,12 +430,6 @@ extension _ChatContext on _AiChatSheetState {
     creativity: widget.preferences.aiCreativity,
     length: widget.preferences.aiAnswerLength,
     notesOnly: widget.preferences.aiNotesOnly,
-    // Tone has one control: a preset says how to sound, and "Custom" replaces
-    // it with the user's own sentence. Sending both would be two answers to
-    // one question — "be formal" and "be witty and sarcastic" arriving
-    // together, with nothing to say which wins — so the text only travels
-    // under the style it belongs to. It stays in storage either way, so
-    // switching back to Custom brings it back rather than asking for it again.
     instruction: widget.preferences.aiResponseStyle == AiResponseStyle.custom
         ? widget.preferences.aiInstruction
         : '',
@@ -358,78 +441,123 @@ extension _ChatContext on _AiChatSheetState {
     attachments: widget.preferences.effectiveAiCapabilities.ocr
         ? attachments
         : const [],
-    // Acting needs ids to act on. With no notes in context every id the model
-    // could produce would be invented, which is the one thing the prompt
-    // tells it not to do.
-    canAct: _notesContext.isNotEmpty || _retrieved.isNotEmpty,
+    // Always allow actions (e.g. creating a note or changing settings in an
+    // empty library or with context set to None).
+    canAct: true,
     currentSettings: _currentSettings,
     appGuide: _guide,
   );
 
-  /// The settings [assistantSettableKeys] covers, as they are now, in the
-  /// values a `setting` action takes.
+  /// Compact `key=value` snapshot of all settable keys so both cloud and
+  /// on-device models can answer "what is X set to?" accurately.
   String get _currentSettings {
     final p = widget.preferences;
     String onOff(bool on) => on ? 'on' : 'off';
     final scale = p.uiScale;
+    final textSize = scale < 0.95
+        ? 'small'
+        : scale < 1.1
+        ? 'default'
+        : scale < 1.25
+        ? 'large'
+        : 'larger';
     return [
-      'theme ${p.appearanceMode.name}',
-      'language ${p.locale?.languageCode ?? 'system'}',
-      'ai_language ${p.aiOutputLanguage.wireName}',
-      'text_size ${scale < 0.95
-          ? 'small'
-          : scale < 1.1
-          ? 'default'
-          : scale < 1.25
-          ? 'large'
-          : 'larger'}',
-      nexThemePresetsAvailable
-          ? 'palette ${p.effectiveThemePreset}'
-          : 'palette classic (temporarily unavailable; do not change)',
-      'accent ${p.accentSeed ?? 'default'}',
-      'haptics ${onOff(p.haptics)}',
-      'show_greeting ${onOff(p.showGreeting)}',
-      'show_digest ${onOff(p.showDaySummary)}',
-      'show_search ${onOff(p.showSearchField)}',
-      'show_tags ${onOff(p.showTagRow)}',
-      'daily_nudge ${onOff(p.dailyNudge)}',
-      'daily_nudge_time ${nexPad2(p.dailyNudgeMinutes ~/ 60)}:'
+      'theme=${p.appearanceMode.name}',
+      'language=${p.locale?.languageCode ?? 'system'}',
+      'ai_language=${p.aiOutputLanguage.wireName}',
+      'text_size=$textSize',
+      'palette=${nexThemePresetsAvailable ? p.effectiveThemePreset : 'classic'}',
+      'accent=${p.accentSeed ?? 'default'}',
+      'haptics=${onOff(p.haptics)}',
+      'solar_calendar=${onOff(p.solarCalendar)}',
+      'secondary_calendar=${onOff(p.showSecondaryCalendar)}',
+      'show_greeting=${onOff(p.showGreeting)}',
+      'show_digest=${onOff(p.showDaySummary)}',
+      'show_search=${onOff(p.showSearchField)}',
+      'show_tags=${onOff(p.showTagRow)}',
+      'show_tool_dates=${onOff(p.showToolDates)}',
+      'show_tips=${onOff(p.showTips)}',
+      'timeline_grid=${onOff(p.timelineGrid)}',
+      'timeline_arrange=${p.timelineArrangement.name}',
+      'card_density=${p.cardDensity.name}',
+      'daily_nudge=${onOff(p.dailyNudge)}',
+      'daily_nudge_time=${nexPad2(p.dailyNudgeMinutes ~/ 60)}:'
           '${nexPad2(p.dailyNudgeMinutes % 60)}',
+      'daily_nudge_memories=${onOff(p.dailyNudgeMemories)}',
+      'enter_submits_capture=${onOff(p.enterSubmitsCapture)}',
+      'edit_photo_before_capture=${onOff(p.editPhotoBeforeCapture)}',
+      'thread_suggestions=${onOff(p.threadSuggestions)}',
+      'brief_style=${p.briefStyle.wireName}',
+      'brief_length=${p.briefLength.wireName}',
+      'response_style=${p.aiResponseStyle.wireName}',
+      'answer_length=${p.aiAnswerLength.wireName}',
+      'creativity=${p.aiCreativity.wireName}',
+      'notes_only=${onOff(p.aiNotesOnly)}',
     ].join(', ');
   }
 
-  /// Finds the notes a question is about through the same ranked search the
-  /// search field uses (W2.4) — words and meaning, best first — so the
-  /// assistant answers from the notes that match, not only from the most
-  /// recent ones. Skipped for a chat about one note or one day: there the
-  /// reader has already said what the question is about.
+  /// 3-rung ranked search: full query, joined keywords, then top 3 longest
+  /// keywords individually ranked by hit count and recency.
+  Future<List<Note>> _searchFor(String query, {int limit = 8}) async {
+    Future<List<Note>> run(String text) async {
+      final filters = SearchFilters(query: text);
+      return await widget.services.fusedSearch(filters) ??
+          await widget.services.search(filters);
+    }
+
+    final exact = await run(query);
+    if (exact.isNotEmpty) return exact.take(limit).toList();
+
+    final keywords = questionKeywords(query);
+    if (keywords.isEmpty) return const [];
+    final joined = await run(keywords.join(' '));
+    if (joined.isNotEmpty) return joined.take(limit).toList();
+    if (keywords.length < 2) return const [];
+
+    final top = ([
+      ...keywords,
+    ]..sort((a, b) => b.length.compareTo(a.length))).take(3).toList();
+    final hits = <String, int>{};
+    final notesById = <String, Note>{};
+    for (final word in top) {
+      for (final note in (await run(word)).take(4)) {
+        hits[note.id] = (hits[note.id] ?? 0) + 1;
+        notesById[note.id] = note;
+      }
+    }
+    final ranked = notesById.values.toList()
+      ..sort((a, b) {
+        final byHits = (hits[b.id] ?? 0).compareTo(hits[a.id] ?? 0);
+        if (byHits != 0) return byHits;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
+    return ranked.take(limit).toList();
+  }
+
   Future<void> _retrieveFor(String question) async {
     final generation = _sendGeneration;
     if (widget.focus != null || widget.scope != null) return;
     List<Note> found;
     try {
-      final filters = SearchFilters(query: question);
-      found =
-          await widget.services.fusedSearch(filters) ??
-          await widget.services.search(filters);
+      found = await _searchFor(
+        question,
+        limit: _AiChatSheetState._retrievedCount,
+      );
     } catch (_) {
       found = const [];
     }
     if (!mounted || generation != _sendGeneration) return;
-    await _knowThreads(found.take(_AiChatSheetState._retrievedCount));
+    await _knowThreads(found);
     if (!mounted || generation != _sendGeneration) return;
-    final lines = <String>[
-      for (final note in found.take(_AiChatSheetState._retrievedCount))
-        ?_contextLine(note),
-    ];
-    _remember(found.take(_AiChatSheetState._retrievedCount));
-    _retrieved = lines.join('\n');
-    // Respect the user's zero-context choice. Only aggregate metadata leaves
-    // the phone; this does not widen the set of note contents being shared.
+    _remember(found);
+    _retrievedNotes = found;
+    _retrieved = [for (final note in found) ?_contextLine(note)].join('\n');
     if (widget.preferences.aiNotesContextCount > 0) {
       final stats = await _libraryStatistics();
       if (!mounted || generation != _sendGeneration) return;
-      _retrieved = '$stats\n$_retrieved';
+      _libraryStatsLine = stats;
+    } else {
+      _libraryStatsLine = '';
     }
   }
 
@@ -446,20 +574,29 @@ extension _ChatContext on _AiChatSheetState {
     }
   }
 
-  /// Everything the assistant answers from: the notes it was given when the
-  /// chat opened, and those matching the latest question.
-  String get _context => [
-    if (_notesContext.isNotEmpty) _notesContext,
-    if (_retrieved.isNotEmpty)
-      'Notes matching the latest question, best match first:\n$_retrieved',
-    if (_tools.isNotEmpty) _tools,
-  ].join('\n\n');
+  /// Sends each note at most once: notes retrieved for the current question
+  /// stay in the higher-priority `found` block so `LocalBudget.fitNotes` keeps
+  /// them first without repeating them in the volunteered block.
+  String get _context {
+    final retrievedIds = {for (final note in _retrievedNotes) note.id};
+    final recent = (widget.focus != null || widget.scope != null)
+        ? _notesContext
+        : [
+            for (final note in _volunteeredNotes)
+              if (!retrievedIds.contains(note.id)) ?_contextLine(note),
+          ].join('\n');
+    return [
+      if (recent.isNotEmpty) recent,
+      if (_libraryStatsLine.isNotEmpty || _retrieved.isNotEmpty)
+        [
+          'Notes matching the latest question, best match first:',
+          if (_libraryStatsLine.isNotEmpty) _libraryStatsLine,
+          if (_retrieved.isNotEmpty) _retrieved,
+        ].join('\n'),
+      if (_tools.isNotEmpty) _tools,
+    ].join('\n\n');
+  }
 
-  /// Looks up any note an answer cites that this sheet has not seen — a
-  /// resumed conversation's, or one the library changed under.
-  ///
-  /// A note that is gone, or in Recently Deleted, stays unresolved and its
-  /// chip is simply not drawn: a chip that opens nothing is worse than none.
   Future<void> _resolveCitations() async {
     final missing = <String>{
       for (final turn in _turns)
