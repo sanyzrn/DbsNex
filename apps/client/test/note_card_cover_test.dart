@@ -187,6 +187,21 @@ void main() {
         expect(tester.getSize(card()), before, reason: '$grid $density');
         final widget = tester.widget<NexCardCoverFace>(face);
         expect(widget.cover, cover);
+        final mark = find.byKey(ValueKey('note-pick-${note.id}'));
+        expect(
+          tester.getCenter(find.text(cover.text)).dy,
+          closeTo(tester.getCenter(face).dy, 1),
+        );
+        expect(
+          tester.getRect(mark).overlaps(tester.getRect(find.text(cover.text))),
+          isFalse,
+        );
+        await tester.tap(mark);
+        await tester.pumpAndSettle();
+        expect(tester.widget<NexCardCoverFace>(face).selected, isTrue);
+        await tester.tap(find.byKey(ValueKey('pick-shield-${note.id}')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<NexCardCoverFace>(face).selected, isNull);
         final paint = tester.widget<Material>(
           find.descendant(of: face, matching: find.byType(Material)).first,
         );

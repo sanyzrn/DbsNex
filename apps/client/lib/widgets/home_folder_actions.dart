@@ -24,7 +24,14 @@ Future<String?> askHomeFolderName(BuildContext context, {String? initial}) =>
         fieldKey: const ValueKey('folder-name'),
         saveKey: const ValueKey('folder-save'),
         initial: initial ?? '',
-        maxLength: 60,
+        // A legacy name must remain editable without truncating its suffix.
+        maxLength: (initial?.characters.length ?? 0) > 32 ? null : 32,
+        validate: (name) => name != initial && name.characters.length > 32
+            ? nexDigits(
+                '${name.characters.length} / 32',
+                persian: Localizations.localeOf(ctx).languageCode == 'fa',
+              )
+            : null,
         title: initial == null
             ? AppLocalizations.of(ctx).homeFolderCreate
             : AppLocalizations.of(ctx).rename,

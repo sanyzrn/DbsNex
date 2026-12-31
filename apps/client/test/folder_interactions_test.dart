@@ -79,6 +79,62 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('folder names limit new input and preserve a legacy name', (
+    t,
+  ) async {
+    await start(t);
+    final field = find.byKey(const ValueKey('folder-name'));
+    final save = find.byKey(const ValueKey('folder-save'));
+    final legacy = 'a' * 50;
+    final editing = askHomeFolderName(t.element(tile), initial: legacy);
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(field).controller!.text, legacy);
+    await enterNexText(t, field, '${legacy}b');
+    await t.pump();
+    expect(t.widget<FilledButton>(save).onPressed, isNull);
+    await tap(t, find.text('Cancel'));
+    expect(field, findsNothing);
+    expect(await editing, isNull);
+    final creating = askHomeFolderName(t.element(tile));
+    await t.pumpAndSettle();
+    await enterNexText(t, field, legacy);
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(field).controller!.text, 'a' * 32);
+    await tap(t, save);
+    expect(field, findsNothing);
+    expect(await creating, 'a' * 32);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  for (final grid in [true, false]) {
+    testWidgets(
+      'folder remembers viewed card and clears picks on blank space grid=$grid',
+      (t) async {
+        await start(t, mixed: true);
+        await h.preferences.setTimelineGrid(grid);
+        await t.pumpAndSettle();
+        await tap(t, tile);
+        await tap(
+          t,
+          find.descendant(of: panel, matching: find.byKey(ValueKey(member.id))),
+        );
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('last-viewed-highlight-${member.id}')),
+          findsOneWidget,
+        );
+        await tap(t, find.byKey(ValueKey('note-pick-${member.id}')));
+        expect(find.text('1 of 2'), findsOneWidget);
+        await t.tapAt(t.getRect(panel).bottomCenter - const Offset(0, 5));
+        await t.pumpAndSettle();
+        expect(find.text('1 of 2'), findsNothing);
+        expect(panel, findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets('short notes keep their adaptive row beside a folder', (t) async {
     await start(t, expand: true);
     await h.preferences.setTimelineGrid(true);

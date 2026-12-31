@@ -61,6 +61,10 @@ extension _TimelineSelection on TimelineScreenState {
   /// still wins its own gesture. Nothing changes the cards' layout or taps.
   void _onSelectionBackgroundTap(TapUpDetails details) {
     if (_guard.claim() || !_selecting) return;
+    if (!_nearSelectedCard(details)) _endSelection();
+  }
+
+  bool _nearSelectedCard(TapUpDetails details) {
     const slop = 12.0; // logical pixels, on each edge
     const probes = [
       Offset(-slop, -slop),
@@ -85,10 +89,10 @@ extension _TimelineSelection on TimelineScreenState {
             entry.target is _RenderPickedCardBounds &&
             (entry.target as _RenderPickedCardBounds).selected,
       )) {
-        return;
+        return true;
       }
     }
-    _endSelection();
+    return false;
   }
 
   /// Everything above the notes while notes are being picked (2.8.6): seen,

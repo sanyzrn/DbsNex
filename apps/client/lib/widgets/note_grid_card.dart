@@ -183,7 +183,21 @@ class NexNoteGridCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cover = note.cardCover;
     if (cover == null) return _uncovered(context);
+    final metrics = NexGridMetrics.of(context);
     return NexCoveredNoteCard(
+      grid: !listMarkers,
+      inset: metrics.padding,
+      mark: onLeadingTap == null
+          ? null
+          : NexCardPickMark.cover(
+              context,
+              note,
+              strings,
+              metrics.disc,
+              selected,
+              ringing,
+              onLeadingTap!,
+            ),
       cover: cover,
       radius: NexCardAppearance.of(context).radiusFor(NexRadius.xl),
       emptyLabel: strings.noteOfType(note.type.name),
@@ -326,7 +340,7 @@ class NexNoteGridCard extends StatelessWidget {
                   ringing: ringing,
                   strings: strings,
                   orbitGround: listMarkers ? from : null,
-                  onPick: onLeadingTap,
+                  onPick: note.cardCover == null ? onLeadingTap : null,
                   preview: !inline
                       ? null
                       : snippet == null
@@ -396,7 +410,7 @@ class NexNoteGridCard extends StatelessWidget {
       explicitChildNodes: true,
       child: NexNoteEmojiBadge(
         emoji: note.emoji,
-        cardOutline: cardOutline,
+        cardOutline: note.cardCover == null ? cardOutline : null,
         child: backdrop == NexTileBackdrop.none
             ? words(context)
             : _MediaTile(
@@ -413,7 +427,7 @@ class NexNoteGridCard extends StatelessWidget {
                 selected: selected,
                 ringing: ringing,
                 onTap: onTap,
-                onLeadingTap: onLeadingTap,
+                onLeadingTap: note.cardCover == null ? onLeadingTap : null,
                 photos: photos,
                 fallback: words,
               ),
@@ -668,125 +682,6 @@ class _Foot extends StatelessWidget {
         ?reminder,
         Text(age, style: small, textAlign: TextAlign.end),
       ],
-    );
-  }
-}
-
-/// The round mark: the kind's icon on a light disc, a tick while picked.
-class NexCardPickMark extends StatelessWidget {
-  const NexCardPickMark({
-    super.key,
-    required Note this.note,
-    required this.tint,
-    required this.size,
-    required this.selected,
-    required this.ringing,
-    required this.label,
-    required this.onTap,
-    required this.orbitStrings,
-    required this.orbitGround,
-  }) : folderId = null;
-
-  const NexCardPickMark.folder({
-    super.key,
-    required String this.folderId,
-    required this.tint,
-    required this.size,
-    required this.selected,
-    required this.ringing,
-    required this.label,
-    required this.onTap,
-  }) : note = null,
-       orbitStrings = null,
-       orbitGround = null;
-
-  final String? folderId;
-  final Note? note;
-  final Color tint;
-  final double size;
-  final bool? selected;
-  final bool ringing;
-  final String label;
-  final VoidCallback? onTap;
-  final NexCardStrings? orbitStrings;
-  final Color? orbitGround;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final note = this.note;
-    final picked = selected ?? false;
-    final icon = picked
-        ? Icons.check_rounded
-        : ringing
-        ? Icons.notifications_active_rounded
-        // The site has its own mark by its name below. This is the link
-        // selection control, so it keeps the link glyph.
-        : note == null
-        ? Icons.folder_rounded
-        : note.type == NoteType.link
-        ? nexNoteTypeIcon(note.type.wireName)
-        : null;
-    final ink = picked ? scheme.onPrimary : tint;
-    final glyphSize = size * 0.52;
-    final decoration = BoxDecoration(
-      shape: BoxShape.circle,
-      color: picked
-          ? scheme.primary
-          : scheme.surfaceContainerLowest.withValues(alpha: 0.9),
-      border: selected == false
-          ? Border.all(color: scheme.outline, width: 1.5)
-          : null,
-    );
-    final glyph = icon == null
-        ? NexNoteCardGlyph(note!, size: glyphSize, color: ink)
-        : Icon(icon, size: glyphSize, color: ink);
-    // Avoid allocating an AnimationController + Ticker for every grid card
-    // scrolled into view when selection mode is inactive.
-    final disc = selected == null
-        ? Container(
-            width: size,
-            height: size,
-            decoration: decoration,
-            child: glyph,
-          )
-        : AnimatedContainer(
-            duration: NexMotion.of(context, NexMotion.fast),
-            width: size,
-            height: size,
-            decoration: decoration,
-            child: glyph,
-          );
-    final markedDisc = switch (orbitGround) {
-      final ground? => NexNoteMarkerOrbit(
-        note: note!,
-        strings: orbitStrings!,
-        backgroundColor: ground,
-        side: size,
-        child: disc,
-      ),
-      null => disc,
-    };
-    final tap = onTap;
-    if (tap == null) return markedDisc;
-    // A touch target of at least 40 even where the disc is smaller.
-    final target = math.max(_gridPickTarget, size);
-    return Semantics(
-      button: true,
-      selected: picked,
-      label: label,
-      child: InkResponse(
-        key: ValueKey(
-          note == null ? 'folder-pick-$folderId' : 'note-pick-${note.id}',
-        ),
-        onTap: tap,
-        customBorder: const CircleBorder(),
-        radius: target / 2 + 2,
-        child: SizedBox.square(
-          dimension: target,
-          child: Center(child: markedDisc),
-        ),
-      ),
     );
   }
 }

@@ -360,6 +360,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     final panel = widget.onEmoji == null
         ? actions
         : _reactionMenu(context, actions);
+    final reserveSubmenu = _entries.any((e) => e.submenu != null);
     final submenu = _active?.submenu?.call((action) => _dismiss(action));
     return PopScope(
       canPop: false,
@@ -391,6 +392,7 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                       above: above,
                       direction: direction,
                       pointerX: _pointerX,
+                      reserveSubmenu: reserveSubmenu,
                       anchorTop: submenu == null ? null : _anchorTop,
                       progress: progress,
                     ),

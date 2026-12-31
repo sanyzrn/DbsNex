@@ -322,12 +322,22 @@ class _FolderPanelState extends State<_FolderPanel> {
 
       final active = picking ? selected.contains(note.id) : null;
       final ringing = services.ringing.value.contains(note.id);
+      final outline = widget.screen._viewedOutline(
+        note,
+        NexCardAppearance.of(ctx).radiusFor(
+          grid || widget.screen._usesWideListTile(note)
+              ? NexRadius.xl
+              : NexRadius.lg,
+        ),
+        folderSelected: active,
+      );
       final card = grid
           ? NexNoteGridCard(
               note: note,
               strings: strings,
               onTap: open,
               onLeadingTap: pick,
+              cardOutline: outline,
               selected: active,
               ringing: ringing,
               photos: widget.screen._tilePhotos,
@@ -340,6 +350,7 @@ class _FolderPanelState extends State<_FolderPanel> {
               note,
               strings,
               folderOpen: open,
+              cardOutline: outline,
               folderPick: pick,
               folderSelected: active,
             );
@@ -356,10 +367,13 @@ class _FolderPanelState extends State<_FolderPanel> {
           select: pick,
         ),
         child: picking
-            ? GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: pick,
-                child: IgnorePointer(child: card),
+            ? _PickedCardBounds(
+                selected: active == true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: pick,
+                  child: IgnorePointer(child: card),
+                ),
               )
             : widget.spotlight != note.id
             ? card
@@ -402,202 +416,216 @@ class _FolderPanelState extends State<_FolderPanel> {
       },
       child: AbsorbPointer(
         absorbing: busy,
-        child: AnimatedContainer(
-          duration: NexMotion.of(context, NexMotion.fast),
-          curve: NexMotion.moveCurve,
-          key: const ValueKey('folder-panel'),
-          height: height,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(NexSpacing.md),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Tooltip(
-                            message: folder.name,
-                            child: Text(
-                              folder.name,
-                              style: theme.textTheme.titleLarge,
-                              textDirection: nexDirectionOf(folder.name),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: picking
+              ? (details) {
+                  if (!widget.screen._nearSelectedCard(details)) {
+                    setState(selected.clear);
+                  }
+                }
+              : null,
+          child: AnimatedContainer(
+            duration: NexMotion.of(context, NexMotion.fast),
+            curve: NexMotion.moveCurve,
+            key: const ValueKey('folder-panel'),
+            height: height,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(NexSpacing.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Tooltip(
+                              message: folder.name,
+                              child: Text(
+                                folder.name,
+                                style: theme.textTheme.titleLarge,
+                                textDirection: nexDirectionOf(folder.name),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              count,
-                              style: theme.textTheme.labelMedium,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                count,
+                                style: theme.textTheme.labelMedium,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    if (picking) ...[
-                      NexPopupMenuButton<String>(
-                        tooltip: l.moreActions,
-                        icon: const Icon(Icons.more_horiz),
-                        itemBuilder: (_) => [
-                          nexMenuItem(
-                            value: 'tag',
-                            icon: Icons.label_outline,
-                            label: l.addTag,
-                          ),
-                          nexMenuItem(
-                            value: 'thread',
-                            icon: Icons.timeline_outlined,
-                            label: l.threads,
-                          ),
-                          nexMenuItem(
-                            value: 'archive',
-                            icon: Icons.archive_outlined,
-                            label: l.setAside,
-                          ),
-                          if (nexCanShare)
+                      if (picking) ...[
+                        NexPopupMenuButton<String>(
+                          tooltip: l.moreActions,
+                          icon: const Icon(Icons.more_horiz),
+                          itemBuilder: (_) => [
                             nexMenuItem(
-                              value: 'share',
-                              icon: Icons.ios_share,
-                              label: l.share,
+                              value: 'tag',
+                              icon: Icons.label_outline,
+                              label: l.addTag,
                             ),
-                          nexMenuItem(
-                            value: 'copy',
-                            icon: Icons.copy_outlined,
-                            label: l.copy,
-                          ),
-                          nexMenuItem(
-                            value: 'delete',
-                            icon: Icons.delete_outline,
-                            label: l.delete,
-                            destructive: true,
-                          ),
-                        ],
-                        onSelected: (action) async {
-                          final screen = widget.screen;
-                          final targets = items
-                              .where((n) => selected.contains(n.id))
-                              .toList();
-                          if (targets.isEmpty || busy) return;
-                          void finish() {
-                            if (!mounted) return;
-                            setState(
-                              () =>
-                                  selected.removeAll(targets.map((n) => n.id)),
-                            );
-                          }
-
-                          setState(() => busy = true);
-                          try {
-                            await switch (action) {
-                              'tag' => screen._tagSelected(targets, finish),
-                              'thread' => screen._threadSelected(targets),
-                              'archive' => screen._setAsideSelected(targets),
-                              'share' => screen._shareSelected(targets, finish),
-                              'copy' => screen._copySelected(targets, finish),
-                              'delete' => screen._deleteSelected(targets),
-                              _ => Future<void>.value(),
-                            };
-                          } finally {
-                            if (mounted) {
-                              setState(() => busy = false);
-                              await _load();
+                            nexMenuItem(
+                              value: 'thread',
+                              icon: Icons.timeline_outlined,
+                              label: l.threads,
+                            ),
+                            nexMenuItem(
+                              value: 'archive',
+                              icon: Icons.archive_outlined,
+                              label: l.setAside,
+                            ),
+                            if (nexCanShare)
+                              nexMenuItem(
+                                value: 'share',
+                                icon: Icons.ios_share,
+                                label: l.share,
+                              ),
+                            nexMenuItem(
+                              value: 'copy',
+                              icon: Icons.copy_outlined,
+                              label: l.copy,
+                            ),
+                            nexMenuItem(
+                              value: 'delete',
+                              icon: Icons.delete_outline,
+                              label: l.delete,
+                              destructive: true,
+                            ),
+                          ],
+                          onSelected: (action) async {
+                            final screen = widget.screen;
+                            final targets = items
+                                .where((n) => selected.contains(n.id))
+                                .toList();
+                            if (targets.isEmpty || busy) return;
+                            void finish() {
+                              if (!mounted) return;
+                              setState(
+                                () => selected.removeAll(
+                                  targets.map((n) => n.id),
+                                ),
+                              );
                             }
-                          }
-                        },
-                      ),
-                      IconButton(
-                        tooltip: folderRemoveLabel(context),
-                        onPressed: _remove,
-                        icon: const Icon(Icons.drive_file_move_outline),
-                      ),
-                      IconButton(
-                        tooltip: l.cancel,
-                        onPressed: () => setState(selected.clear),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ] else
-                      NexPopupMenuButton<_FolderOption>(
-                        tooltip: l.moreActions,
-                        icon: const Icon(Icons.more_horiz),
-                        onSelected: _option,
-                        itemBuilder: (ctx) => [
-                          nexMenuItem(
-                            value: _FolderOption.pin,
-                            icon: folder.pinned
-                                ? Icons.push_pin
-                                : Icons.push_pin_outlined,
-                            label: folder.pinned ? l.unpin : l.pin,
-                          ),
-                          nexMenuItem(
-                            value: _FolderOption.rename,
-                            icon: Icons.edit_outlined,
-                            label: l.rename,
-                          ),
-                          nexMenuItem(
-                            value: _FolderOption.cover,
-                            icon: Icons.palette_outlined,
-                            label: l.noteCardCover,
-                          ),
-                          nexMenuItem(
-                            value: _FolderOption.sort,
-                            enabled: folder.byType || moreKinds,
-                            icon: Icons.sort,
-                            label: folder.byType
-                                ? AppLocalizations.of(ctx).homeFolderTime
-                                : AppLocalizations.of(ctx).homeFolderType,
-                          ),
-                          nexMenuItem(
-                            value: _FolderOption.delete,
-                            destructive: true,
-                            icon: Icons.delete_outline,
-                            label: l.delete,
-                          ),
-                        ],
-                      ),
-                  ],
+
+                            setState(() => busy = true);
+                            try {
+                              await switch (action) {
+                                'tag' => screen._tagSelected(targets, finish),
+                                'thread' => screen._threadSelected(targets),
+                                'archive' => screen._setAsideSelected(targets),
+                                'share' => screen._shareSelected(
+                                  targets,
+                                  finish,
+                                ),
+                                'copy' => screen._copySelected(targets, finish),
+                                'delete' => screen._deleteSelected(targets),
+                                _ => Future<void>.value(),
+                              };
+                            } finally {
+                              if (mounted) {
+                                setState(() => busy = false);
+                                await _load();
+                              }
+                            }
+                          },
+                        ),
+                        IconButton(
+                          tooltip: folderRemoveLabel(context),
+                          onPressed: _remove,
+                          icon: const Icon(Icons.drive_file_move_outline),
+                        ),
+                        IconButton(
+                          tooltip: l.cancel,
+                          onPressed: () => setState(selected.clear),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ] else
+                        NexPopupMenuButton<_FolderOption>(
+                          tooltip: l.moreActions,
+                          icon: const Icon(Icons.more_horiz),
+                          onSelected: _option,
+                          itemBuilder: (ctx) => [
+                            nexMenuItem(
+                              value: _FolderOption.pin,
+                              icon: folder.pinned
+                                  ? Icons.push_pin
+                                  : Icons.push_pin_outlined,
+                              label: folder.pinned ? l.unpin : l.pin,
+                            ),
+                            nexMenuItem(
+                              value: _FolderOption.rename,
+                              icon: Icons.edit_outlined,
+                              label: l.rename,
+                            ),
+                            nexMenuItem(
+                              value: _FolderOption.cover,
+                              icon: Icons.palette_outlined,
+                              label: l.noteCardCover,
+                            ),
+                            nexMenuItem(
+                              value: _FolderOption.sort,
+                              enabled: folder.byType || moreKinds,
+                              icon: Icons.sort,
+                              label: folder.byType
+                                  ? AppLocalizations.of(ctx).homeFolderTime
+                                  : AppLocalizations.of(ctx).homeFolderType,
+                            ),
+                            nexMenuItem(
+                              value: _FolderOption.delete,
+                              destructive: true,
+                              icon: Icons.delete_outline,
+                              label: l.delete,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: failed
-                    ? Center(
-                        child: TextButton(
-                          onPressed: _load,
-                          child: Text(l.retry),
+                Expanded(
+                  child: failed
+                      ? Center(
+                          child: TextButton(
+                            onPressed: _load,
+                            child: Text(l.retry),
+                          ),
+                        )
+                      : notes == null
+                      ? const NexCardSkeleton()
+                      : items.isEmpty
+                      ? Center(
+                          child: Text(
+                            AppLocalizations.of(context).homeFolderEmpty,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        )
+                      : grid
+                      ? GridView.builder(
+                          controller: scroll,
+                          padding: const EdgeInsets.all(NexSpacing.md),
+                          gridDelegate: NexGridColumnsDelegate(
+                            metrics: metrics,
+                            mainAxisExtent: metrics.heightFor(context),
+                            rows: adaptive ? _rows : null,
+                          ),
+                          itemCount: items.length,
+                          findChildIndexCallback: lookup,
+                          itemBuilder: member,
+                        )
+                      : ListView.builder(
+                          controller: scroll,
+                          itemCount: items.length,
+                          findChildIndexCallback: lookup,
+                          itemBuilder: member,
                         ),
-                      )
-                    : notes == null
-                    ? const NexCardSkeleton()
-                    : items.isEmpty
-                    ? Center(
-                        child: Text(
-                          AppLocalizations.of(context).homeFolderEmpty,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      )
-                    : grid
-                    ? GridView.builder(
-                        controller: scroll,
-                        padding: const EdgeInsets.all(NexSpacing.md),
-                        gridDelegate: NexGridColumnsDelegate(
-                          metrics: metrics,
-                          mainAxisExtent: metrics.heightFor(context),
-                          rows: adaptive ? _rows : null,
-                        ),
-                        itemCount: items.length,
-                        findChildIndexCallback: lookup,
-                        itemBuilder: member,
-                      )
-                    : ListView.builder(
-                        controller: scroll,
-                        itemCount: items.length,
-                        findChildIndexCallback: lookup,
-                        itemBuilder: member,
-                      ),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
