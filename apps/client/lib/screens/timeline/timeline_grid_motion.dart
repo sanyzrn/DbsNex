@@ -223,8 +223,9 @@ class _GridMotion extends ChangeNotifier {
         before == null ||
         before.isEmpty ||
         after.isEmpty ||
-        screen._searching)
+        screen._searching) {
       return;
+    }
     final removedRun = before.any(
       (g) =>
           g.complete &&

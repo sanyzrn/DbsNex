@@ -170,6 +170,21 @@ void main() {
         (await NexPreferences.load()).hiddenMonthSources,
         unorderedEquals(['habits', 'recurring']),
       );
+      final modules = key('month-source-modules');
+      await tap(filters);
+      await tap(modules);
+      expect(key('month-source-medicine'), findsNothing);
+      await tap(save);
+      expect(label(), endsWith('1'));
+      expect(find.text('Meeting'), findsOneWidget);
+      await tap(filters);
+      expect(key('month-source-habits'), findsNothing);
+      await tap(modules);
+      expect(key('month-source-habits'), findsOneWidget);
+      await tap(save);
+      expect(label(), endsWith('2'));
+      expect(find.text('Water'), findsNothing);
+      expect(loads, 1);
       await tap(filters);
       await tap(key('month-sources-all'));
       await tap(key('month-sources-all'));

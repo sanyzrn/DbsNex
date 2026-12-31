@@ -203,7 +203,8 @@ extension _TimelineLayout on TimelineScreenState {
         // update downloading in the background.
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
+          // The hold menu has its own PopScope for its nested choices.
+          if (didPop || NoteContextMenu.ownsBack(_guard)) return;
           // Picking several notes is left before anything else.
           if (_selecting) return _endSelection();
           if (_searching) return _exitSearch();

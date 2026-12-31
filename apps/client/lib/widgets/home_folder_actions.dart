@@ -89,6 +89,38 @@ Future<FolderChange?> saveHomeFolder(
   return null;
 }
 
+// Capture the original memberships once, even if the overlay rebuilds
+// while the keyboard opens or the timeline refreshes behind the menu.
+Widget Function(ValueChanged<VoidCallback>) homeFolderSubmenu(
+  BuildContext context,
+  NexServices services,
+  String id,
+) {
+  final index = services.homeFolders;
+  final selection = index.selection([id]);
+  return (dismiss) => _FolderPicker(
+    index.folders,
+    selection,
+    false,
+    onPick: (target) => dismiss(() async {
+      if (!context.mounted) return;
+      if (target.isEmpty) {
+        await _create(context, services, selection);
+      } else {
+        await saveHomeFolder(
+          context,
+          services,
+          FolderChange(
+            FolderAction.assign,
+            index.find(target)!,
+            selection: selection,
+          ),
+        );
+      }
+    }),
+  );
+}
+
 Future<bool> chooseHomeFolder(
   BuildContext context,
   NexServices services,
@@ -183,7 +215,13 @@ Future<bool> removeFromHomeFolder(
 }
 
 class _FolderPicker extends StatefulWidget {
-  const _FolderPicker(this.folders, this.selection, this.multiple);
+  const _FolderPicker(
+    this.folders,
+    this.selection,
+    this.multiple, {
+    this.onPick,
+  });
+  final ValueChanged<String>? onPick;
   final List<HomeFolder> folders;
   final Map<String, String?> selection;
   final bool multiple;
@@ -221,39 +259,47 @@ class _FolderPickerState extends State<_FolderPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final inline = widget.onPick != null;
+    final pick = widget.onPick ?? (String id) => Navigator.pop(context, id);
     final filter = query.text.trim().toLowerCase();
     final matches = widget.folders
         .where((f) => f.name.toLowerCase().contains(filter))
         .toList();
     final create = !widget.multiple && filter.isEmpty;
     final fa = AppLocalizations.of(context).localeName.startsWith('fa');
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    final picker = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!inline)
           Text(
             counts.isEmpty
                 ? AppLocalizations.of(context).homeFolderAdd
                 : AppLocalizations.of(context).homeFolderMove,
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          if (widget.folders.length > 6)
-            Padding(
-              padding: const EdgeInsets.all(NexSpacing.md),
-              child: NexSearchField(
-                controller: query,
-                hintText: AppLocalizations.of(context).homeFolderFind,
-                onChanged: (_) => setState(() {}),
+        if (widget.folders.length > 6)
+          Padding(
+            padding: EdgeInsets.all(inline ? NexSpacing.sm : NexSpacing.md),
+            child: NexSearchField(
+              dense: inline,
+              controller: query,
+              hintText: AppLocalizations.of(context).homeFolderFind,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        if (matches.isEmpty && !create)
+          Flexible(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(NexSpacing.md),
+                child: Text(AppLocalizations.of(context).homeFolderNoMatch),
               ),
             ),
-          if (matches.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(NexSpacing.md),
-              child: Text(AppLocalizations.of(context).homeFolderNoMatch),
-            ),
+          )
+        else
           Flexible(
             child: ListView.builder(
+              primary: false,
               shrinkWrap: true,
               padding: const EdgeInsets.all(NexSpacing.sm),
               itemCount: matches.length + (create ? 1 : 0),
@@ -262,7 +308,14 @@ class _FolderPickerState extends State<_FolderPicker> {
                   return ListTile(
                     leading: const Icon(Icons.create_new_folder_outlined),
                     title: Text(AppLocalizations.of(context).homeFolderCreate),
-                    onTap: () => Navigator.pop(context, ''),
+                    onTap: () => pick(''),
+                    shape: inline && matches.isNotEmpty
+                        ? Border(
+                            bottom: BorderSide(
+                              color: Theme.of(context).dividerColor,
+                            ),
+                          )
+                        : null,
                   );
                 }
                 final f = matches[create ? i - 1 : i], n = counts[f.id] ?? 0;
@@ -275,40 +328,71 @@ class _FolderPickerState extends State<_FolderPicker> {
                 return ListTile(
                   key: ValueKey('pick-folder-${f.id}'),
                   enabled: n != widget.selection.length,
-                  leading: SizedBox.square(
-                    dimension: 40,
-                    child: f.cover == null
-                        ? FolderMiniatures(f.preview)
-                        : NexCardCoverFace(
-                            cover: f.cover!,
-                            radius: NexRadius.md,
-                          ),
-                  ),
+                  leading: inline
+                      ? const Icon(Icons.folder_outlined)
+                      : SizedBox.square(
+                          dimension: 40,
+                          child: f.cover == null
+                              ? FolderMiniatures(f.preview)
+                              : NexCardCoverFace(
+                                  cover: f.cover!,
+                                  radius: NexRadius.md,
+                                ),
+                        ),
                   title: Text(
                     f.name,
                     textDirection: nexDirectionOf(f.name),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(
-                    nexDigits(
-                      number == null ? label : '#$number · $label',
-                      persian: fa,
-                    ),
-                  ),
-                  trailing: n == 0
+                  subtitle: inline
+                      ? (number == null
+                            ? null
+                            : Text(nexDigits('#$number', persian: fa)))
+                      : Text(
+                          nexDigits(
+                            number == null ? label : '#$number · $label',
+                            persian: fa,
+                          ),
+                        ),
+                  trailing: inline || n == 0
                       ? null
                       : Icon(
                           n == widget.selection.length
                               ? Icons.check_circle
                               : Icons.remove_circle_outline,
                         ),
-                  onTap: () => Navigator.pop(context, f.id),
+                  onTap: () => pick(f.id),
                 );
               },
             ),
           ),
-        ],
+      ],
+    );
+    if (!inline) {
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: picker,
+      );
+    }
+    final theme = Theme.of(context);
+    return Material(
+      key: const ValueKey('hold-folder-menu'),
+      color: theme.colorScheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      borderRadius: nexDropdownRadius,
+      elevation: context.nexVisualStyle.minimal ? 0 : nexMenuElevation,
+      shadowColor: nexMenuShadow,
+      clipBehavior: Clip.antiAlias,
+      child: ListTileTheme.merge(
+        contentPadding: const EdgeInsets.symmetric(horizontal: NexSpacing.sm),
+        minLeadingWidth: 20,
+        horizontalTitleGap: NexSpacing.sm,
+        minTileHeight: nexMinTapTarget,
+        titleTextStyle: theme.textTheme.bodyMedium,
+        child: picker,
       ),
     );
   }
