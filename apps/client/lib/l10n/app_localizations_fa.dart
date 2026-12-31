@@ -9198,4 +9198,43 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get assistantProviderOnDevice => 'روی دستگاه';
+
+  @override
+  String get assistantToChecklistTextOnly =>
+      'فقط یادداشت‌های متنی ساده را می‌توان به فهرست تبدیل کرد.';
+
+  @override
+  String get assistantMergeIncompatibleType =>
+      'فقط یادداشت‌های متنی ساده (یا چند فهرست با هم) را می‌توان بدون از دست رفتن پیوند یا رسانه ادغام کرد.';
+
+  @override
+  String get assistantMergeConflictingReminders =>
+      'این یادداشت‌ها یادآورهای فعال متفاوتی دارند. پیش از ادغام آن‌ها را هماهنگ یا پاک کنید.';
+
+  @override
+  String get assistantCheckingImpact => 'در حال بررسی موارد تحت تأثیر…';
+
+  @override
+  String get assistantImpactLoadFailed =>
+      'بررسی موارد تحت تأثیر ممکن نشد. لغو کنید یا دوباره تلاش کنید.';
+
+  @override
+  String get assistantImpactChanged =>
+      'تعداد موارد تحت تأثیر پیش از تأیید تغییر کرد. دوباره بخواهید تا مقدار جدید بررسی شود.';
+
+  @override
+  String get assistantTargetMissing =>
+      'این پوشه یا برچسب دیگر در دسترس نیست یا مبهم است.';
+
+  @override
+  String assistantUndoPartial(int undone, int total) {
+    final intl.NumberFormat undoneNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String undoneString = undoneNumberFormat.format(undone);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$undoneString از $totalString تغییر برگردانده شد. برخی موارد پس از آن تغییر کرده‌اند.';
+  }
 }

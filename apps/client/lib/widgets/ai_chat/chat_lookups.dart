@@ -200,6 +200,14 @@ extension _ChatLookups on _AiChatSheetState {
         for (final action in actions)
           if (!action.isRead || !_asked(action)) action,
       ];
+      _pendingImpact = _needsSensitiveMeta(_pending)
+          ? const _PendingImpact(ready: false, failed: false)
+          : _PendingImpact(
+              ready: true,
+              failed: false,
+              folderIndex: _folderIndex,
+              waiting: _waiting,
+            );
       final prose = actions.isEmpty ? reply : withoutActionBlock(reply);
       if (prose.isNotEmpty) {
         _turns.add(ChatMessage(role: ChatRole.assistant, content: prose));

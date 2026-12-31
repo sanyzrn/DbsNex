@@ -351,7 +351,8 @@ class _Worker {
       _DbCommand.attachmentRename ||
       _DbCommand.attachmentDetach ||
       _DbCommand.attachmentPromote ||
-      _DbCommand.attachmentSetOcr => _attachmentCommand(
+      _DbCommand.attachmentSetOcr ||
+      _DbCommand.attachmentSetTranscript => _attachmentCommand(
         attachments,
         message.command,
         arg,

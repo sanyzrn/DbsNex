@@ -555,6 +555,7 @@ Details:
   `daily`, `weekly`; optional `clears: true` only on `once`). Omit `at` to
   cancel. For monthly or yearly repeats, use `commitment` instead of `remind`.
 - `title` with no `text` clears the title. `restore` works only on Trash notes.
+- `to_checklist` applies to plain text notes only. `merge` combines plain text notes together or checklists together (never media/links or conflicting active reminders).
 - `folder` puts notes in a Home folder (making one if missing, max 32 chars).
   `delete_folder` defaults `delete_notes: false` (keeps notes on Home).
 - `commitment` takes `unit` (`hours`, `days`, `weeks`, `months`, `years`),
@@ -652,6 +653,7 @@ schedule {id|text, at} · send_now {id} · discard_scheduled {id}
 tag {id, add[], remove[]} · merge {ids[], text} · to_checklist {id}
 check {id, index, done} · remind {id, at? future local, repeat once|daily|weekly, clears?}
 (monthly/yearly -> commitment) · pin {id, pinned} · title {id, text?} · restore {id}
+(to_checklist: text only; merge: same type, text or checklists, no conflicting reminders)
 rename_tag {tag, name} · tag_color {tag, color "#RRGGBB"|default} · delete_tag {tag} · merge_tag {tag, into}
 folder {id, folder} · unfolder {id} · rename_folder {folder, name} · pin_folder {folder, pinned} · delete_folder {folder, delete_notes?}
 commitment {name, every, unit hours|days|weeks|months|years, at?, notify?, lead_hours?, paused?}

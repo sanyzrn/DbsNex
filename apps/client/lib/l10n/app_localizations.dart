@@ -14519,6 +14519,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On-device'**
   String get assistantProviderOnDevice;
+
+  /// No description provided for @assistantToChecklistTextOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only plain text notes can be turned into checklists.'**
+  String get assistantToChecklistTextOnly;
+
+  /// No description provided for @assistantMergeIncompatibleType.
+  ///
+  /// In en, this message translates to:
+  /// **'Only plain text notes (or checklists together) can be merged without losing links or media.'**
+  String get assistantMergeIncompatibleType;
+
+  /// No description provided for @assistantMergeConflictingReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'These notes have different active reminders. Clear or align them before merging.'**
+  String get assistantMergeConflictingReminders;
+
+  /// No description provided for @assistantCheckingImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking affected items…'**
+  String get assistantCheckingImpact;
+
+  /// No description provided for @assistantImpactLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check affected items. Cancel or try again.'**
+  String get assistantImpactLoadFailed;
+
+  /// No description provided for @assistantImpactChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Affected items changed before confirmation. Ask again to review the updated count.'**
+  String get assistantImpactChanged;
+
+  /// No description provided for @assistantTargetMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'That folder or tag is no longer available or is ambiguous.'**
+  String get assistantTargetMissing;
+
+  /// No description provided for @assistantUndoPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'{undone} of {total} changes were undone. Some items changed since.'**
+  String assistantUndoPartial(int undone, int total);
 }
 
 class _AppLocalizationsDelegate

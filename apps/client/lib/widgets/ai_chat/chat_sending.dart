@@ -163,6 +163,8 @@ extension _ChatSending on _AiChatSheetState {
       _sending = true;
       _failure = null;
       _pending = const [];
+      _pendingImpact = const _PendingImpact(ready: true, failed: false);
+      _pendingMetaGeneration++;
       _actionResult = null;
       _undoSteps = const [];
       _searchRounds = 0;
@@ -248,6 +250,14 @@ extension _ChatSending on _AiChatSheetState {
         for (final action in actions)
           if (!action.isRead || !_asked(action)) action,
       ];
+      _pendingImpact = _needsSensitiveMeta(_pending)
+          ? const _PendingImpact(ready: false, failed: false)
+          : _PendingImpact(
+              ready: true,
+              failed: false,
+              folderIndex: _folderIndex,
+              waiting: _waiting,
+            );
       final prose = actions.isEmpty ? reply : withoutActionBlock(reply);
       if (prose.isNotEmpty) {
         _turns.add(ChatMessage(role: ChatRole.assistant, content: prose));
@@ -266,45 +276,96 @@ extension _ChatSending on _AiChatSheetState {
   }
 
   /// Preloads fresh folders, tag counts, and waiting scheduled notes needed to
-  /// display accurate impact counts and side-effect warnings on `_ActionCard`.
+  /// display accurate impact counts and gate sensitive confirmation cards.
   Future<void> _preparePendingMeta(List<AssistantAction> actions) async {
-    var changed = false;
-    if (actions.any(
+    final generation = ++_pendingMetaGeneration;
+    if (actions.isEmpty) {
+      if (mounted) {
+        _rebuild(() {
+          _pendingImpact = const _PendingImpact(ready: true, failed: false);
+        });
+      }
+      return;
+    }
+    final sensitive = _needsSensitiveMeta(actions);
+    final needsFolders = actions.any(
       (a) =>
           a.kind == AssistantActionKind.folder ||
           a.kind == AssistantActionKind.unfolder ||
           a.kind == AssistantActionKind.renameFolder ||
           a.kind == AssistantActionKind.pinFolder ||
           a.kind == AssistantActionKind.deleteFolder,
-    )) {
-      await _knowFolders();
-      changed = true;
-    }
-    if (actions.any(
+    );
+    final needsTags = actions.any(
       (a) =>
           a.kind == AssistantActionKind.deleteTag ||
           a.kind == AssistantActionKind.mergeTag,
-    )) {
-      try {
-        final usage = await widget.services.tagUsage();
-        _pendingTagCounts = {
-          for (final entry in usage) entry.tag.name.toLowerCase(): entry.count,
-        };
-        changed = true;
-      } catch (_) {}
-    }
-    if (actions.any(
+    );
+    final needsWaiting = actions.any(
       (a) =>
           a.kind == AssistantActionKind.schedule ||
           a.kind == AssistantActionKind.sendNow ||
           a.kind == AssistantActionKind.discardScheduled,
-    )) {
-      try {
-        _waiting = await widget.services.scheduledNotes();
-        changed = true;
-      } catch (_) {}
+    );
+    if (sensitive && mounted) {
+      _rebuild(() {
+        _pendingImpact = const _PendingImpact(ready: false, failed: false);
+      });
     }
-    if (changed && mounted) _rebuild(() {});
+    try {
+      FolderIndex? freshFolders;
+      final confirmedFolders = <String, HomeFolder>{};
+      if (needsFolders) {
+        freshFolders = await widget.services.worker.folderIndex();
+        _folderIndex = freshFolders;
+        for (final action in actions) {
+          if (action.kind == AssistantActionKind.deleteFolder) {
+            final resolved = _resolveFolder(freshFolders, action.folderName!);
+            if (resolved != null) {
+              confirmedFolders[action.folderName!.toLowerCase()] = resolved;
+            }
+          }
+        }
+      }
+      Map<String, int> tagCounts = const {};
+      if (needsTags) {
+        tagCounts = await _loadLiveTagCounts();
+      }
+      List<ScheduledNote> waiting = _waiting;
+      if (needsWaiting) {
+        waiting = await widget.services.scheduledNotes();
+        _waiting = waiting;
+      }
+      if (!mounted || generation != _pendingMetaGeneration) return;
+      _rebuild(() {
+        _pendingImpact = _PendingImpact(
+          ready: true,
+          failed: false,
+          tagCounts: tagCounts,
+          folderIndex: freshFolders ?? _folderIndex,
+          confirmedFolders: confirmedFolders,
+          waiting: waiting,
+        );
+      });
+    } catch (_) {
+      if (!mounted || generation != _pendingMetaGeneration) return;
+      _rebuild(() {
+        _pendingImpact = _PendingImpact(
+          ready: !sensitive,
+          failed: sensitive,
+          folderIndex: _folderIndex,
+          waiting: _waiting,
+        );
+      });
+    }
+  }
+
+  void _dismissAllPending() {
+    _pendingMetaGeneration++;
+    _rebuild(() {
+      _pending = const [];
+      _pendingImpact = const _PendingImpact(ready: true, failed: false);
+    });
   }
 
   void _dismissPendingIndices(List<int> indices) {
@@ -315,6 +376,12 @@ extension _ChatSending on _AiChatSheetState {
         for (var i = 0; i < _pending.length; i++)
           if (!drop.contains(i)) _pending[i],
       ];
+      if (_pending.isEmpty) {
+        _pendingMetaGeneration++;
+        _pendingImpact = const _PendingImpact(ready: true, failed: false);
+      } else if (!_needsSensitiveMeta(_pending)) {
+        _pendingImpact = _pendingImpact.copyWith(ready: true, failed: false);
+      }
     });
   }
 
@@ -325,6 +392,8 @@ extension _ChatSending on _AiChatSheetState {
       _sending = false;
       _turns.clear();
       _pending = const [];
+      _pendingImpact = const _PendingImpact(ready: true, failed: false);
+      _pendingMetaGeneration++;
       _lookups = const [];
       _actionResult = null;
       _undoSteps = const [];
@@ -350,6 +419,8 @@ extension _ChatSending on _AiChatSheetState {
     _rebuild(() {
       _turns.removeRange(lastUser + 1, _turns.length);
       _pending = const [];
+      _pendingImpact = const _PendingImpact(ready: true, failed: false);
+      _pendingMetaGeneration++;
       _actionResult = null;
       _undoSteps = const [];
       _failure = null;

@@ -268,6 +268,8 @@ abstract interface class NexDb {
 
   Future<void> attachmentSetOcr(String id, String? text);
 
+  Future<void> attachmentSetTranscript(String id, String? text);
+
   /// Reads the words in an attached photo, when reading text in photos is
   /// on. Whether it learned anything.
   Future<bool> attachmentReadText(String id, {bool refresh = false});

@@ -119,6 +119,7 @@ enum _DbCommand {
   attachmentReorder,
   attachmentSetCaption,
   attachmentSetOcr,
+  attachmentSetTranscript,
   attachmentReadText,
   attachmentRename,
   attachmentDetach,

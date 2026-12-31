@@ -5,12 +5,16 @@ part of '../ai_chat_sheet.dart';
 extension _ChatSettings on _AiChatSheetState {
   Future<void> _applySetting(
     AssistantAction action,
-    List<Future<void> Function()> undoSteps,
+    List<Future<bool> Function()> undoSteps,
     AppLocalizations l10n,
   ) async {
     final p = widget.preferences;
     final value = action.settingValue;
     var applied = false;
+    void recordUndo(Future<void> Function() revert) => undoSteps.add(() async {
+      await revert();
+      return true;
+    });
     switch (action.settingKey) {
       case 'theme':
         final prior = p.appearanceMode;
@@ -23,14 +27,14 @@ extension _ChatSettings on _AiChatSheetState {
         };
         if (mode != null) {
           await p.setAppearanceMode(mode);
-          undoSteps.add(() => p.setAppearanceMode(prior));
+          recordUndo(() => p.setAppearanceMode(prior));
           applied = true;
         }
       case 'language':
         if (value == 'en' || value == 'fa' || value == 'system') {
           final prior = p.locale?.languageCode ?? 'system';
           await p.setLocale(value!);
-          undoSteps.add(() => p.setLocale(prior));
+          recordUndo(() => p.setLocale(prior));
           applied = true;
         }
       case 'ai_language':
@@ -43,7 +47,7 @@ extension _ChatSettings on _AiChatSheetState {
         };
         if (language != null) {
           await p.setAiOutputLanguage(language);
-          undoSteps.add(() => p.setAiOutputLanguage(prior));
+          recordUndo(() => p.setAiOutputLanguage(prior));
           applied = true;
         }
       case 'text_size':
@@ -57,7 +61,7 @@ extension _ChatSettings on _AiChatSheetState {
         };
         if (scale != null) {
           await p.setUiScale(scale);
-          undoSteps.add(() => p.setUiScale(prior));
+          recordUndo(() => p.setUiScale(prior));
           applied = true;
         }
       case 'palette':
@@ -65,89 +69,89 @@ extension _ChatSettings on _AiChatSheetState {
             nexThemePresets.any((preset) => preset.id == value)) {
           final prior = p.themePreset;
           await p.setThemePreset(value!);
-          undoSteps.add(() => p.setThemePreset(prior));
+          recordUndo(() => p.setThemePreset(prior));
           applied = true;
         }
       case 'accent':
         final prior = p.accentSeed;
         if (value == 'default') {
           await p.setAccentSeed(null);
-          undoSteps.add(() => p.setAccentSeed(prior));
+          recordUndo(() => p.setAccentSeed(prior));
           applied = true;
         } else if (value != null &&
             _AiChatSheetState._hexSeed.hasMatch(value)) {
           await p.setAccentSeed(value.toUpperCase());
-          undoSteps.add(() => p.setAccentSeed(prior));
+          recordUndo(() => p.setAccentSeed(prior));
           applied = true;
         }
       case 'haptics':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.haptics;
           await p.setHaptics(on);
-          undoSteps.add(() => p.setHaptics(prior));
+          recordUndo(() => p.setHaptics(prior));
           applied = true;
         }
       case 'solar_calendar':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.solarCalendar;
           await p.setSolarCalendar(on);
-          undoSteps.add(() => p.setSolarCalendar(prior));
+          recordUndo(() => p.setSolarCalendar(prior));
           applied = true;
         }
       case 'secondary_calendar':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showSecondaryCalendar;
           await p.setSecondaryCalendar(on);
-          undoSteps.add(() => p.setSecondaryCalendar(prior));
+          recordUndo(() => p.setSecondaryCalendar(prior));
           applied = true;
         }
       case 'show_greeting':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showGreeting;
           await p.setShowGreeting(on);
-          undoSteps.add(() => p.setShowGreeting(prior));
+          recordUndo(() => p.setShowGreeting(prior));
           applied = true;
         }
       case 'show_digest':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showDaySummary;
           await p.setShowDaySummary(on);
-          undoSteps.add(() => p.setShowDaySummary(prior));
+          recordUndo(() => p.setShowDaySummary(prior));
           applied = true;
         }
       case 'show_search':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showSearchField;
           await p.setShowSearchField(on);
-          undoSteps.add(() => p.setShowSearchField(prior));
+          recordUndo(() => p.setShowSearchField(prior));
           applied = true;
         }
       case 'show_tags':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showTagRow;
           await p.setShowTagRow(on);
-          undoSteps.add(() => p.setShowTagRow(prior));
+          recordUndo(() => p.setShowTagRow(prior));
           applied = true;
         }
       case 'show_tool_dates':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showToolDates;
           await p.setShowToolDates(on);
-          undoSteps.add(() => p.setShowToolDates(prior));
+          recordUndo(() => p.setShowToolDates(prior));
           applied = true;
         }
       case 'show_tips':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.showTips;
           await p.setShowTips(on);
-          undoSteps.add(() => p.setShowTips(prior));
+          recordUndo(() => p.setShowTips(prior));
           applied = true;
         }
       case 'timeline_grid':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.timelineGrid;
           await p.setTimelineGrid(on);
-          undoSteps.add(() => p.setTimelineGrid(prior));
+          recordUndo(() => p.setTimelineGrid(prior));
           applied = true;
         }
       case 'timeline_arrange':
@@ -160,7 +164,7 @@ extension _ChatSettings on _AiChatSheetState {
         if (arrange != null) {
           final prior = p.timelineArrangement;
           await p.setTimelineArrangement(arrange);
-          undoSteps.add(() => p.setTimelineArrangement(prior));
+          recordUndo(() => p.setTimelineArrangement(prior));
           applied = true;
         }
       case 'card_density':
@@ -173,49 +177,49 @@ extension _ChatSettings on _AiChatSheetState {
         if (density != null) {
           final prior = p.cardDensity;
           await p.setCardDensity(density);
-          undoSteps.add(() => p.setCardDensity(prior));
+          recordUndo(() => p.setCardDensity(prior));
           applied = true;
         }
       case 'daily_nudge':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.dailyNudge;
           await p.setDailyNudge(on);
-          undoSteps.add(() => p.setDailyNudge(prior));
+          recordUndo(() => p.setDailyNudge(prior));
           applied = true;
         }
       case 'daily_nudge_time':
         if (_AiChatSheetState._minutesOfDay(value) case final minutes?) {
           final prior = p.dailyNudgeMinutes;
           await p.setDailyNudgeMinutes(minutes);
-          undoSteps.add(() => p.setDailyNudgeMinutes(prior));
+          recordUndo(() => p.setDailyNudgeMinutes(prior));
           applied = true;
         }
       case 'daily_nudge_memories':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.dailyNudgeMemories;
           await p.setDailyNudgeMemories(on);
-          undoSteps.add(() => p.setDailyNudgeMemories(prior));
+          recordUndo(() => p.setDailyNudgeMemories(prior));
           applied = true;
         }
       case 'enter_submits_capture':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.enterSubmitsCapture;
           await p.setEnterSubmitsCapture(on);
-          undoSteps.add(() => p.setEnterSubmitsCapture(prior));
+          recordUndo(() => p.setEnterSubmitsCapture(prior));
           applied = true;
         }
       case 'edit_photo_before_capture':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.editPhotoBeforeCapture;
           await p.setEditPhotoBeforeCapture(on);
-          undoSteps.add(() => p.setEditPhotoBeforeCapture(prior));
+          recordUndo(() => p.setEditPhotoBeforeCapture(prior));
           applied = true;
         }
       case 'thread_suggestions':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.threadSuggestions;
           await p.setThreadSuggestions(on);
-          undoSteps.add(() => p.setThreadSuggestions(prior));
+          recordUndo(() => p.setThreadSuggestions(prior));
           applied = true;
         }
       case 'brief_style':
@@ -229,7 +233,7 @@ extension _ChatSettings on _AiChatSheetState {
         if (style != null) {
           final prior = p.briefStyle;
           await p.setBriefStyle(style);
-          undoSteps.add(() => p.setBriefStyle(prior));
+          recordUndo(() => p.setBriefStyle(prior));
           applied = true;
         }
       case 'brief_length':
@@ -242,7 +246,7 @@ extension _ChatSettings on _AiChatSheetState {
         if (length != null) {
           final prior = p.briefLength;
           await p.setBriefLength(length);
-          undoSteps.add(() => p.setBriefLength(prior));
+          recordUndo(() => p.setBriefLength(prior));
           applied = true;
         }
       case 'response_style':
@@ -257,7 +261,7 @@ extension _ChatSettings on _AiChatSheetState {
         if (style != null) {
           final prior = p.aiResponseStyle;
           await p.setAiResponseStyle(style);
-          undoSteps.add(() => p.setAiResponseStyle(prior));
+          recordUndo(() => p.setAiResponseStyle(prior));
           applied = true;
         }
       case 'answer_length':
@@ -270,7 +274,7 @@ extension _ChatSettings on _AiChatSheetState {
         if (length != null) {
           final prior = p.aiAnswerLength;
           await p.setAiAnswerLength(length);
-          undoSteps.add(() => p.setAiAnswerLength(prior));
+          recordUndo(() => p.setAiAnswerLength(prior));
           applied = true;
         }
       case 'creativity':
@@ -283,14 +287,14 @@ extension _ChatSettings on _AiChatSheetState {
         if (creativity != null) {
           final prior = p.aiCreativity;
           await p.setAiCreativity(creativity);
-          undoSteps.add(() => p.setAiCreativity(prior));
+          recordUndo(() => p.setAiCreativity(prior));
           applied = true;
         }
       case 'notes_only':
         if (_AiChatSheetState._onOff(value) case final on?) {
           final prior = p.aiNotesOnly;
           await p.setAiNotesOnly(on);
-          undoSteps.add(() => p.setAiNotesOnly(prior));
+          recordUndo(() => p.setAiNotesOnly(prior));
           applied = true;
         }
     }

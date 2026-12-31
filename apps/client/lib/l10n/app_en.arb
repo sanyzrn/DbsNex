@@ -4513,5 +4513,14 @@
   "assistantPromptNoteTasks": "List any action items here",
   "assistantPromptScopeSummarize": "Summarize these notes",
   "assistantPromptScopeCommon": "What themes appear across these?",
-  "assistantProviderOnDevice": "On-device"
+  "assistantProviderOnDevice": "On-device",
+  "assistantToChecklistTextOnly": "Only plain text notes can be turned into checklists.",
+  "assistantMergeIncompatibleType": "Only plain text notes (or checklists together) can be merged without losing links or media.",
+  "assistantMergeConflictingReminders": "These notes have different active reminders. Clear or align them before merging.",
+  "assistantCheckingImpact": "Checking affected items…",
+  "assistantImpactLoadFailed": "Could not check affected items. Cancel or try again.",
+  "assistantImpactChanged": "Affected items changed before confirmation. Ask again to review the updated count.",
+  "assistantTargetMissing": "That folder or tag is no longer available or is ambiguous.",
+  "assistantUndoPartial": "{undone} of {total} changes were undone. Some items changed since.",
+  "@assistantUndoPartial": {"placeholders": {"undone": {"type": "int", "format": "decimalPattern"}, "total": {"type": "int", "format": "decimalPattern"}}}
 }

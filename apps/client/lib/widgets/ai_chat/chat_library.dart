@@ -43,120 +43,14 @@ String _clampFolderName(String name) {
       : chars.take(_maxFolderNameLength).toString().trim();
 }
 
-/// Note, folder, schedule, thread, tag, and commitment mutation helpers.
+/// Folder, schedule, thread, tag, and commitment mutation helpers.
 extension _ChatLibrary on _AiChatSheetState {
-  Future<void> _createNote(
+  Future<void> _schedule(
     AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
     AppLocalizations l10n,
+    DateTime now,
   ) async {
-    final Note? created;
-    if (action.items.isNotEmpty) {
-      created = await widget.services.captureChecklist([
-        for (final line in action.items) ChecklistItem(text: line, done: false),
-      ]);
-    } else {
-      final text = action.text?.trim() ?? '';
-      if (text.isEmpty) throw _Refused(l10n.assistantEmptyNoteRefused);
-      created = await widget.services.captureText(text);
-    }
-    if (created == null) throw StateError('create failed');
-    if (action.title != null) {
-      await widget.services.setTitle(created.id, action.title);
-    }
-    for (final tagName in action.addTags) {
-      await widget.services.addTag(noteId: created.id, name: tagName);
-    }
-    if (action.deliverAt case final deliverAt?) {
-      final scheduled = await widget.services.scheduleNote(
-        created.id,
-        deliverAt,
-      );
-      if (scheduled == null) {
-        await widget.services.deleteNote(created.id);
-        throw _Refused(l10n.assistantScheduleNotAllowed);
-      }
-      return;
-    }
-    if (action.at case final at?) {
-      await widget.services.setDueAt(
-        created.id,
-        at,
-        repeat: action.repeat,
-        clears: action.clears,
-      );
-    }
-    if (action.folderName case final folderName?) {
-      await _moveToFolder(created.id, folderName);
-    }
-  }
-
-  Future<void> _editNote(
-    AssistantAction action,
-    Note note,
-    AppLocalizations l10n,
-  ) async {
-    final text = action.text!;
-    if (note.type == NoteType.text || note.type == NoteType.checklist) {
-      await widget.services.updateNote(note.id, text);
-      return;
-    }
-    final saved = await widget.services.replaceCaption(
-      note.id,
-      text,
-      expectedCaption: note.caption,
-    );
-    if (!saved) throw _Refused(l10n.assistantActionFailed);
-  }
-
-  Future<void> _appendNote(
-    AssistantAction action,
-    Note note,
-    AppLocalizations l10n,
-  ) async {
-    if (note.type == NoteType.checklist) {
-      final additions = action.items.isNotEmpty
-          ? action.items
-          : (action.text ?? '')
-                .split('\n')
-                .map(
-                  (line) => line.trim().replaceFirst(RegExp(r'^[-*]\s*'), ''),
-                )
-                .where((line) => line.isNotEmpty)
-                .toList();
-      if (additions.isEmpty) throw _Refused(l10n.assistantEmptyNoteRefused);
-      final items = [
-        ...parseChecklist(note.content),
-        for (final line in additions) ChecklistItem(text: line, done: false),
-      ];
-      await widget.services.updateNote(note.id, formatChecklist(items));
-      return;
-    }
-    final text = (action.text ?? action.items.join('\n')).trim();
-    if (text.isEmpty) throw _Refused(l10n.assistantEmptyNoteRefused);
-    if (note.type != NoteType.text) {
-      final saved = await widget.services.appendCaption(note.id, text);
-      if (!saved) throw _Refused(l10n.assistantActionFailed);
-      return;
-    }
-    final existing = (note.content ?? '').trimRight();
-    final updated = existing.isEmpty ? text : '$existing\n$text';
-    await widget.services.updateNote(note.id, updated);
-  }
-
-  Future<void> _setCaption(
-    AssistantAction action,
-    Note note,
-    AppLocalizations l10n,
-  ) async {
-    final saved = await widget.services.replaceCaption(
-      note.id,
-      action.text ?? '',
-      expectedCaption: note.caption,
-    );
-    if (!saved) throw _Refused(l10n.assistantActionFailed);
-  }
-
-  Future<void> _schedule(AssistantAction action, AppLocalizations l10n) async {
     final at = action.at!;
     final noteId = action.noteId;
     if (noteId == null) {
@@ -169,16 +63,56 @@ extension _ChatLibrary on _AiChatSheetState {
         await widget.services.deleteNote(created.id);
         throw _Refused(l10n.assistantScheduleNotAllowed);
       }
+      undoSteps.add(() async {
+        await widget.services.discardScheduled(created.id);
+        return true;
+      });
       return;
     }
     final waiting = await widget.services.scheduledNotes();
-    if (waiting.any((item) => item.id == noteId)) {
+    final existingWaiting = waiting
+        .where((item) => item.id == noteId)
+        .firstOrNull;
+    if (existingWaiting != null) {
+      final priorAt = existingWaiting.releaseAt;
       final moved = await widget.services.rescheduleNote(noteId, at);
       if (!moved) throw _Refused(l10n.assistantActionFailed);
+      undoSteps.add(() async {
+        if (!priorAt.isAfter(DateTime.now().toUtc())) return false;
+        return widget.services.rescheduleNote(noteId, priorAt);
+      });
       return;
     }
+    final note = await widget.services.getById(noteId);
+    if (note == null) throw StateError('note not found');
+    if (note.isSetAside(now)) throw _Refused(l10n.assistantArchivedReadOnly);
+    if (note.type != NoteType.text ||
+        note.attachmentCount > 0 ||
+        (note.content ?? '').trim().isEmpty) {
+      throw _Refused(l10n.assistantScheduleNotAllowed);
+    }
+    final wasPinned = note.pinnedAt != null;
+    final priorDue = note.dueAt;
+    final priorRepeat = note.dueRepeat;
+    final priorClears = note.dueClears;
     final scheduled = await widget.services.scheduleNote(noteId, at);
     if (scheduled == null) throw _Refused(l10n.assistantScheduleNotAllowed);
+    undoSteps.add(() async {
+      final released = await widget.services.releaseScheduledNow(noteId);
+      if (released == null) return false;
+      if (priorDue != null &&
+          (priorRepeat != NoteRepeat.once ||
+              priorDue.isAfter(DateTime.now()))) {
+        await widget.services.setDueAt(
+          noteId,
+          priorDue,
+          repeat: priorRepeat,
+          clears: priorClears,
+        );
+      }
+      if (wasPinned) await widget.services.pinNote(noteId);
+      return true;
+    });
   }
 
   Future<FolderChange?> _moveToFolder(String noteId, String rawName) async {
@@ -215,7 +149,7 @@ extension _ChatLibrary on _AiChatSheetState {
     );
   }
 
-  Future<Future<void> Function()?> _renameFolder(
+  Future<Future<bool> Function()?> _renameFolder(
     String rawOldName,
     String rawNewName,
   ) async {
@@ -232,14 +166,15 @@ extension _ChatLibrary on _AiChatSheetState {
       final latest = (await widget.services.worker.folderIndex()).find(
         folder.id,
       );
-      if (latest == null) return;
-      await widget.services.changeFolder(
+      if (latest == null) return false;
+      final reverted = await widget.services.changeFolder(
         FolderChange(FolderAction.update, latest.edit(name: priorName)),
       );
+      return reverted != null;
     };
   }
 
-  Future<Future<void> Function()?> _pinFolder(
+  Future<Future<bool> Function()?> _pinFolder(
     String rawName,
     bool pinned,
   ) async {
@@ -255,57 +190,100 @@ extension _ChatLibrary on _AiChatSheetState {
       final latest = (await widget.services.worker.folderIndex()).find(
         folder.id,
       );
-      if (latest == null) return;
-      await widget.services.changeFolder(
+      if (latest == null) return false;
+      final reverted = await widget.services.changeFolder(
         FolderChange(FolderAction.update, latest.edit(pinned: priorPinned)),
       );
+      return reverted != null;
     };
   }
 
   Future<FolderChange?> _deleteFolder(
-    String rawName, {
+    HomeFolder confirmedFolder, {
     required bool deleteNotes,
-  }) async {
-    final index = await widget.services.worker.folderIndex();
-    final folder = _resolveFolder(index, rawName);
-    if (folder == null) return null;
-    return widget.services.changeFolder(
-      FolderChange(
-        deleteNotes ? FolderAction.trash : FolderAction.dissolve,
-        folder,
-      ),
-    );
-  }
+  }) => widget.services.changeFolder(
+    FolderChange(
+      deleteNotes ? FolderAction.trash : FolderAction.dissolve,
+      confirmedFolder,
+    ),
+  );
 
-  Future<void> _addToThread(AssistantAction action) async {
+  Future<void> _addToThread(
+    AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
+  ) async {
     final name = action.threadName!.trim();
     final threads = await widget.services.threads();
     final existing = threads
         .where((t) => t.name.trim().toLowerCase() == name.toLowerCase())
         .firstOrNull;
+    final created = existing == null;
     final thread = existing ?? await widget.services.createThread(name);
+    final existingNotes = {
+      for (final note in await widget.services.threadNotes(thread.id)) note.id,
+    };
+    final added = <String>[];
     for (final id in action.noteIds) {
       await widget.services.addToThread(thread.id, id);
+      if (!existingNotes.contains(id)) added.add(id);
     }
+    undoSteps.add(() async {
+      if (created) {
+        await widget.services.deleteThread(thread.id);
+      } else {
+        for (final id in added) {
+          await widget.services.removeFromThread(thread.id, id);
+        }
+      }
+      _threadsOf.clear();
+      return true;
+    });
   }
 
-  Future<void> _removeFromThread(AssistantAction action) async {
+  Future<void> _removeFromThread(
+    AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
+  ) async {
     final thread = await _threadNamed(action.threadName);
-    if (thread == null) return;
+    if (thread == null) throw StateError('thread not found');
+    final members = {
+      for (final note in await widget.services.threadNotes(thread.id)) note.id,
+    };
+    final removed = <String>[];
     for (final id in action.noteTargets) {
       await widget.services.removeFromThread(thread.id, id);
+      if (members.contains(id)) removed.add(id);
     }
+    if (removed.isEmpty) return;
+    undoSteps.add(() async {
+      for (final id in removed) {
+        await widget.services.addToThread(thread.id, id);
+      }
+      _threadsOf.clear();
+      return true;
+    });
   }
 
-  Future<void> _renameThread(AssistantAction action) async {
+  Future<void> _renameThread(
+    AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
+  ) async {
     final thread = await _threadNamed(action.threadName);
-    if (thread == null || action.text == null) return;
+    if (thread == null || action.text == null) {
+      throw StateError('thread not found');
+    }
+    final priorName = thread.name;
     await widget.services.renameThread(thread.id, action.text!);
+    undoSteps.add(() async {
+      await widget.services.renameThread(thread.id, priorName);
+      _threadsOf.clear();
+      return true;
+    });
   }
 
   Future<void> _deleteThread(AssistantAction action) async {
     final thread = await _threadNamed(action.threadName);
-    if (thread == null) return;
+    if (thread == null) throw StateError('thread not found');
     await widget.services.deleteThread(thread.id);
   }
 
@@ -318,39 +296,60 @@ extension _ChatLibrary on _AiChatSheetState {
     return null;
   }
 
-  Future<void> _renameTag(AssistantAction action) async {
+  Future<void> _renameTag(
+    AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
+  ) async {
     final tag = await _tagNamed(action.tagName);
-    if (tag == null || action.text == null) return;
+    if (tag == null || action.text == null) throw StateError('tag not found');
+    final priorName = tag.name;
     await widget.services.renameTag(tag.id, action.text!);
+    undoSteps.add(() async {
+      await widget.services.renameTag(tag.id, priorName);
+      return true;
+    });
   }
 
-  Future<void> _setTagColor(AssistantAction action) async {
+  Future<void> _setTagColor(
+    AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
+  ) async {
     final tag = await _tagNamed(action.tagName);
-    if (tag == null) return;
+    if (tag == null) throw StateError('tag not found');
+    final priorColor = tag.color;
     await widget.services.setTagColor(tagId: tag.id, color: action.text);
+    undoSteps.add(() async {
+      await widget.services.setTagColor(tagId: tag.id, color: priorColor);
+      return true;
+    });
   }
 
   Future<void> _deleteTag(AssistantAction action) async {
     final tag = await _tagNamed(action.tagName);
-    if (tag == null) return;
+    if (tag == null) throw StateError('tag not found');
     await widget.services.deleteTag(tag.id);
   }
 
   Future<void> _mergeTag(AssistantAction action) async {
     final source = await _tagNamed(action.tagName);
     final target = await _tagNamed(action.text);
-    if (source == null || target == null || source.id == target.id) return;
+    if (source == null || target == null || source.id == target.id) {
+      throw StateError('tag not found');
+    }
     await widget.services.mergeTag(sourceId: source.id, targetId: target.id);
   }
 
-  Future<void> _saveCommitment(AssistantAction action) async {
+  Future<void> _saveCommitment(
+    AssistantAction action,
+    List<Future<bool> Function()> undoSteps,
+  ) async {
     final name = action.commitmentName!;
     final cadence = action.cadence!;
     final every = action.every ?? 1;
     final now = DateTime.now();
     final existing = await _commitmentByName(name);
     if (existing != null) {
-      await widget.services.saveCommitment(
+      final saved = await widget.services.saveCommitment(
         existing.copyWith(
           title: name,
           cadence: cadence,
@@ -364,9 +363,10 @@ extension _ChatLibrary on _AiChatSheetState {
           updatedAt: now,
         ),
       );
+      undoSteps.add(() => _restoreCommitment(existing, saved.rev));
       return;
     }
-    await widget.services.saveCommitment(
+    final created = await widget.services.saveCommitment(
       NexCommitment(
         id: newUuidV7(),
         title: name,
@@ -389,9 +389,13 @@ extension _ChatLibrary on _AiChatSheetState {
         updatedAt: now,
       ),
     );
+    undoSteps.add(() async {
+      await widget.services.deleteCommitment(created.id);
+      return true;
+    });
   }
 
-  Future<Future<void> Function()?> _skipCommitment(
+  Future<Future<bool> Function()?> _skipCommitment(
     AssistantAction action,
     DateTime now,
   ) async {
@@ -401,7 +405,7 @@ extension _ChatLibrary on _AiChatSheetState {
     return () => _restoreCommitment(existing, saved.rev);
   }
 
-  Future<Future<void> Function()?> _snoozeCommitment(
+  Future<Future<bool> Function()?> _snoozeCommitment(
     AssistantAction action,
     DateTime now,
   ) async {
@@ -420,7 +424,7 @@ extension _ChatLibrary on _AiChatSheetState {
     return () => _restoreCommitment(existing, saved.rev);
   }
 
-  Future<Future<void> Function()?> _pauseCommitment(
+  Future<Future<bool> Function()?> _pauseCommitment(
     AssistantAction action,
     DateTime now,
   ) async {
@@ -432,11 +436,11 @@ extension _ChatLibrary on _AiChatSheetState {
     return () => _restoreCommitment(existing, saved.rev);
   }
 
-  Future<void> _restoreCommitment(NexCommitment before, int expectedRev) async {
+  Future<bool> _restoreCommitment(NexCommitment before, int expectedRev) async {
     final latest = (await widget.services.commitments())
         .where((c) => c.id == before.id)
         .firstOrNull;
-    if (latest == null || latest.rev != expectedRev) return;
+    if (latest == null || latest.rev != expectedRev) return false;
     await widget.services.saveCommitment(
       NexCommitment(
         id: before.id,
@@ -458,6 +462,7 @@ extension _ChatLibrary on _AiChatSheetState {
         rev: latest.rev + 1,
       ),
     );
+    return true;
   }
 
   Future<NexCommitment?> _commitmentByName(String? name) async {
@@ -476,176 +481,5 @@ extension _ChatLibrary on _AiChatSheetState {
       if (tag.name.toLowerCase() == lowered) return tag;
     }
     return null;
-  }
-
-  Future<void> _merge(
-    AssistantAction action,
-    Map<String, Note> loadedNotes,
-    AppLocalizations l10n,
-  ) async {
-    final notes = <Note>[for (final id in action.noteIds) ?loadedNotes[id]];
-    if (notes.length < 2) {
-      throw _Refused(l10n.assistantEmptyNoteRefused);
-    }
-    final text =
-        action.text ??
-        notes
-            .map((note) => (note.content ?? note.displayText ?? '').trim())
-            .where((part) => part.isNotEmpty)
-            .join('\n\n');
-    if (text.trim().isEmpty) {
-      throw _Refused(l10n.assistantEmptyNoteRefused);
-    }
-    final created = await widget.services.captureText(text);
-    if (created == null) throw StateError('merge capture failed');
-
-    final titles = notes
-        .map((n) => n.title?.trim() ?? '')
-        .where((t) => t.isNotEmpty)
-        .toSet();
-    if (titles.length == 1) {
-      await widget.services.setTitle(created.id, titles.single);
-    }
-    final emojis = notes
-        .map((n) => n.emoji?.trim() ?? '')
-        .where((e) => e.isNotEmpty)
-        .toSet();
-    if (emojis.length == 1) {
-      await widget.services.setNoteEmoji(created.id, emojis.single);
-    }
-    final seenTags = <String>{};
-    for (final note in notes) {
-      for (final tag in note.tags) {
-        if (seenTags.add(tag.name.toLowerCase())) {
-          await widget.services.addTag(noteId: created.id, name: tag.name);
-        }
-      }
-    }
-    final index = await widget.services.worker.folderIndex();
-    final folders = {for (final note in notes) index.owner[note.id]};
-    if (folders.length == 1 && folders.single != null) {
-      final folder = index.find(folders.single!);
-      if (folder != null) {
-        await widget.services.changeFolder(
-          FolderChange(
-            FolderAction.assign,
-            folder,
-            selection: index.selection([created.id]),
-          ),
-        );
-      }
-    }
-    final threadSets = <Set<String>>[];
-    for (final note in notes) {
-      final threads = await widget.services.threadsForNote(note.id);
-      threadSets.add({for (final t in threads) t.id});
-    }
-    if (threadSets.isNotEmpty) {
-      var shared = threadSets.first;
-      for (final next in threadSets.skip(1)) {
-        shared = shared.intersection(next);
-      }
-      for (final threadId in shared) {
-        await widget.services.addToThread(threadId, created.id);
-      }
-    }
-    final anyPinned = notes.any((note) => note.pinnedAt != null);
-    for (final note in notes) {
-      if (note.pinnedAt != null) await widget.services.unpinNote(note.id);
-      await widget.services.deleteNote(note.id);
-    }
-    if (anyPinned) await widget.services.pinNote(created.id);
-    _threadsOf.clear();
-  }
-
-  Future<void> _toChecklist(
-    AssistantAction action,
-    Note note,
-    AppLocalizations l10n,
-  ) async {
-    final source = action.text ?? note.content ?? note.displayText ?? '';
-    final items = [
-      for (final line in source.split('\n'))
-        if (line.trim().isNotEmpty)
-          ChecklistItem(
-            text: line.trim().replaceFirst(RegExp(r'^[-*]\s*'), ''),
-            done: false,
-          ),
-    ];
-    if (items.isEmpty) throw _Refused(l10n.assistantEmptyNoteRefused);
-    final created = await widget.services.captureChecklist(items);
-    if (created == null) throw StateError('checklist capture failed');
-
-    if (note.title != null && note.title!.trim().isNotEmpty) {
-      await widget.services.setTitle(created.id, note.title);
-    }
-    if (note.emoji != null && note.emoji!.isNotEmpty) {
-      await widget.services.setNoteEmoji(created.id, note.emoji);
-    }
-    if (note.cardCover != null) {
-      await widget.services.setNoteCardCover(created.id, note.cardCover);
-    }
-    for (final tag in note.tags) {
-      await widget.services.addTag(noteId: created.id, name: tag.name);
-    }
-    final index = await widget.services.worker.folderIndex();
-    final ownerId = index.owner[note.id];
-    if (ownerId != null) {
-      final folder = index.find(ownerId);
-      if (folder != null) {
-        await widget.services.changeFolder(
-          FolderChange(
-            FolderAction.assign,
-            folder,
-            selection: index.selection([created.id]),
-          ),
-        );
-      }
-    }
-    for (final thread in await widget.services.threadsForNote(note.id)) {
-      await widget.services.addToThread(thread.id, created.id);
-    }
-    final due = note.dueAt;
-    if (due != null &&
-        (note.dueRepeat != NoteRepeat.once || due.isAfter(DateTime.now()))) {
-      await widget.services.setDueAt(
-        created.id,
-        due,
-        repeat: note.dueRepeat,
-        clears: note.dueClears,
-      );
-    }
-    final wasPinned = note.pinnedAt != null;
-    if (wasPinned) await widget.services.unpinNote(note.id);
-    await widget.services.deleteNote(note.id);
-    if (wasPinned) await widget.services.pinNote(created.id);
-    _threadsOf.clear();
-  }
-
-  Future<void> _check(AssistantAction action) async {
-    final note = await widget.services.getById(action.noteId!);
-    final items = parseChecklist(note?.content);
-    final index = action.index!;
-    if (index >= items.length) throw RangeError.index(index, items);
-    final want = action.flag;
-    if (want != null && items[index].done == want) return;
-    await widget.services.toggleChecklistItem(action.noteId!, index);
-  }
-
-  Future<void> _applyTags(AssistantAction action) async {
-    final existing = await widget.services.listTags();
-    for (final name in action.removeTags) {
-      final match = existing.where(
-        (tag) => tag.name.toLowerCase() == name.toLowerCase(),
-      );
-      if (match.isEmpty) continue;
-      await widget.services.removeTag(
-        noteId: action.noteId!,
-        tagId: match.first.id,
-      );
-    }
-    for (final name in action.addTags) {
-      await widget.services.addTag(noteId: action.noteId!, name: name);
-    }
   }
 }

@@ -2999,5 +2999,13 @@
   "assistantPromptNoteTasks": "کارهای عملی این یادداشت را فهرست کن",
   "assistantPromptScopeSummarize": "این یادداشت‌ها را خلاصه کن",
   "assistantPromptScopeCommon": "موضوع‌های مشترک این‌ها چیست؟",
-  "assistantProviderOnDevice": "روی دستگاه"
+  "assistantProviderOnDevice": "روی دستگاه",
+  "assistantToChecklistTextOnly": "فقط یادداشت‌های متنی ساده را می‌توان به فهرست تبدیل کرد.",
+  "assistantMergeIncompatibleType": "فقط یادداشت‌های متنی ساده (یا چند فهرست با هم) را می‌توان بدون از دست رفتن پیوند یا رسانه ادغام کرد.",
+  "assistantMergeConflictingReminders": "این یادداشت‌ها یادآورهای فعال متفاوتی دارند. پیش از ادغام آن‌ها را هماهنگ یا پاک کنید.",
+  "assistantCheckingImpact": "در حال بررسی موارد تحت تأثیر…",
+  "assistantImpactLoadFailed": "بررسی موارد تحت تأثیر ممکن نشد. لغو کنید یا دوباره تلاش کنید.",
+  "assistantImpactChanged": "تعداد موارد تحت تأثیر پیش از تأیید تغییر کرد. دوباره بخواهید تا مقدار جدید بررسی شود.",
+  "assistantTargetMissing": "این پوشه یا برچسب دیگر در دسترس نیست یا مبهم است.",
+  "assistantUndoPartial": "{undone} از {total} تغییر برگردانده شد. برخی موارد پس از آن تغییر کرده‌اند."
 }

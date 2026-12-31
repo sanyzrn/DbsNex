@@ -9321,4 +9321,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantProviderOnDevice => 'On-device';
+
+  @override
+  String get assistantToChecklistTextOnly =>
+      'Only plain text notes can be turned into checklists.';
+
+  @override
+  String get assistantMergeIncompatibleType =>
+      'Only plain text notes (or checklists together) can be merged without losing links or media.';
+
+  @override
+  String get assistantMergeConflictingReminders =>
+      'These notes have different active reminders. Clear or align them before merging.';
+
+  @override
+  String get assistantCheckingImpact => 'Checking affected items…';
+
+  @override
+  String get assistantImpactLoadFailed =>
+      'Could not check affected items. Cancel or try again.';
+
+  @override
+  String get assistantImpactChanged =>
+      'Affected items changed before confirmation. Ask again to review the updated count.';
+
+  @override
+  String get assistantTargetMissing =>
+      'That folder or tag is no longer available or is ambiguous.';
+
+  @override
+  String assistantUndoPartial(int undone, int total) {
+    final intl.NumberFormat undoneNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String undoneString = undoneNumberFormat.format(undone);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$undoneString of $totalString changes were undone. Some items changed since.';
+  }
 }

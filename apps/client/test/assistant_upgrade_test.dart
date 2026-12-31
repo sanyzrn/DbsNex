@@ -11,6 +11,8 @@ import 'package:nex_client/screens/assistant_screen.dart';
 import 'package:nex_client/screens/memory_screen.dart';
 import 'package:nex_client/widgets/ai_chat_sheet.dart';
 import 'package:nex_core/nex_core.dart';
+import 'package:nex_data/nex_data.dart'
+    show FolderAction, FolderChange, HomeFolder;
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/nex_harness.dart';
@@ -431,5 +433,354 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('history-thread-old-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('history-thread-old-3')), findsNothing);
+  });
+
+  testWidgets('Issue 1: chained batch actions operate on fresh live state', (
+    tester,
+  ) async {
+    final note = (await harness.services.captureText('initial'))!;
+    final link = (await harness.services.captureLink('https://example.org'))!;
+    await harness.services.setCaption(link.id, 'cap0');
+    final archived = (await harness.services.captureText('was archived'))!;
+    await harness.services.setAside(archived.id);
+    var step = 0;
+    await openSheet(
+      tester,
+      client: MockClient((_) async {
+        step++;
+        return switch (step) {
+          1 => _reply(
+            '```nex\n{"action":"edit","id":"${note.id}","text":"v1"}\n```'
+            '\n```nex\n{"action":"append","id":"${note.id}","text":"v2"}\n```'
+            '\n```nex\n{"action":"append","id":"${note.id}","text":"v3"}\n```',
+          ),
+          2 => _reply(
+            '```nex\n{"action":"edit","id":"${link.id}","text":"cap1"}\n```'
+            '\n```nex\n{"action":"caption","id":"${link.id}","text":"cap2"}\n```',
+          ),
+          3 => _reply(
+            '```nex\n{"action":"unarchive","id":"${archived.id}"}\n```'
+            '\n```nex\n{"action":"edit","id":"${archived.id}","text":"edited"}\n```',
+          ),
+          4 => _reply(
+            '```nex\n{"action":"archive","id":"${note.id}"}\n```'
+            '\n```nex\n{"action":"edit","id":"${note.id}","text":"nope"}\n```',
+          ),
+          _ => _reply(
+            '```nex\n{"action":"title","id":"${note.id}","text":"FreshTitle"}\n```'
+            '\n```nex\n{"action":"tag","id":"${note.id}","add":["fresh"]}\n```'
+            '\n```nex\n{"action":"to_checklist","id":"${note.id}"}\n```',
+          ),
+        };
+      }),
+    );
+
+    await ask(tester, 'chain edits');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect((await harness.services.getById(note.id))!.content, 'v1\nv2\nv3');
+
+    await ask(tester, 'chain captions');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect((await harness.services.getById(link.id))!.caption, 'cap2');
+
+    await ask(tester, 'unarchive then edit');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    final liveArchived = (await harness.services.getById(archived.id))!;
+    expect(liveArchived.isSetAside(), isFalse);
+    expect(liveArchived.content, 'edited');
+
+    await ask(tester, 'archive then edit');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('read-only'), findsOneWidget);
+    expect((await harness.services.getById(note.id))!.isSetAside(), isFalse);
+
+    await ask(tester, 'title tag checklist');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    final converted = (await harness.services.timeline(limit: 10))
+        .where((n) => n.type == NoteType.checklist)
+        .single;
+    expect(converted.title, 'FreshTitle');
+    expect(converted.tags.map((t) => t.name), contains('fresh'));
+  });
+
+  testWidgets('Issue 2: to_checklist and merge preserve attachments, '
+      'reminders, and metadata, and reject incompatible types', (tester) async {
+    final due1 = DateTime.now().add(const Duration(days: 3));
+    final due2 = DateTime.now().add(const Duration(days: 5));
+    final txt = (await harness.services.captureText('item one\nitem two'))!;
+    await harness.services.setTitle(txt.id, 'Main');
+    await harness.services.setNoteEmoji(txt.id, '🎯');
+    final cover = NoteCardCover(
+      background: '#112233',
+      foreground: '#FFFFFF',
+      text: 'Cover',
+    );
+    await harness.services.setNoteCardCover(txt.id, cover);
+    await harness.services.addTag(noteId: txt.id, name: 'alpha');
+    final thread = await harness.services.createThread('Project');
+    await harness.services.addToThread(thread.id, txt.id);
+    await harness.services.setDueAt(txt.id, due1, clears: true);
+    await harness.services.pinNote(txt.id);
+    final att = (await harness.services.attachStored(
+      txt.id,
+      mediaUri: '/tmp/voice.m4a',
+      mediaHash: 'hash-voice-1',
+      kind: AttachmentKind.voice,
+      name: 'voice.m4a',
+    ))!;
+    await harness.services.setAttachmentCaption(att.id, 'memo cap');
+    await harness.services.worker.attachmentSetOcr(att.id, 'ocr words');
+    await harness.services.worker.attachmentSetTranscript(
+      att.id,
+      'transcript words',
+    );
+
+    final link = (await harness.services.captureLink('https://example.net'))!;
+    final textA = (await harness.services.captureText('part A'))!;
+    await harness.services.setDueAt(textA.id, due1);
+    final textB = (await harness.services.captureText('part B'))!;
+    await harness.services.setDueAt(textB.id, due2);
+    final checkA = (await harness.services.captureChecklist(const [
+      ChecklistItem(text: 'done one', done: true),
+    ]))!;
+    final checkB = (await harness.services.captureChecklist(const [
+      ChecklistItem(text: 'open two', done: false),
+    ]))!;
+    final attB = (await harness.services.attachStored(
+      textB.id,
+      mediaUri: '/tmp/doc.pdf',
+      mediaHash: 'hash-doc-2',
+      kind: AttachmentKind.file,
+      name: 'doc.pdf',
+    ))!;
+    await harness.services.setAttachmentCaption(attB.id, 'doc cap');
+
+    var step = 0;
+    await openSheet(
+      tester,
+      client: MockClient((_) async {
+        step++;
+        return switch (step) {
+          1 => _reply(
+            '```nex\n{"action":"to_checklist","id":"${link.id}"}\n```',
+          ),
+          2 => _reply(
+            '```nex\n{"action":"to_checklist","id":"${txt.id}"}\n```',
+          ),
+          3 => _reply(
+            '```nex\n{"action":"merge","ids":["${textA.id}","${checkA.id}"]}\n```',
+          ),
+          4 => _reply(
+            '```nex\n{"action":"merge","ids":["${textA.id}","${textB.id}"]}\n```',
+          ),
+          5 => _reply(
+            '```nex\n{"action":"merge","ids":["${checkA.id}","${checkB.id}"]}\n```',
+          ),
+          _ => _reply(
+            '```nex\n{"action":"merge","ids":["${textA.id}","${textB.id}"]}\n```',
+          ),
+        };
+      }),
+    );
+
+    // Non-text to_checklist refused.
+    await ask(tester, 'link to checklist');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Only plain text notes'), findsOneWidget);
+    expect(await harness.services.getById(link.id), isNotNull);
+
+    // Text to_checklist preserves metadata + attachment transcript/OCR/caption.
+    await ask(tester, 'txt to checklist');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    final converted = (await harness.services.timeline(limit: 20))
+        .where((n) => n.type == NoteType.checklist && n.title == 'Main')
+        .single;
+    expect(converted.emoji, '🎯');
+    expect(converted.cardCover, cover);
+    expect(converted.dueClears, isTrue);
+    expect(converted.pinnedAt, isNotNull);
+    final copied = (await harness.services.attachmentsFor(converted.id)).single;
+    expect(copied.caption, 'memo cap');
+    expect(copied.ocrText, 'ocr words');
+    expect(copied.transcriptText, 'transcript words');
+
+    // Undo restores original note.
+    await tester.tap(find.widgetWithText(TextButton, 'Undo'));
+    await tester.pumpAndSettle();
+    expect((await harness.services.getById(txt.id))?.title, 'Main');
+
+    // Mixed text + checklist merge refused.
+    await ask(tester, 'mix merge');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('without losing links or media'),
+      findsOneWidget,
+    );
+
+    // Conflicting active reminders refused.
+    await ask(tester, 'conflicting reminders merge');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('different active reminders'), findsOneWidget);
+
+    // Merging two checklists keeps done states.
+    await ask(tester, 'merge checklists');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    final mergedCheck = (await harness.services.timeline(limit: 20))
+        .where(
+          (n) =>
+              n.type == NoteType.checklist &&
+              (n.content ?? '').contains('done one') &&
+              (n.content ?? '').contains('open two'),
+        )
+        .single;
+    final items = parseChecklist(mergedCheck.content);
+    expect(items.first.done, isTrue);
+    expect(items.last.done, isFalse);
+
+    // Align reminder and merge text notes: preserves attachment & sole reminder.
+    await harness.services.setDueAt(textB.id, null);
+    await ask(tester, 'merge text notes');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    final mergedText = (await harness.services.timeline(limit: 20))
+        .where(
+          (n) =>
+              n.type == NoteType.text &&
+              (n.content ?? '').contains('part A') &&
+              (n.content ?? '').contains('part B'),
+        )
+        .single;
+    expect(mergedText.dueAt, isNotNull);
+    final mergedAtts = await harness.services.attachmentsFor(mergedText.id);
+    expect(mergedAtts.single.caption, 'doc cap');
+  });
+
+  testWidgets('Issue 3: sensitive confirmation gates until counts load and '
+      'revalidates before execution', (tester) async {
+    final n1 = (await harness.services.captureText('tagged 1'))!;
+    final n2 = (await harness.services.captureText('tagged 2'))!;
+    await harness.services.addTag(noteId: n1.id, name: 'ephemeral');
+    await harness.services.worker.changeFolder(
+      FolderChange(
+        FolderAction.create,
+        HomeFolder(newUuidV7(), 'TempFolder'),
+        selection: {n1.id: null},
+      ),
+    );
+    var step = 0;
+    await openSheet(
+      tester,
+      client: MockClient((_) async {
+        step++;
+        return switch (step) {
+          1 => _reply('```nex\n{"action":"delete_tag","tag":"ephemeral"}\n```'),
+          2 => _reply(
+            '```nex\n{"action":"delete_folder","folder":"TempFolder","delete_notes":true}\n```',
+          ),
+          3 => _reply(
+            '```nex\n{"action":"tag","id":"${n2.id}","add":["drift"]}\n```'
+            '\n```nex\n{"action":"delete_tag","tag":"drift"}\n```',
+          ),
+          _ => _reply(
+            '```nex\n{"action":"delete_tag","tag":"nonexistent"}\n```',
+          ),
+        };
+      }),
+    );
+
+    // Show delete_tag card and mutate tag count before tapping Do it.
+    await ask(tester, 'delete ephemeral tag');
+    expect(find.textContaining('from 1 note?'), findsOneWidget);
+    await harness.services.addTag(noteId: n2.id, name: 'ephemeral');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Affected items changed'), findsOneWidget);
+    expect(
+      (await harness.services.listTags()).map((t) => t.name),
+      contains('ephemeral'),
+    );
+
+    // Show delete_folder card and mutate folder membership before tapping Do it.
+    await ask(tester, 'delete temp folder');
+    expect(find.textContaining('TempFolder'), findsOneWidget);
+    final idx = await harness.services.worker.folderIndex();
+    await harness.services.worker.changeFolder(
+      FolderChange(
+        FolderAction.assign,
+        idx.folders.single,
+        selection: {n2.id: null},
+      ),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Affected items changed'), findsOneWidget);
+    expect((await harness.services.worker.folderIndex()).folders, hasLength(1));
+
+    // Mid-batch drift: step 1 changes tag count before step 2 deletes it.
+    final n3 = (await harness.services.captureText('tagged 3'))!;
+    await harness.services.addTag(noteId: n3.id, name: 'drift');
+    await ask(tester, 'tag then delete drift');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 of 2 changes were made'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Undo'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Undo'));
+    await tester.pumpAndSettle();
+    expect(
+      (await harness.services.getById(n2.id))!.tags.map((t) => t.name),
+      isNot(contains('drift')),
+    );
+
+    // Missing target keeps confirmation disabled (never falls back to 0 notes).
+    await ask(tester, 'delete nonexistent tag');
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Do it'))
+          .onPressed,
+      isNull,
+    );
+    expect(find.textContaining('no longer available'), findsOneWidget);
+  });
+
+  testWidgets('Issue 4: partial batch failure reports accurate count and keeps '
+      'Undo for succeeded steps', (tester) async {
+    for (var i = 0; i < 5; i++) {
+      final p = (await harness.services.captureText('pin $i'))!;
+      await harness.services.pinNote(p.id);
+    }
+    final target = (await harness.services.captureText('target note'))!;
+    await openSheet(
+      tester,
+      client: MockClient(
+        (_) async => _reply(
+          '```nex\n{"action":"edit","id":"${target.id}","text":"changed body"}\n```'
+          '\n```nex\n{"action":"pin","id":"${target.id}","pinned":true}\n```',
+        ),
+      ),
+    );
+    await ask(tester, 'edit and pin');
+    await tester.tap(find.widgetWithText(FilledButton, 'Do it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 of 2 changes were made'), findsOneWidget);
+    expect(find.textContaining('up to 5 notes'), findsOneWidget);
+    expect(
+      (await harness.services.getById(target.id))!.content,
+      'changed body',
+    );
+    expect(find.widgetWithText(TextButton, 'Undo'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Undo'));
+    await tester.pumpAndSettle();
+    expect((await harness.services.getById(target.id))!.content, 'target note');
   });
 }

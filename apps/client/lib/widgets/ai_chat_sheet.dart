@@ -47,6 +47,7 @@ part 'ai_chat/chat_composer.dart';
 part 'ai_chat/chat_context.dart';
 part 'ai_chat/chat_library.dart';
 part 'ai_chat/chat_lookups.dart';
+part 'ai_chat/chat_note_ops.dart';
 part 'ai_chat/chat_panels.dart';
 part 'ai_chat/chat_sending.dart';
 part 'ai_chat/chat_settings.dart';
@@ -244,11 +245,19 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
   /// Waiting scheduled notes for confirmation cards and execution checks.
   List<ScheduledNote> _waiting = const [];
 
-  /// Tag usage counts preloaded before showing tag deletion/merge cards.
-  Map<String, int> _pendingTagCounts = const {};
+  /// Loaded impact counts and exact folder snapshots for the current `_pending`
+  /// confirmation card.
+  _PendingImpact _pendingImpact = const _PendingImpact(
+    ready: true,
+    failed: false,
+  );
 
-  /// Reversible steps from the last confirmed action batch, run in reverse on Undo.
-  List<Future<void> Function()> _undoSteps = const [];
+  /// Bumped whenever `_pending` changes or impact loading is retried.
+  int _pendingMetaGeneration = 0;
+
+  /// Reversible steps from the last confirmed action batch, run in reverse on
+  /// Undo. Each returns `true` when it cleanly reverted its change.
+  List<Future<bool> Function()> _undoSteps = const [];
 
   /// Tracks live privacy setting changes for `aiNotesContextCount`.
   late int _lastNotesContextCount;
@@ -627,12 +636,12 @@ class _AiChatSheetState extends State<AiChatSheet> with RouteAware {
                       persian: l10n.localeName == 'fa',
                       actions: _pending,
                       notes: _notes,
-                      folderIndex: _folderIndex,
-                      tagCounts: _pendingTagCounts,
-                      waiting: _waiting,
+                      impact: _pendingImpact,
                       onApply: () => unawaited(_runPending()),
-                      onDismiss: () => setState(() => _pending = const []),
+                      onDismiss: _dismissAllPending,
                       onDismissIndices: _dismissPendingIndices,
+                      onRetryImpact: () =>
+                          unawaited(_preparePendingMeta(_pending)),
                     ),
                   ),
                 if (_actionResult case final result?)
