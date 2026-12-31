@@ -4,8 +4,11 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.15.1
+
 - **Home folders** — Tap the round folder icon to select it without losing the preview. Swipe to pin or delete. A date group with folders lets you choose whether to keep their contents.
 - **Plan calendar** — Larger day numbers and saved filters make a busy month easier to read. Recurring payments show their titles while amounts stay hidden.
+- **Detail transitions** — Opening and closing note details now avoids redundant clipping and reuses rendering layers while preserving the depth and blur effects.
 
 ## v2.15.0
 
