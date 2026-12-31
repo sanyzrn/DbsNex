@@ -73,17 +73,39 @@ class NexFramePhaseSummary {
   }
 }
 
-/// Four independent effects, measured at identical durations and curve.
+/// Put the chosen pair first so independent launches can test each pair cold.
+/// The other pairs share already exercised paths even on their first pass.
 List<NexSmoothnessLabConfig> nexMeasurementCases(NexSmoothnessLabConfig base) =>
     [
+      base,
       for (final (depth, blur) in [
         (false, false),
         (true, false),
         (false, true),
         (true, true),
       ])
-        base.copyWith(depthEnabled: depth, depthBlurEnabled: blur),
+        if (depth != base.depthEnabled || blur != base.depthBlurEnabled)
+          base.copyWith(depthEnabled: depth, depthBlurEnabled: blur),
     ];
+
+/// Keep pass zero independent even if no timings arrived for that window.
+/// Never substitute a later opening for a missing cold sample.
+String nexDetailSampleReport({
+  required int priorRequests,
+  required int caseIndex,
+  required List<NexFrameWindow> opening,
+  required List<NexFrameWindow> closing,
+  required NexFrameStats Function(List<NexFrameWindow>) stats,
+}) {
+  final cold = priorRequests == 0 && caseIndex == 0;
+  final first = cold
+      ? 'COLD (first sheet request)'
+      : 'FIRST IN CASE (pre-exposed)';
+  return '$first OPEN: ${stats([opening.first]).summary}\n'
+      'FIRST CLOSE: ${stats([closing.first]).summary}\n'
+      'WARM OPEN: ${stats(opening.sublist(1)).summary}\n'
+      'WARM CLOSE: ${stats(closing.sublist(1)).summary}';
+}
 
 /// Compare exactly the same distance at both landscape settings. A short
 /// list is not a valid smoothness sample; never invent movement or overscroll.

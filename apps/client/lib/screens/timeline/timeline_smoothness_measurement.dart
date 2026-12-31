@@ -52,13 +52,15 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
     _measuringSmoothness = true;
     try {
       trace.start();
+      late final int priorRequests;
 
       bool ready() =>
           mounted && !interrupted && !widget.locked && home.isCurrent;
       try {
         // Keep navigation and the first Home layout out of the samples.
         await Future<void>.delayed(const Duration(milliseconds: 400));
-        // One warm-up per case and four measured repetitions. Reverse the order
+        priorRequests = nexDepthSheetRequests;
+        // One first sample per case and four warm repeats. Reverse the order
         // on alternate repetitions to reduce cache/temperature ordering bias.
         for (var pass = 0; pass <= 4 && ready(); pass++) {
           final order = pass.isEven
@@ -80,10 +82,8 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
               interrupted = true;
               break;
             }
-            if (pass > 0) {
-              opening[i].add(pair.open);
-              closing[i].add(pair.close);
-            }
+            opening[i].add(pair.open);
+            closing[i].add(pair.close);
             await Future<void>.delayed(const Duration(milliseconds: 180));
           }
         }
@@ -104,7 +104,9 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
       }
 
       if (!mounted || widget.locked || !home.isCurrent) return;
-      if (interrupted || opening.any((samples) => samples.length != 4)) {
+      if (interrupted ||
+          opening.any((samples) => samples.length != 5) ||
+          nexDepthSheetRequests != priorRequests + cases.length * 5) {
         nexShowBanner(context, message: l10n.smoothnessLabMeasureInterrupted);
         return;
       }
@@ -156,7 +158,12 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
           'Open ${base.openDurationMs} ms / close ${base.closeDurationMs} ms; '
           'curve ${base.curve.wireName}; load ${base.loadMode.wireName}',
         )
-        ..writeln('4 repeats per case, warm-up excluded. Same modal scrim.')
+        ..writeln(
+          'Selected case first. One first pass + 4 warm repeats per case. '
+          'Same modal scrim. Prior detail/folder requests in this isolate: $priorRequests. '
+          'Cold refers only to the first sheet request, GPU caches unknown. '
+          'Force-stop and relaunch before each cold comparison.',
+        )
         ..writeln(
           'UI/raster over nominal refresh budget, not display FPS. '
           'Long gaps: vsync >1.5 nominal refresh intervals. '
@@ -172,10 +179,13 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
             'blur ${config.depthBlurEnabled ? 'ON' : 'OFF'}',
           )
           ..writeln(
-            'OPEN: ${trace.stats(opening[i], budget.refreshRate).summary}',
-          )
-          ..writeln(
-            'CLOSE: ${trace.stats(closing[i], budget.refreshRate).summary}',
+            nexDetailSampleReport(
+              priorRequests: priorRequests,
+              caseIndex: i,
+              opening: opening[i],
+              closing: closing[i],
+              stats: (windows) => trace.stats(windows, budget.refreshRate),
+            ),
           );
       }
       final result = report.toString();

@@ -378,6 +378,12 @@ Future<T?> _nexShowSheet<T>({
         },
       );
 
+// Isolate lifetime, including ordinary opens, folders using the same path,
+// effects-off requests and cancelled runs. Never infer coldness from a
+// new TimelineScreen or a new diagnostic. No note or route is retained.
+int _depthSheetRequests = 0;
+int get nexDepthSheetRequests => _depthSheetRequests;
+
 /// A note detail only moves the surface it was opened from. All other
 /// sheets keep their current transitions, including desktop panels.
 Future<T?> nexShowNoteDepthSheet<T>({
@@ -389,6 +395,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
   ValueChanged<ModalRoute<dynamic>>? onRoute,
   NexSmoothnessLabConfig? config,
 }) {
+  _depthSheetRequests++;
   final lab = config ?? NexSmoothnessLabScope.of(context);
   final behind =
       (!lab.depthEnabled && !lab.depthBlurEnabled) ||

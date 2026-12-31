@@ -455,8 +455,6 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     required double radius,
     required Widget child,
     CustomClipper<Rect>? sourceClip,
-    Widget? overlay,
-    Color? scrim,
     CustomPainter? edgePainter,
   }) {
     final surface = Transform(
@@ -464,31 +462,15 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       alignment: Alignment.topCenter,
       transform: transform,
       child: ClipRRect(
-        clipBehavior: radius == 0 ? Clip.none : Clip.antiAlias,
-        borderRadius: radius == 0
-            ? BorderRadius.zero
-            : BorderRadius.circular(radius),
-        child: Stack(
-          fit: StackFit.passthrough,
-          clipBehavior: Clip.none,
-          children: [
-            ClipRect(
-              clipBehavior: sourceClip != null ? Clip.hardEdge : Clip.none,
-              clipper: sourceClip,
-              child: child,
-            ),
-            ?overlay,
-            if (scrim != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    key: const ValueKey('note-local-scrim'),
-                    color: scrim,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        clipBehavior: radius > 0
+            ? Clip.antiAlias
+            : sourceClip == null
+            ? Clip.none
+            : Clip.hardEdge,
+        clipper: radius > 0 || sourceClip != null
+            ? _DepthOutline(radius, sourceClip)
+            : null,
+        child: child,
       ),
     );
     return widget.edgePainter == null
@@ -498,29 +480,48 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
 
   @override
   Widget build(BuildContext context) {
+    final source = _DepthBoundary(
+      key: _boundaryKey,
+      onPaint: _onChildPainted,
+      child: widget.child,
+    );
+    // Keep the content widgets stable while only the outline and transform
+    // change. Local scrims and live filters still follow every tick.
+    Widget contents([Widget? overlay, Color? scrim]) => Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        source,
+        if (overlay != null)
+          Positioned.fill(child: IgnorePointer(child: overlay)),
+        if (scrim != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                key: const ValueKey('note-local-scrim'),
+                color: scrim,
+              ),
+            ),
+          ),
+      ],
+    );
+    final plain = contents();
+    Widget? lastOverlay;
+    Widget? combined;
     return AnimatedBuilder(
       animation: _driver,
-      child: _DepthBoundary(
-        key: _boundaryKey,
-        onPaint: _onChildPainted,
-        child: widget.child,
-      ),
+      child: plain,
       builder: (context, child) {
         final animation = _driver;
         if (animation.value == 0.0 && _blurredImage == null) {
+          combined = lastOverlay = null;
           _lastProgress = 0.0;
           return _wrapSurface(transform: _identity, radius: 0, child: child!);
         }
         final disableAnimations = MediaQuery.disableAnimationsOf(context);
         final highContrast = MediaQuery.highContrastOf(context);
-        final targetScale = _targetBlurPixelRatio(context);
-        final targetTheme = _themeKeyOf(context);
         if ((disableAnimations || highContrast) && _blurredImage != null) {
           _disposeBlurredImage();
-        } else if (_blurredImage != null &&
-            (_capturedPixelRatio != targetScale ||
-                _capturedThemeKey != targetTheme)) {
-          _scheduleBlurRefresh();
         }
         final progress = disableAnimations ? 0.0 : animation.value;
         // Start the retreat on the sheet's ease-out curve, so its movement
@@ -539,6 +540,13 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
             !highContrast &&
             !disableAnimations &&
             !_lowMemory) {
+          final targetScale = _targetBlurPixelRatio(context);
+          final targetTheme = _themeKeyOf(context);
+          if (_blurredImage != null &&
+              (_capturedPixelRatio != targetScale ||
+                  _capturedThemeKey != targetTheme)) {
+            _scheduleBlurRefresh();
+          }
           final boundary = _boundary();
           final sizeChanged =
               boundary != null &&
@@ -594,48 +602,59 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         final clipSource = (retreat > 0 || blur) && _opaqueContent != null;
         final cached = _blurredImage;
         final capturedSize = _capturedSize;
-        final overlay = !blur
-            ? null
-            : Positioned.fill(
-                child: IgnorePointer(
-                  child: ClipRect(
-                    clipper: exposedClip,
-                    child: cached != null && capturedSize != null
-                        ? (_blurLayer ??= RepaintBoundary(
-                            child: CustomPaint(
-                              key: const ValueKey('note-depth-blur'),
-                              painter: _BlurredBackdropPainter(
-                                image: cached,
-                                logicalSize: capturedSize,
-                                pixelRatio: _capturedPixelRatio,
-                                pad: _capturedPad,
-                                animation: _driver,
-                              ),
-                              child: const SizedBox.expand(),
-                            ),
-                          ))
-                        : BackdropFilter(
-                            key: const ValueKey('note-depth-blur'),
-                            filter: ui.ImageFilter.blur(
-                              sigmaX: sigma,
-                              sigmaY: sigma,
-                              tileMode: ui.TileMode.clamp,
-                            ),
-                            child: const SizedBox.expand(),
-                          ),
+        Widget? overlay;
+        if (blur) {
+          final texture = cached != null && capturedSize != null
+              ? (_blurLayer ??= RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('note-depth-blur'),
+                    painter: _BlurredBackdropPainter(
+                      image: cached,
+                      logicalSize: capturedSize,
+                      pixelRatio: _capturedPixelRatio,
+                      pad: _capturedPad,
+                      animation: _driver,
+                    ),
+                    child: const SizedBox.expand(),
                   ),
-                ),
-              );
+                ))
+              : BackdropFilter(
+                  key: const ValueKey('note-depth-blur'),
+                  filter: ui.ImageFilter.blur(
+                    sigmaX: sigma,
+                    sigmaY: sigma,
+                    tileMode: ui.TileMode.clamp,
+                  ),
+                  child: const SizedBox.expand(),
+                );
+          // A translucent sheet only bounds the blur. Its live source must
+          // remain visible underneath the full sheet.
+          overlay = clipSource
+              ? texture
+              : ClipRect(clipper: exposedClip, child: texture);
+        }
+        final scrim = focus > 0 && !highContrast
+            ? _localScrim?.withValues(alpha: (_localScrim?.a ?? 0) * focus)
+            : null;
+        final Widget stack;
+        if (scrim == null && overlay == null) {
+          combined = lastOverlay = null;
+          stack = child!;
+        } else if (scrim == null && identical(overlay, _blurLayer)) {
+          if (!identical(overlay, lastOverlay)) {
+            combined = contents(overlay);
+            lastOverlay = overlay;
+          }
+          stack = combined!;
+        } else {
+          stack = contents(overlay, scrim);
+        }
         final edges = widget.edgePainter;
         return _wrapSurface(
           transform: Matrix4.diagonal3Values(scale, scale, 1)
             ..setEntry(1, 3, offset * retreat),
           radius: corner * retreat,
           sourceClip: clipSource ? exposedClip : null,
-          overlay: overlay,
-          scrim: focus > 0 && !highContrast
-              ? _localScrim?.withValues(alpha: (_localScrim?.a ?? 0) * focus)
-              : null,
           edgePainter: edges == null || retreat == 0
               ? null
               : edges(
@@ -650,7 +669,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                         )
                       : null,
                 ),
-          child: child!,
+          child: stack,
         );
       },
     );

@@ -424,7 +424,17 @@ void main() {
       (tester) async {
         final clock = DateTime.now();
         final today = DateTime(clock.year, clock.month, clock.day);
-        final due = DateTime(today.year, today.month + 6, today.day);
+        // A monthly cadence clamps to the last day of a shorter month.
+        final targetMonth = DateTime(today.year, today.month + 6);
+        final lastDay = DateUtils.getDaysInMonth(
+          targetMonth.year,
+          targetMonth.month,
+        );
+        final due = DateTime(
+          targetMonth.year,
+          targetMonth.month,
+          today.day > lastDay ? lastDay : today.day,
+        );
         await tester.runAsync(() async {
           await store.put('page', 'filter', {
             'template': 'appliance_care',

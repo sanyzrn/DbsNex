@@ -173,3 +173,29 @@ class _ExposedArea extends CustomClipper<Rect> {
       old.progress != progress ||
       old.scale != scale;
 }
+
+/// Intersect the moving corners and the exposed band in one retained layer.
+/// A full-width opaque sheet hides the bottom corners once the cut is above
+/// them. While the cut crosses a corner, keep the full rounded outline and
+/// overdraw at most the corner band rather than flatten a visible arc.
+class _DepthOutline extends CustomClipper<RRect> {
+  const _DepthOutline(this.radius, this.exposed);
+
+  final double radius;
+  final CustomClipper<Rect>? exposed;
+
+  @override
+  RRect getClip(Size size) {
+    final full = Offset.zero & size;
+    final corner = Radius.circular(radius);
+    final cut = exposed?.getClip(size) ?? full;
+    if (cut.bottom >= size.height - radius || cut.height < radius * 2) {
+      return RRect.fromRectAndRadius(full, corner);
+    }
+    return RRect.fromRectAndCorners(cut, topLeft: corner, topRight: corner);
+  }
+
+  @override
+  bool shouldReclip(_DepthOutline old) =>
+      old.radius != radius || old.exposed != exposed;
+}
