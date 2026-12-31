@@ -356,6 +356,10 @@ void main() {
         await h.preferences.setCardDensity(density);
         await t.pumpAndSettle();
         expect(art, findsNWidgets(2));
+        final row = find.byKey(
+          ValueKey('folder-preview-${f.preview.first.id}'),
+        );
+        expect(t.getSize(row).height, greaterThanOrEqualTo(20));
         expect(
           t.getRect(art.first).bottom,
           lessThanOrEqualTo(t.getRect(art.last).top),

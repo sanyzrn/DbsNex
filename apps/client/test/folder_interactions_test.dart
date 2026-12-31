@@ -336,7 +336,10 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Rename'), findsOneWidget);
       await tap(t, find.text('Select'));
-      await tap(t, find.text('Outside project'));
+      final outside = (await services.timeline()).firstWhere(
+        (n) => n.id != member.id,
+      );
+      await tap(t, find.byKey(ValueKey('pick-shield-${outside.id}')));
       expect(find.text('2 selected'), findsOneWidget);
       await tap(
         t,

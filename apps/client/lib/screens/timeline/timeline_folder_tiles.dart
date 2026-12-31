@@ -88,7 +88,7 @@ class _FolderCard extends StatelessWidget {
       return Flexible(
         child: Container(
           key: ValueKey('folder-preview-${item.id}'),
-          constraints: BoxConstraints(maxHeight: grid ? 42 : 30),
+          height: grid ? 36 : 26,
           decoration: BoxDecoration(
             color: grid
                 ? colors.surface.withValues(alpha: .50)
@@ -107,14 +107,17 @@ class _FolderCard extends StatelessWidget {
               ),
               const SizedBox(width: NexSpacing.xs),
               Expanded(
-                child: Text(
-                  text,
-                  textDirection: nexDirectionOf(text),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    height: 1.15,
-                    color: wash.primaryInk,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    text,
+                    textDirection: nexDirectionOf(text),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      height: 1.15,
+                      color: wash.primaryInk,
+                    ),
                   ),
                 ),
               ),
