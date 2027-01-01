@@ -9,6 +9,7 @@ import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/profile/profile_constellation.dart';
+import 'package:nex_client/screens/profile/profile_header.dart';
 import 'package:nex_client/screens/profile_screen.dart';
 
 import 'support/home_menu_flows.dart';
@@ -139,7 +140,7 @@ void main() {
       final search = find.byKey(const ValueKey('settings-search-surface'));
       expect(
         find.descendant(of: card, matching: find.byType(ProfileConstellation)),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(of: card, matching: find.text('طراح گرافیک')),
@@ -181,6 +182,132 @@ void main() {
   );
 
   for (final language in ['fa', 'en']) {
+    testWidgets(
+      'Settings profile aligns every optional field combination in $language',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 680);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = const FakeViewPadding(top: 24);
+        addTearDown(tester.view.reset);
+        await preferences.setDisplayName('سعید · A long profile name');
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(language),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.65)),
+              child: child!,
+            ),
+            home: SettingsSheet(services: services, preferences: preferences),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final avatar = find.byKey(const ValueKey('settings-profile-avatar'));
+        final card = find.byKey(const ValueKey('settings-profile-surface'));
+        final info = find.byKey(const ValueKey('settings-profile-info'));
+        final portrait = find.byKey(
+          const ValueKey('settings-portrait-preview'),
+        );
+        const bio = 'طراح گرافیک · Graphic designer';
+        final samplePortrait = NexPortrait(
+          headline: 'A curious designer with a long profile headline',
+          portrait: 'You make things simpler.',
+          traits: const [
+            NexPortraitTrait(name: 'Curiosity', score: 80, line: 'Explores.'),
+            NexPortraitTrait(name: 'Clarity', score: 75, line: 'Simplifies.'),
+            NexPortraitTrait(name: 'Rhythm', score: 65, line: 'Keeps at it.'),
+          ],
+          strengths: const [],
+          invitation: '',
+          writtenAt: DateTime(2026, 12, 1),
+          basedOn: 12,
+        );
+        double? noOptionalHeight;
+        for (var mask = 0; mask < 8; mask++) {
+          final showBio = (mask & 1) != 0;
+          final showBirthday = (mask & 2) != 0;
+          final showPortrait = (mask & 4) != 0;
+          await preferences.setProfileBio(showBio ? bio : '');
+          await preferences.setProfileBirthday(
+            showBirthday ? DateTime(1995, 5, 3) : null,
+          );
+          await preferences.setProfilePortrait(
+            showPortrait ? samplePortrait : null,
+          );
+          await tester.pumpAndSettle();
+          final avatarRect = tester.getRect(avatar);
+          final cardRect = tester.getRect(card);
+          expect(avatarRect.width, closeTo(nexProfileAvatarSize, 0.01));
+          expect(avatarRect.center.dy, closeTo(cardRect.center.dy, 0.01));
+          expect(
+            tester.getRect(info).center.dy,
+            closeTo(avatarRect.center.dy, 0.01),
+          );
+          expect(
+            avatarRect.center.dx,
+            language == 'fa' ? lessThan(160) : greaterThan(160),
+          );
+          expect(
+            find.descendant(of: card, matching: find.text(bio)),
+            showBio ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: card,
+              matching: find.byIcon(Icons.cake_outlined),
+            ),
+            showBirthday ? findsOneWidget : findsNothing,
+          );
+          expect(portrait, showPortrait ? findsOneWidget : findsNothing);
+          expect(
+            find.descendant(
+              of: card,
+              matching: find.byType(ProfileConstellation),
+            ),
+            findsNothing,
+          );
+          if (mask == 0) {
+            noOptionalHeight = cardRect.height;
+            expect(cardRect.height, nexProfileAvatarSize + 2 * NexSpacing.md);
+          }
+          if (mask == 7) {
+            expect(cardRect.height, greaterThan(noOptionalHeight!));
+            final element = tester.element(avatar);
+            final scroll = tester
+                .state<ScrollableState>(
+                  find.descendant(
+                    of: find.byKey(const ValueKey('settings-home')),
+                    matching: find.byType(Scrollable),
+                  ),
+                )
+                .position;
+            final pinDistance = avatarRect.top - 24 - (kToolbarHeight - 48) / 2;
+            scroll.jumpTo(pinDistance / 2);
+            await tester.pump();
+            expect(
+              tester.getRect(avatar).width,
+              closeTo((nexProfileAvatarSize + 48) / 2, 0.1),
+            );
+            scroll.jumpTo(pinDistance + 1);
+            await tester.pump();
+            expect(tester.getRect(avatar).width, closeTo(48, 0.01));
+            expect(
+              tester.getRect(avatar).bottom,
+              lessThanOrEqualTo(24 + kToolbarHeight),
+            );
+            expect(identical(tester.element(avatar), element), isTrue);
+            scroll.jumpTo(0);
+            await tester.pump();
+            expect(tester.getRect(avatar), avatarRect);
+          }
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
     testWidgets('one Settings avatar follows the scroll in $language', (
       tester,
     ) async {

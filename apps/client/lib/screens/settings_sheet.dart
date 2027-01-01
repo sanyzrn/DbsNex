@@ -61,7 +61,6 @@ import 'metrics_screen.dart';
 import 'modules_screen.dart';
 import 'intelligence_screen.dart';
 import 'profile_screen.dart';
-import 'profile/profile_constellation.dart';
 import 'profile/profile_header.dart';
 import 'security_screen.dart';
 import 'widget_settings_screen.dart';
