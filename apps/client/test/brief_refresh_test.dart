@@ -36,6 +36,34 @@ void main() {
   });
   tearDown(() => prefs.dispose());
 
+  test('launcher publication survives reload and suppresses a duplicate model call', () async {
+    final store = await SharedPreferences.getInstance();
+    await store.setBool('ai.enabled', true);
+    await store.setInt('ai.daySummary.revision', 2);
+    await store.setInt('ai.daySummary.at', now.millisecondsSinceEpoch);
+    await store.setString(
+      'ai.daySummary.date',
+      NexPreferences.daySummaryDateKey(now),
+    );
+    await store.setString('ai.daySummary.text', 'launcher result');
+    await store.setString('ai.daySummary.source', 'new');
+    await prefs.reloadRecap();
+    expect(prefs.widgetRecap.text, 'launcher result');
+    expect((await ask()).text, 'launcher result');
+    expect(calls, 0);
+    await prefs.setBriefStyle(NexBriefStyle.report);
+    expect(prefs.widgetRecap.text, isEmpty);
+    await prefs.storeLocalReport(
+      'local result',
+      now.add(const Duration(hours: 1)),
+      false,
+    );
+    expect(prefs.widgetRecap.text, 'local result');
+    expect(prefs.lastRecap, 'launcher result');
+    await store.setBool('home.day_summary', false);
+    expect(prefs.widgetRecap.text, isEmpty);
+  });
+
   test('legacy Recap tone and cached prose cannot override Custom', () async {
     final raw = await SharedPreferences.getInstance();
     await raw.setString('brief.tone', 'formal');

@@ -60,6 +60,14 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:visibility="gone">
+            <ProgressBar
+                android:id="@+id/nex_recap_spinner"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:visibility="gone" />
             <ImageView
                 android:id="@+id/nex_recap_refresh_icon"
                 android:layout_width="16dp"

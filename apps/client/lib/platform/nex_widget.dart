@@ -133,8 +133,7 @@ class NexWidgetSnapshot {
   /// The assistant's brief, as the lines it was written in, or empty when
   /// there is none to show.
   ///
-  /// The timeline's last recap. A launcher refresh may temporarily supply a
-  /// newer recap-only projection, without opening Nex.
+  /// The current recap shared with the launcher.
   ///
   /// Hidden with the notes and by the same rule: a brief is made of what the
   /// notes say, so a locked library must not leave one on the home screen.
@@ -492,21 +491,14 @@ class NexWidgetBridge {
         types,
         tagIds: tagIds,
       );
-      final recap = preferences.lastRecap;
+      final recap = preferences.widgetRecap;
       final now = DateTime.now();
-      final notesOnly =
-          !preferences.briefHabitsAllowed &&
-          preferences.aiDaySummaryIncludesHabits;
       final snapshot = NexWidgetSnapshot.build(
         appLock: lock,
         notes: notes,
         now: now,
-        recap: recap ?? '',
-        recapValidUntil: recap == null
-            ? null
-            : notesOnly
-            ? now
-            : preferences.aiDaySummaryExpiresAt,
+        recap: recap.text,
+        recapValidUntil: recap.until,
       );
       // Atomic swap. The reader runs whenever the launcher pleases; a
       // half-written file must never be the thing it finds.

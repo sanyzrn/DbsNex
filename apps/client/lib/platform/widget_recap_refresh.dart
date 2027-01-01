@@ -14,12 +14,13 @@ import '../l10n/app_localizations.dart';
 import '../modules/habits/habit_brief.dart';
 import '../modules/habits/week_settings.dart';
 import 'brief_report.dart';
+import 'recap_signature.dart';
 import 'nex_preferences.dart';
 
 const _channel = MethodChannel('nex/widget_recap_job');
 
 /// The headless engine never calls runApp, bootstraps the normal app, alters its
-/// library/cache or schedules a Daily Nudge. Android owns the job lifecycle.
+/// library or schedules a Daily Nudge. Android owns the job lifecycle.
 Future<void> runWidgetRecapJob({
   Future<Future<void> Function()?> Function()? bindLocalModel,
 }) async {
@@ -59,7 +60,30 @@ Future<void> runWidgetRecapJob({
     final material = await GlobalMaterialLocalizations.delegate.load(locale);
     final now = DateTime.now();
     var widgetSaidNothing = false;
+    String fingerprint = '';
     final recap = await nexBuildWidgetRecap(
+      signature: (attention, ledger) {
+        final stable = nexRecapSource(
+          inputs.notes,
+          commitments: inputs.commitments,
+          now: now,
+          forFingerprint: true,
+          depth: nexRecapDepthFor(prefs.briefLength),
+        );
+        fingerprint = nexRecapFingerprint(
+          nexRecapSignatureBody(
+            prefs: prefs,
+            notes: inputs.notes,
+            commitments: inputs.commitments,
+            semanticPairs: inputs.semanticPairs,
+            stableSource: '$stable\n${inputs.habits.source}',
+            locale: locale,
+            attention: attention,
+            statusLedger: ledger,
+            now: now,
+          ),
+        );
+      },
       notes: inputs.notes,
       commitments: inputs.commitments,
       habits: inputs.habits,
@@ -121,6 +145,10 @@ Future<void> runWidgetRecapJob({
     if (!inputs.sameAs(await read())) return;
     await _channel.invokeMethod<void>('publish', {
       'text': recap.text,
+      'date': NexPreferences.daySummaryDateKey(now),
+      'source': fingerprint,
+      'habits': inputs.habits.source.isNotEmpty,
+      'local': !style.usesModel,
       'validUntil': recap.validUntil.millisecondsSinceEpoch,
     });
   } on Object catch (error) {
@@ -158,6 +186,7 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
   required NexBriefLength length,
   required Future<String?> Function(NexWidgetRecapDraft) request,
   bool Function()? saidNothing,
+  void Function(NexAttention, String)? signature,
 }) async {
   final depth = nexRecapDepthFor(length);
   final recap = nexRecapRequest(
@@ -177,6 +206,8 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
     now: now,
     horizon: depth.horizon,
     semanticPairs: semanticPairs,
+    includeIdeas: style.usesModel,
+    groupSubjects: style.usesModel,
   );
   final midnight = DateTime(now.year, now.month, now.day + 1);
   final edge = nexAttentionNextBoundary(attention);
@@ -218,6 +249,7 @@ Future<({String text, DateTime validUntil})?> nexBuildWidgetRecap({
     budget: depth.ledgerBudget,
     includeSubjects: depth == NexRecapDepth.long,
   );
+  signature?.call(attention, ledger.text);
   final disclosedNotes = <String>{
     ...recap.noteIds,
     ...ledger.noteIds,

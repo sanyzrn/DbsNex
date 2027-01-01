@@ -18,7 +18,7 @@ import android.widget.RemoteViews
  * anything. The Timeline widget answers a different one ("what did I write"),
  * which is why this is a second widget rather than a band across that one.
  *
- * Reads the app's snapshot or a newer recap from the launcher refresh job.
+ * Reads the same recap as the app.
  * The launcher starts that job without opening the app; tapping the header
  * or a recap line still opens Nex.
  *
@@ -92,7 +92,10 @@ class RecapWidgetProvider : AppWidgetProvider() {
         views.setContentDescription(R.id.nex_recap_refresh,
             displayContext.getString(R.string.widget_a11y_recap_refresh))
         views.setOnClickPendingIntent(R.id.nex_recap_refresh, NexWidgetActions.refreshRecap(context))
-        val canRefresh = snapshot != null && !snapshot.appLock && snapshot.recap.isNotBlank()
+        val busy = NexRecapSync.widgetBusy && snapshot?.appLock != true
+        views.setViewVisibility(R.id.nex_recap_spinner, if (busy) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.nex_recap_refresh_icon, if (busy) View.GONE else View.VISIBLE)
+        val canRefresh = busy || (snapshot != null && !snapshot.appLock && snapshot.recap.isNotBlank())
         views.setViewVisibility(R.id.nex_recap_refresh, if (canRefresh) View.VISIBLE else View.GONE)
         NexWidgetAppearance.applyTint(views, R.id.nex_recap_refresh_icon, null)
         // Keep the weighted header slot so refresh stays opposite the wordmark.

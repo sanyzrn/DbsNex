@@ -1,6 +1,32 @@
 part of '../timeline_screen.dart';
 
 extension _TimelineAiBrief on TimelineScreenState {
+  Future<void> _resumeRecap() async {
+    final prefs = widget.preferences;
+    if (Platform.isAndroid) await prefs.reloadRecap();
+    if (!mounted || widget.locked) return;
+    if (prefs.briefStyle.usesModel && prefs.showDaySummary && _briefAvailable) {
+      final latest = _cachedBrief;
+      if (latest != _aiSummaryText && (latest != null || _aiSummaryUsesCache)) {
+        _rebuild(() => _showBrief(latest, fromCache: latest != null));
+      }
+    }
+    await _loadAiSummary();
+  }
+
+  Future<void> _publishReport(String text, bool habits, DateTime now) async {
+    if (!mounted || widget.locked || widget.widgets == null) return;
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final boundary = _briefBoundary;
+    final until = boundary != null && boundary.isBefore(midnight)
+        ? boundary
+        : midnight;
+    if (await widget.preferences.storeLocalReport(text, until, habits) &&
+        mounted) {
+      await widget.widgets?.refresh();
+    }
+  }
+
   Future<void> _askAiSummary({required bool force}) async {
     await _briefCommitmentsReady;
     if (!mounted) return;
@@ -58,6 +84,7 @@ extension _TimelineAiBrief on TimelineScreenState {
       if (includesHabits) _habitBriefSource,
     ].where((s) => s.isNotEmpty).join('\n');
     if (source.isEmpty) {
+      if (!usesModel) unawaited(_publishReport('', false, passNow));
       if ((!_aiSummaryUsesCache || !usesModel) && _aiSummaryText != null) {
         _rebuild(() => _showBrief(null));
       }
@@ -134,7 +161,8 @@ extension _TimelineAiBrief on TimelineScreenState {
           _showBrief(written, includesHabits: includesHabits);
         });
       }
-      _refreshDailyNudge();
+      await _publishReport(written ?? '', includesHabits, passNow);
+      if (mounted) _refreshDailyNudge();
       return;
     }
     if (!_aiSummaryUsesCache && _aiSummaryText != written) {
@@ -197,8 +225,23 @@ extension _TimelineAiBrief on TimelineScreenState {
     final commitmentSnapshot = {
       for (final item in _model.commitments) item.id: commitmentDriftKey(item),
     };
+    final lease = await _recapSync.begin(prefs.aiDaySummaryAt);
+    if (lease == null) {
+      _aiSummaryFlightAsked = true;
+      await prefs.reloadRecap();
+      if (mounted && !widget.locked && settings == _briefSettingsSignature()) {
+        final latest = _cachedBrief;
+        _rebuild(
+          () => _showBrief(latest ?? written, fromCache: latest != null),
+        );
+      }
+      return;
+    }
     if (mounted) _rebuild(() => _aiSummaryLoading = true);
     try {
+      if (!mounted || widget.locked || settings != _briefSettingsSignature()) {
+        return;
+      }
       final result = await refresh.refresh(
         fingerprint: fingerprint,
         dateKey: _aiSummaryDateKey(),
@@ -210,6 +253,9 @@ extension _TimelineAiBrief on TimelineScreenState {
         notesOnlyFallback: includesHabits ? _notesOnlyBrief() : null,
         validUntil: _briefBoundary,
         canPersist: () async {
+          if (!await _recapSync.valid(lease) || !mounted || widget.locked) {
+            return false;
+          }
           if (!mounted || settings != _briefSettingsSignature()) return false;
           final current = await widget.services.briefCandidates();
           if (!mounted || settings != _briefSettingsSignature()) return false;
@@ -344,6 +390,7 @@ extension _TimelineAiBrief on TimelineScreenState {
             result.updated && prefs.aiDaySummarySource == _briefFingerprint(),
       );
     } finally {
+      await _recapSync.end(lease);
       if (mounted) _rebuild(() => _aiSummaryLoading = false);
     }
   }

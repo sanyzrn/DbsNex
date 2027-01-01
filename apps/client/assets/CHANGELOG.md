@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Recap** — Refresh from Home or the Android widget. Both show the same result, and the widget shows progress while it updates.
+
 - **Code previews** — Long lines wrap by default. Switch to sideways scrolling or read Diff and Patch files with highlighted changes.
 
 - **Home filters** — Combine content types live, including cards inside folders, or show folders alone.

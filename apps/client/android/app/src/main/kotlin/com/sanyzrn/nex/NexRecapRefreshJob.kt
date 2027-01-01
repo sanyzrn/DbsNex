@@ -38,21 +38,28 @@ class NexRecapRefreshReceiver : BroadcastReceiver() {
 class NexRecapRefreshJob : JobService() {
     private val main = Handler(Looper.getMainLooper())
     private var engine: FlutterEngine? = null
+    private var published = false
     private var params: JobParameters? = null
     private var channel: MethodChannel? = null
     private val timeout = Runnable { finish() }
 
     override fun onStartJob(parameters: JobParameters): Boolean {
         val age = SystemClock.elapsedRealtime() - parameters.extras.getLong("requestedAt", -1)
-        if (age !in 0L..120_000L || params != null || !hasWidget(this)) return false
+        if (params != null) return false
+        if (age !in 0L..120_000L || !hasWidget(this) ||
+            parameters.extras.getLong("knownAt", -1) != NexRecapWidgetCache.currentRecapAt(this)) {
+            NexWidgetActions.redrawRecap(this)
+            return false
+        }
         if (!NexRecapWidgetCache.canRefresh(this)) {
             NexWidgetActions.redrawRecap(this)
             return false
         }
         val start = System.currentTimeMillis()
         val signature = NexRecapWidgetCache.settings(this)
+        if (!NexRecapSync.beginWidget(this)) return false
+        published = false
         params = parameters
-        active = true
         // Starting the engine can take longer than JobScheduler's callback
         // deadline on a cold process. Return from onStartJob first.
         main.post {
@@ -75,9 +82,15 @@ class NexRecapRefreshJob : JobService() {
                             "publish" -> {
                                 val text = call.argument<String>("text")
                                 val until = call.argument<Number>("validUntil")?.toLong()
-                                if (allowed() && text != null && until != null &&
-                                    NexRecapWidgetCache.write(this@NexRecapRefreshJob, text, until, start, signature)) {
-                                    NexWidgetActions.redrawRecap(this@NexRecapRefreshJob)
+                                if (!published && allowed() && text != null && until != null &&
+                                    NexRecapWidgetCache.write(
+                                        this@NexRecapRefreshJob, text, until, start, signature,
+                                        call.argument<String>("date").orEmpty(),
+                                        call.argument<String>("source").orEmpty(),
+                                        call.argument<Boolean>("habits") ?: true,
+                                        call.argument<Boolean>("local") ?: false,
+                                    )) {
+                                    published = true
                                 }
                                 result.success(null)
                             }
@@ -120,7 +133,7 @@ class NexRecapRefreshJob : JobService() {
 
     private fun clear() {
         main.removeCallbacks(timeout)
-        if (params != null) active = false
+        if (params != null) NexRecapSync.finishWidget(this, published)
         params = null
         channel?.setMethodCallHandler(null)
         channel = null
@@ -132,7 +145,6 @@ class NexRecapRefreshJob : JobService() {
     companion object {
         private const val CHANNEL = "nex/widget_recap_job"
         private const val JOB_ID = 0x4E650040
-        private var active = false
 
         private fun hasWidget(context: Context): Boolean =
             AppWidgetManager.getInstance(context)?.getAppWidgetIds(
@@ -140,14 +152,17 @@ class NexRecapRefreshJob : JobService() {
             )?.isNotEmpty() == true
 
         fun enqueue(context: Context) {
-            if (active || !hasWidget(context)) return
+            if (NexRecapSync.busy() || !hasWidget(context)) return
             if (!NexRecapWidgetCache.canRefresh(context)) {
                 NexWidgetActions.redrawRecap(context)
                 return
             }
             val jobs = context.getSystemService(JobScheduler::class.java) ?: return
             if (jobs.getPendingJob(JOB_ID) != null) return
-            val extras = PersistableBundle().apply { putLong("requestedAt", SystemClock.elapsedRealtime()) }
+            val extras = PersistableBundle().apply {
+                putLong("requestedAt", SystemClock.elapsedRealtime())
+                putLong("knownAt", NexRecapWidgetCache.currentRecapAt(context))
+            }
             fun builder() = JobInfo.Builder(JOB_ID, ComponentName(context, NexRecapRefreshJob::class.java))
                 .setExtras(extras)
             // User taps should run promptly. If expedited quota is exhausted,

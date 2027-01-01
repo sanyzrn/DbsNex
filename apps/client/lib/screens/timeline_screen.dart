@@ -1,8 +1,12 @@
+import '../platform/recap_signature.dart';
+import '../platform/recap_sync.dart';
 import '../widgets/filter_pill.dart';
 import '../platform/crash_reporter.dart';
 import '../widgets/home_folder_actions.dart';
+
 import 'package:nex_data/nex_data.dart'
     show HomeFolder, FolderChange, FolderAction;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -370,6 +374,7 @@ class TimelineScreenState extends _TimelineStateBase
   bool _habitBriefDirty = false;
   bool _aiSummaryHasHabits = false;
   StreamSubscription<String>? _habitBriefChanges;
+  final _recapSync = NexRecapSync();
   int _mountainPage = 0;
   int _briefRefreshTurns = 0;
   DateTime? _localBriefAt;
@@ -634,13 +639,7 @@ class TimelineScreenState extends _TimelineStateBase
   /// restarts would ask the provider for a new recap on every cold launch,
   /// which is the opposite of the point.
   @visibleForTesting
-  static String recapFingerprint(String source) {
-    var hash = 0x811c9dc5;
-    for (final unit in source.codeUnits) {
-      hash = ((hash ^ unit) * 0x01000193) & 0xFFFFFFFF;
-    }
-    return '${source.length}:${hash.toRadixString(16)}';
-  }
+  static String recapFingerprint(String source) => nexRecapFingerprint(source);
 
   /// Marks a note as the one just captured, the way the capture paths do.
   ///
@@ -723,7 +722,7 @@ class TimelineScreenState extends _TimelineStateBase
     if (state == AppLifecycleState.resumed) {
       if (!widget.locked) unawaited(nexResumeCapturedLinks(widget.services));
       _syncRinging();
-      unawaited(_loadAiSummary());
+      unawaited(_resumeRecap());
       // A night phrase must not survive a night in the background: returning
       // to the app is one of the moments the greeting has to be looked at
       // again, even though nothing in the database changed.
@@ -760,6 +759,7 @@ class TimelineScreenState extends _TimelineStateBase
     _briefReload?.cancel();
     _greetingRollover?.cancel();
     widget.preferences.removeListener(_onBriefPreferencesChanged);
+    _recapSync.dispose();
     unawaited(_habitBriefChanges?.cancel());
     _model.removeListener(_onModelChanged);
     _unwireRinging();
