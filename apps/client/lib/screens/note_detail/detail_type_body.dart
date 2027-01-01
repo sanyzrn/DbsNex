@@ -160,8 +160,15 @@ extension _DetailTypeBody on _NoteDetailSheetState {
       if (note.mediaUri != null)
         _FileBody(
           path: note.mediaUri!,
+          filename: note.originalFilename,
           kind: note.type == NoteType.video
               ? NexFileKind.video
+              : NexFileKinds.of(
+                      path: note.originalFilename,
+                      mimeType: note.mimeType,
+                    ) ==
+                    NexFileKind.code
+              ? NexFileKind.code
               : NexFileKinds.of(path: note.mediaUri, mimeType: note.mimeType),
           mimeType: note.mimeType,
           player: _steady,

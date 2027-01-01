@@ -1,3 +1,5 @@
+import '../text/code_snippet.dart';
+
 /// What a file note *is*, for the purpose of showing it rather than naming it.
 ///
 /// A file note stores a filename and a path; until now the sheet that opened
@@ -22,7 +24,7 @@ enum NexFileKind {
   /// list that happens to start a line with `#` is not a heading.
   plainText,
 
-  /// Source and configuration. Monospace, preserved whitespace, no wrapping.
+  /// Source and configuration. Monospace, preserved whitespace, optional soft wrapping.
   code,
 
   /// Delimiter-separated rows, shown as a table.
@@ -63,6 +65,10 @@ abstract final class NexFileKinds {
   /// the Markdown predicate this replaces; only the second was implemented.
   static NexFileKind of({String? path, String? mimeType}) {
     final byMime = _fromMime(mimeType);
+    if (byMime == NexFileKind.plainText &&
+        path != null &&
+        _byExtension[extensionOf(path)] == NexFileKind.code)
+      return NexFileKind.code;
     if (byMime != null) return byMime;
     if (path == null || path.isEmpty) return NexFileKind.other;
     return _byExtension[extensionOf(path)] ?? NexFileKind.other;
@@ -114,6 +120,7 @@ abstract final class NexFileKinds {
     }
     // Every other `text/*` is source or markup of some sort — `text/html`,
     // `text/x-dart`, `text/xml`. Monospace is the honest rendering.
+    if (NexCodeLanguage.fromMime(type) != null) return NexFileKind.code;
     if (type.startsWith('text/')) return NexFileKind.code;
     return null;
   }
@@ -162,6 +169,9 @@ abstract final class NexFileKinds {
     'h': NexFileKind.code,
     'cc': NexFileKind.code,
     'cpp': NexFileKind.code,
+    'cxx': NexFileKind.code,
+    'jsonc': NexFileKind.code,
+    'udiff': NexFileKind.code,
     'hpp': NexFileKind.code,
     'cs': NexFileKind.code,
     'go': NexFileKind.code,

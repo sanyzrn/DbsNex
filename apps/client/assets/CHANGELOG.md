@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Code previews** — Long lines wrap by default. Switch to sideways scrolling or read Diff and Patch files with highlighted changes.
+
 - **Home filters** — Combine content types live, including cards inside folders, or show folders alone.
 
 ## v2.15.3

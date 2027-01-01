@@ -9,15 +9,9 @@ import 'package:xml/xml.dart';
 
 import 'docx_markdown.dart';
 
+part 'text_import_encoding.dart';
+
 /// Turns a file that is mostly words into the text of a note.
-///
-/// One direction only, on purpose. A note can become a Markdown file (see
-/// `NexServices.convertMarkdown`) and nothing else, because Markdown is the
-/// one format a note already *is*; any other target would be the app
-/// pretending to be a word processor. The other way round is different:
-/// somebody shares a `.docx` or an old `.txt` into Nex, and what they
-/// actually want is the words, searchable and editable like everything else
-/// they wrote.
 ///
 /// What each format keeps:
 ///
@@ -25,9 +19,7 @@ import 'docx_markdown.dart';
 ///   UTF-8 is read as Windows-1256, the encoding most older Persian files on
 ///   Windows use, which also keeps Western accented letters in place.
 /// - `.docx` and `.odt`: headings, lists, emphasis and tables as Markdown.
-/// - `.doc` (Word 97–2003) and `.rtf`: the text and its paragraphs. Their
 ///   formatting is not worth a converter the size of Word.
-/// - `.html` and `.epub`: headings, lists and paragraphs.
 /// - `.csv`/`.tsv`: a Markdown table.
 /// - source and configuration files: a fenced code block, so the note still
 ///   shows them in a fixed-width font.
@@ -65,14 +57,41 @@ abstract final class NexTextImport {
   }
 
   /// Reads [bytes] off the main thread. Null when nothing readable was found.
-  static Future<String?> extract(Uint8List bytes, String path) =>
-      Isolate.run(() => extractSync(bytes, path));
+  static Future<String?> extract(
+    Uint8List bytes,
+    String path, {
+    String? mimeType,
+  }) => Isolate.run(() => extractSync(bytes, path, mimeType: mimeType));
 
-  static String? extractSync(Uint8List bytes, String path) {
+  static String? extractSync(Uint8List bytes, String path, {String? mimeType}) {
     if (bytes.length > maxBytes) return null;
     final extension = NexFileKinds.extensionOf(path);
     String? text;
     try {
+      final kind = NexFileKinds.of(path: path, mimeType: mimeType);
+      if ((kind == NexFileKind.code && !_documents.contains(extension)) ||
+          kind == NexFileKind.plainText) {
+        final source = decodeText(bytes);
+        if (kind == NexFileKind.code || NexCodeLanguage.looksLikeDiff(source)) {
+          if (source.trim().isEmpty || source.length > maxCharacters) {
+            return null;
+          }
+          final language = NexCodeLanguage.forSource(
+            source,
+            extension,
+            mimeType,
+          );
+          final block = NexCodeSnippet(
+            code: source,
+            language: language ?? NexCodeLanguage.plainText,
+            rawLanguage:
+                language == null && RegExp(r'^\w{1,32}$').hasMatch(extension)
+                ? extension
+                : null,
+          ).markdown;
+          return block.length <= maxCharacters ? block : null;
+        }
+      }
       text = switch (extension) {
         'docx' => NexDocx.read(bytes)?.markdown,
         'doc' => _WordBinary.read(bytes),
@@ -103,7 +122,6 @@ abstract final class NexTextImport {
     final text = decodeText(bytes);
     return switch (NexFileKinds.of(path: path)) {
       NexFileKind.table => _table(text, extension == 'tsv' ? '\t' : ','),
-      NexFileKind.code => '```$extension\n${text.trimRight()}\n```',
       NexFileKind.markdown || NexFileKind.plainText => text,
       _ => null,
     };
@@ -396,26 +414,6 @@ abstract final class NexTextImport {
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
 }
-
-/// Windows-1256, bytes 0x80–0xFF.
-const _cp1256 = [
-  0x20AC, 0x067E, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, //
-  0x02C6, 0x2030, 0x0679, 0x2039, 0x0152, 0x0686, 0x0698, 0x0688,
-  0x06AF, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-  0x06A9, 0x2122, 0x0691, 0x203A, 0x0153, 0x200C, 0x200D, 0x06BA,
-  0x00A0, 0x060C, 0x00A2, 0x00A3, 0x00A4, 0x00A5, 0x00A6, 0x00A7,
-  0x00A8, 0x00A9, 0x06BE, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x00AF,
-  0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x00B4, 0x00B5, 0x00B6, 0x00B7,
-  0x00B8, 0x00B9, 0x061B, 0x00BB, 0x00BC, 0x00BD, 0x00BE, 0x061F,
-  0x06C1, 0x0621, 0x0622, 0x0623, 0x0624, 0x0625, 0x0626, 0x0627,
-  0x0628, 0x0629, 0x062A, 0x062B, 0x062C, 0x062D, 0x062E, 0x062F,
-  0x0630, 0x0631, 0x0632, 0x0633, 0x0634, 0x0635, 0x0636, 0x00D7,
-  0x0637, 0x0638, 0x0639, 0x063A, 0x0640, 0x0641, 0x0642, 0x0643,
-  0x00E0, 0x0644, 0x00E2, 0x0645, 0x0646, 0x0647, 0x0648, 0x00E7,
-  0x00E8, 0x00E9, 0x00EA, 0x00EB, 0x0649, 0x064A, 0x00EE, 0x00EF,
-  0x064B, 0x064C, 0x064D, 0x064E, 0x00F4, 0x064F, 0x0650, 0x00F7,
-  0x0651, 0x00F9, 0x0652, 0x00FB, 0x00FC, 0x200E, 0x200F, 0x06D2,
-];
 
 /// Windows-1252, bytes 0x80–0xFF. The five holes read as Latin-1.
 final _cp1252 = [

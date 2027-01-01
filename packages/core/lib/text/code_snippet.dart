@@ -37,6 +37,7 @@ enum NexCodeLanguage {
   bash('bash', 'Bash', 'sh', 'SH'),
   yaml('yaml', 'YAML', 'yaml', 'YML'),
   xml('xml', 'XML', 'xml', 'XML'),
+  diff('diff', 'Diff / Patch', 'diff', '±'),
   markdown('markdown', 'Markdown', 'md', 'MD');
 
   const NexCodeLanguage(this.id, this.label, this.extension, this.glyph);
@@ -47,6 +48,42 @@ enum NexCodeLanguage {
   final String glyph;
 
   static const selectable = values;
+
+  static final _patchHeader = RegExp(
+    r'^(?:diff --(?:git|cc|combined) |--- [^\r\n]+\r?\n\+\+\+ [^\r\n]+|@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@)',
+    multiLine: true,
+  );
+
+  static bool looksLikeDiff(String text) => _patchHeader.hasMatch(
+    text.length > 4096 ? text.substring(0, 4096) : text,
+  );
+
+  static NexCodeLanguage? fromMime(String? mime) {
+    final type = mime?.split(';').first.trim().toLowerCase();
+    if (type == null ||
+        !(type.startsWith('application/') || type.startsWith('text/')))
+      return null;
+    final id = type.split('/').last.replaceFirst(RegExp(r'^x-'), '');
+    if (id == 'plain' || id == 'text') return null;
+    return switch (id) {
+      'csrc' || 'chdr' => c,
+      'c++src' || 'c++hdr' => cpp,
+      'shellscript' => bash,
+      'json-patch+json' => json,
+      _ => fromId(id),
+    };
+  }
+
+  static NexCodeLanguage? forSource(
+    String text,
+    String extension,
+    String? mime,
+  ) {
+    final byMime = fromMime(mime);
+    if (byMime == diff || fromId(extension) == diff || looksLikeDiff(text))
+      return diff;
+    return byMime ?? fromId(extension);
+  }
 
   /// [id] as one of these, or null for a fence this build does not know.
   ///
@@ -62,13 +99,14 @@ enum NexCodeLanguage {
       'py' || 'python' || 'python3' => python,
       'json' || 'jsonc' => json,
       'html' || 'htm' || 'html5' => html,
-      'css' => css,
+      'css' || 'scss' => css,
       'php' || 'php8' || 'phtml' => php,
       'ts' || 'tsx' || 'typescript' => typescript,
       'kt' || 'kts' || 'kotlin' => kotlin,
       'java' => java,
       'swift' => swift,
-      'c' => c,
+      'c' || 'h' => c,
+      'diff' || 'patch' || 'udiff' => diff,
       'cpp' || 'c++' || 'cxx' || 'cc' || 'hpp' => cpp,
       'csharp' || 'cs' || 'c#' => csharp,
       'go' || 'golang' => go,

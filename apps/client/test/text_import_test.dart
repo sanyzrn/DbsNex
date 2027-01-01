@@ -139,7 +139,10 @@ void main() {
       read(utf8.encode('name,amount\n"Rent, flat",100\n'), 'a.csv'),
       '| name | amount |\n| --- | --- |\n| Rent, flat | 100 |',
     );
-    expect(read(utf8.encode('{"a": 1}\n'), 'a.json'), '```json\n{"a": 1}\n```');
+    expect(
+      read(utf8.encode('{"a": 1}\n'), 'a.json'),
+      '```json\n{"a": 1}\n\n```',
+    );
   });
 
   test('a note cut at the limit keeps its last character whole', () {

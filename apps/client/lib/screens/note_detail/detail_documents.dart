@@ -160,57 +160,67 @@ class _DocumentBodyState extends State<_DocumentBody> {
 /// Source and configuration, in the same block the Markdown renderer already
 /// uses for a fenced block — so a `.dart` file and a code fence inside a `.md`
 /// file look like the same thing, because they are.
-class _CodeBlock extends StatelessWidget {
-  const _CodeBlock(this.text);
-
+class _CodeBlock extends StatefulWidget {
+  const _CodeBlock(this.text, this.language);
   final String text;
+  final NexCodeLanguage language;
+  @override
+  State<_CodeBlock> createState() => _CodeBlockState();
+}
 
+class _CodeBlockState extends State<_CodeBlock> {
+  bool _wrap = true;
   @override
   Widget build(BuildContext context) =>
-      FoldedNote(text: text, contentBuilder: _source);
+      FoldedNote(text: widget.text, contentBuilder: _source);
 
   Widget _source(BuildContext context, String text) {
     final theme = Theme.of(context);
     final base = theme.textTheme.bodyLarge ?? const TextStyle();
+    final code = NexCodeText(
+      text,
+      language: widget.language,
+      selectable: true,
+      softWrap: _wrap,
+      highlight: text.length <= 64000,
+      style: base.copyWith(fontSize: (base.fontSize ?? 16) - 1, height: 1.45),
+    );
     return Container(
       padding: const EdgeInsets.all(NexSpacing.sm),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(NexRadius.md),
       ),
-      // Source does not wrap. A line broken at the container's edge is a
-      // different line from the one in the file, and where indentation carries
-      // meaning it is a misleading one — so long lines scroll sideways, the
-      // way every editor shows them.
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        // The [Directionality] as well as the argument, because the handles
-        // over a selection are placed by the ambient direction: in a Persian
-        // interface a left-to-right block came up with its two handles on the
-        // wrong ends.
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: SelectableText(
-            text,
-            contextMenuBuilder: nexReadingMenu,
-            // Left to right whatever the interface is doing, and whatever the
-            // strings inside the file are: source is written left to right,
-            // and letting a Persian comment turn the block would put the
-            // indentation of every line on the wrong side.
-            textDirection: TextDirection.ltr,
-            style: base.copyWith(
-              // By family name rather than a bundled font, for the same
-              // reason the Markdown renderer does it: the app ships one
-              // typeface for its own text, and code that falls back to the
-              // platform's mono is closer to right than code set in the body
-              // face.
-              fontFamily: 'monospace',
-              fontFamilyFallback: const ['Courier New', 'monospace'],
-              fontSize: (base.fontSize ?? 16) - 1,
-              height: 1.45,
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  nexCodeLanguageLabel(context, widget.language),
+                  style: theme.textTheme.labelMedium,
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('source-wrap'),
+                tooltip: AppLocalizations.of(context).codeWrap,
+                isSelected: _wrap,
+                icon: const Icon(Icons.wrap_text),
+                onPressed: () => setState(() => _wrap = !_wrap),
+              ),
+            ],
           ),
-        ),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: _wrap
+                ? code
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: code,
+                  ),
+          ),
+        ],
       ),
     );
   }

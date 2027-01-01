@@ -208,6 +208,7 @@ String _codeLanguagePrefix(String source) {
 }
 
 NexCodeLanguage? nexSuggestCodeLanguage(String source) {
+  if (NexCodeLanguage.looksLikeDiff(source)) return NexCodeLanguage.diff;
   final prefix = _codeLanguagePrefix(source);
   if (prefix.isEmpty) return null;
   for (final entry in _languageHints.entries) {
