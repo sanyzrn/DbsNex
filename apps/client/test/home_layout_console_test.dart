@@ -115,6 +115,16 @@ void main() {
           findsOneWidget,
         );
       }
+      final viewFrame = tester.getRect(
+        find.byKey(const ValueKey('layout-view-frame')),
+      );
+      final densityFrame = tester.getRect(
+        find.byKey(const ValueKey('layout-density-frame')),
+      );
+      final gap = locale == 'fa'
+          ? viewFrame.left - densityFrame.right
+          : densityFrame.left - viewFrame.right;
+      expect(gap, closeTo(NexSpacing.sm, 0.1));
       final gridChoice = _option('view-grid');
       await tester.ensureVisible(gridChoice);
       await tester.pumpAndSettle();
