@@ -44,17 +44,7 @@ class TimelineModel extends ChangeNotifier {
   StreamSubscription<({List<Note> notes, bool windowOnly})>? _subscription;
   bool _disposed = false;
 
-  /// Everything the timeline stream last delivered, before filters.
-  ///
-  /// **Null means "not known yet"**, which is a different thing from "empty".
-  /// This was `const []` at field initialisation while `build` ran immediately
-  /// and the first read resolved later, so the first frame of *every* cold
-  /// launch satisfied the empty condition and flashed the full-screen
-  /// onboarding copy — marketing text, in front of a user with a library.
-  ///
-  /// It also used to hold only the filtered list, so the next stream event —
-  /// which a capture triggers — replaced it with the unfiltered one while the
-  /// filter chips still claimed to be active.
+  /// Everything delivered before filters. Null means not loaded yet.
   List<Note>? get all => _all;
   List<Note>? _all;
 
@@ -243,7 +233,9 @@ class TimelineModel extends ChangeNotifier {
       if (_disposed) return;
       _loadFailed = false;
       final windowOnly = event.windowOnly && _all != null;
-      final value = event.notes;
+      final value = event.notes.length <= services.timelineWindow
+          ? event.notes
+          : List<Note>.unmodifiable(event.notes.take(services.timelineWindow));
       // Suppress an identical note snapshot without hiding a newly cached
       // recap written by another service (which has its own callback).
       if (!_take(value, windowOnly: windowOnly)) {
@@ -451,6 +443,7 @@ class TimelineModel extends ChangeNotifier {
         final more = await services.loadMoreTimeline(
           by: filtering ? batch : 50,
         );
+        if (_disposed || revision != _revision) break;
         if (!more) {
           _exhausted = true;
           break;
@@ -478,6 +471,8 @@ class TimelineModel extends ChangeNotifier {
   }
 
   void trimWindow() {
+    // A sparse filtered view may rely on every loaded page.
+    if (filtering) return;
     if (groupedHome) services.trimOutsidePage();
     if (services.timelineWindow <= NexServices.timelineBaseWindow + 100) return;
     services.trimTimelineWindow();
@@ -599,19 +594,21 @@ class TimelineModel extends ChangeNotifier {
     if (cleared) await services.refreshTimeline();
   }
 
-  // Filters only narrow the already-loaded timeline window. Re-reading the
-  // same database rows did not change [_all], so [_take] suppressed its
-  // notification even when [_notes] changed. The chip then showed the new
-  // selection while the cards still showed the previous one until an
-  // unrelated rebuild — especially confusing during rapid tag taps.
-  // Update both in the same turn, notify exactly once, and let the normal
-  // timeline stream keep the window fresh when underlying notes change.
+  // Publish selection and results together. Leaving filtered content mode
+  // also releases the extra pages and cancels stale paging.
   Future<void> _applyFilters() {
     if (!_disposed) {
+      _revision++;
+      if (!filtering || foldersOnly) {
+        services.trimTimelineWindow(force: true);
+        _exhausted = false;
+        final all = _all;
+        if (all != null && all.length > services.timelineWindow) {
+          _all = List<Note>.unmodifiable(all.take(services.timelineWindow));
+        }
+      }
       _filterPasses++;
       _notes = visible(_all ?? const <Note>[]);
-
-      _revision++;
       _notifyOf(TimelineChange.filters);
       final revision = _revision;
       if (filtering) {

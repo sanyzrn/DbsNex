@@ -5,6 +5,7 @@ class _RefreshTimelineState {
   bool queued = false;
   FolderIndex folders = FolderIndex.empty;
   int folderGeneration = 0;
+  int pageEpoch = 0;
   int homeLimit = NexServices.timelineBaseWindow;
 }
 
@@ -595,8 +596,12 @@ extension NexLibraryServices on NexServices {
       // A restore/restart may have closed this graph while the worker's
       // response was in flight. Its old snapshot has no listeners to update.
       if (_closed || _timelineController.isClosed) return;
-      _lastTimeline = notes;
-      _timelineController.add((notes: notes, windowOnly: false));
+      // A filter reset can shrink the window during the database read.
+      final current = notes.length <= _timelineWindow
+          ? notes
+          : List<Note>.unmodifiable(notes.take(_timelineWindow));
+      _lastTimeline = current;
+      _timelineController.add((notes: current, windowOnly: false));
       _queueDailyNudge();
     } while (state.queued && !_closed && !_timelineController.isClosed);
   }
@@ -611,9 +616,14 @@ extension NexLibraryServices on NexServices {
   /// Only worth doing when the window has grown by a real margin; a few extra
   /// rows are not worth a rebuild. A page being fetched at the old depth is
   /// dropped (see [_loadMoreTimelinePage]).
-  void trimTimelineWindow() {
+  void trimTimelineWindow({bool force = false}) {
     if (_closed || _timelineController.isClosed) return;
-    if (_timelineWindow <= NexServices.timelineBaseWindow + 100) return;
+    if (!force && _timelineWindow <= NexServices.timelineBaseWindow + 100) {
+      return;
+    }
+    // Explicit filter resets invalidate even a page started at base depth.
+    _refreshState.pageEpoch++;
+    if (_timelineWindow <= NexServices.timelineBaseWindow) return;
     final last = _lastTimeline;
     if (last == null) return;
     _timelineWindow = NexServices.timelineBaseWindow;
@@ -656,11 +666,14 @@ extension NexLibraryServices on NexServices {
     final base = _lastTimeline;
     final reads = _timelineReads;
     final offset = _timelineWindow;
+    final epoch = _refreshState.pageEpoch;
     final more = await worker.loadMore(offset: offset, limit: by);
+    if (_closed) return false;
+    // Ignore pages (including empty responses) from a discarded window.
+    if (_refreshState.pageEpoch != epoch || _timelineWindow != offset) {
+      return true;
+    }
     if (more.isEmpty) return false;
-    // The window was trimmed while this page was coming: it belongs to a
-    // depth nobody is at any more.
-    if (_closed || _timelineWindow != offset) return true;
     _timelineWindow += more.length;
     if (base != null && reads == _timelineReads && base.length == offset) {
       final seen = {for (final note in base) note.id};
