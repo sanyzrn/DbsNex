@@ -85,4 +85,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(live, isEmpty);
   });
+  for (final gradual in [true, false]) {
+    testWidgets('live blur uses the chosen radius, gradual=$gradual', (
+      tester,
+    ) async {
+      final key = GlobalKey<NexNoteDepthSurfaceState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NexNoteDepthSurface(
+            key: key,
+            child: const ColoredBox(color: Colors.white),
+          ),
+        ),
+      );
+      final route = PageRouteBuilder<void>(
+        opaque: false,
+        pageBuilder: (_, _, _) => const SizedBox.shrink(),
+      );
+      final nav = Navigator.of(key.currentContext!);
+      unawaited(nav.push(route));
+      final state = key.currentState!;
+      state.follow(
+        route,
+        depth: false,
+        liveBlur: true,
+        gradualBlur: gradual,
+        blurSigma: 4.0,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final finder = find.byKey(const ValueKey('note-depth-blur'));
+      final full = ui.ImageFilter.blur(
+        sigmaX: 4,
+        sigmaY: 4,
+        tileMode: ui.TileMode.clamp,
+      ).toString();
+      final partial = tester.widget<BackdropFilter>(finder).filter.toString();
+      if (gradual) {
+        expect(partial, isNot(full));
+      } else {
+        expect(partial, full);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.widget<BackdropFilter>(finder).filter.toString(), full);
+      expect(state.debugBlurCaptureCount, 0);
+      expect(state.debugHasCachedBlur, isFalse);
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(finder, findsNothing);
+      expect(state.debugBlurCaptureCount, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

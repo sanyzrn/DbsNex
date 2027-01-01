@@ -3,6 +3,9 @@ part of '../nex_preferences.dart';
 const _kSmoothnessPrefix = 'lab.smoothness.';
 const _kSmoothnessDepthEnabled = '${_kSmoothnessPrefix}depth_enabled';
 const _kSmoothnessDepthBlurEnabled = '${_kSmoothnessPrefix}depth_blur_enabled';
+const _kSmoothnessLiveBlur = '${_kSmoothnessPrefix}live_blur';
+const _kSmoothnessGradualBlur = '${_kSmoothnessPrefix}gradual_blur';
+const _kSmoothnessBlurSigma = '${_kSmoothnessPrefix}blur_sigma';
 const _kSmoothnessOpenDurationMs = '${_kSmoothnessPrefix}open_duration_ms';
 const _kSmoothnessCloseDurationMs = '${_kSmoothnessPrefix}close_duration_ms';
 const _kSmoothnessCurve = '${_kSmoothnessPrefix}curve';
@@ -16,6 +19,12 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
         _prefs.getBool(_kSmoothnessDepthEnabled) ??
         NexSmoothnessLabConfig.defaultDepthEnabled,
     depthBlurEnabled: _prefs.getBool(_kSmoothnessDepthBlurEnabled) ?? true,
+    liveDepthBlur: _prefs.getBool(_kSmoothnessLiveBlur) ?? false,
+    gradualDepthBlur: _prefs.getBool(_kSmoothnessGradualBlur) ?? true,
+    depthBlurSigma: NexSmoothnessLabConfig.normalizeBlurSigma(
+      _prefs.getDouble(_kSmoothnessBlurSigma) ??
+          NexSmoothnessLabConfig.defaultBlurSigma,
+    ),
     openDurationMs:
         (_prefs.getInt(_kSmoothnessOpenDurationMs) ??
                 NexSmoothnessLabConfig.defaultOpenDurationMs)
@@ -41,6 +50,19 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
 
   Future<void> setSmoothnessDepthBlurEnabled(bool value) =>
       _setBool(_kSmoothnessDepthBlurEnabled, value);
+
+  Future<void> setSmoothnessLiveDepthBlur(bool value) =>
+      _setBool(_kSmoothnessLiveBlur, value);
+
+  Future<void> setSmoothnessGradualDepthBlur(bool value) =>
+      _setBool(_kSmoothnessGradualBlur, value);
+
+  Future<void> setSmoothnessDepthBlurSigma(double value) async {
+    final clamped = NexSmoothnessLabConfig.normalizeBlurSigma(value);
+    if (_prefs.getDouble(_kSmoothnessBlurSigma) == clamped) return;
+    await _prefs.setDouble(_kSmoothnessBlurSigma, clamped);
+    _notifyNow();
+  }
 
   Future<void> setSmoothnessOpenDurationMs(int ms) async {
     final clamped = ms.clamp(
@@ -145,6 +167,9 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     await Future.wait([
       _prefs.remove(_kSmoothnessDepthEnabled),
       _prefs.remove(_kSmoothnessDepthBlurEnabled),
+      _prefs.remove(_kSmoothnessLiveBlur),
+      _prefs.remove(_kSmoothnessGradualBlur),
+      _prefs.remove(_kSmoothnessBlurSigma),
       _prefs.remove(_kSmoothnessOpenDurationMs),
       _prefs.remove(_kSmoothnessCloseDurationMs),
       _prefs.remove(_kSmoothnessCurve),
