@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.15.4
+
+- **AI settings** — Assistant and Recap settings are more compact, with clearer controls and a creativity slider. Memory settings are kept in the Assistant section.
+
+- **Appearance** — Card appearance and app icon settings are grouped under Advanced. The Home layout panel has a clearer border while keeping the live preview visible.
+
+- **Smoothness Lab** — Compare the original and optimized blur, adjust blur intensity and background dimming, and choose gradual or instant blur transitions.
+
 - **Assistant settings** — Rapid changes to separate capabilities are retained. The name field supports mixed-direction editing and the creativity control fits narrow screens at large text sizes.
 
 - **Mixed writing** — Both editors follow rendered line edges for mixed Persian and English, including wrapped text and selection handles. Undo now replays cuts at the original selection.
