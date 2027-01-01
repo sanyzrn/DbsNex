@@ -69,6 +69,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
     return NexSettingsField(
       icon: Icons.tune,
       label: '$label · ${formatted(lab.depthBlurSigma)}',
+      note: nexLabel(context, 'Default: 2.5', 'پیش‌فرض: ۲٫۵'),
       child: SliderTheme(
         data: _effectSliderTheme(context),
         child: Slider(
@@ -87,7 +88,6 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
               unawaited(prefs.setSmoothnessDepthBlurSigma(value)),
         ),
       ),
-      note: nexLabel(context, 'Default: 2.5', 'پیش‌فرض: ۲٫۵'),
     );
   }
 
