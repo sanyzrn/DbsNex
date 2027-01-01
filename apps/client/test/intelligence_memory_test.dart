@@ -163,13 +163,15 @@ void main() {
         await tester.ensureVisible(memory);
         await tester.pumpAndSettle();
         final l10n = AppLocalizations.of(tester.element(memory));
+        // A Recap style can have the same text as the Assistant row title.
+        // Match only the ListTile title, not its subtitle.
         ListTile row(String title) => tester.widget<ListTile>(
-          find
-              .ancestor(
-                of: find.text(title).last,
-                matching: find.byType(ListTile),
-              )
-              .first,
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is ListTile &&
+                widget.title is Text &&
+                (widget.title as Text).data == title,
+          ),
         );
         for (final title in [l10n.assistant, l10n.memoryTitle]) {
           expect(row(title).enabled, isFalse);
