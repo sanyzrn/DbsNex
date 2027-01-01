@@ -67,8 +67,9 @@ abstract final class NexFileKinds {
     final byMime = _fromMime(mimeType);
     if (byMime == NexFileKind.plainText &&
         path != null &&
-        _byExtension[extensionOf(path)] == NexFileKind.code)
+        _byExtension[extensionOf(path)] == NexFileKind.code) {
       return NexFileKind.code;
+    }
     if (byMime != null) return byMime;
     if (path == null || path.isEmpty) return NexFileKind.other;
     return _byExtension[extensionOf(path)] ?? NexFileKind.other;

@@ -61,8 +61,9 @@ enum NexCodeLanguage {
   static NexCodeLanguage? fromMime(String? mime) {
     final type = mime?.split(';').first.trim().toLowerCase();
     if (type == null ||
-        !(type.startsWith('application/') || type.startsWith('text/')))
+        !(type.startsWith('application/') || type.startsWith('text/'))) {
       return null;
+    }
     final id = type.split('/').last.replaceFirst(RegExp(r'^x-'), '');
     if (id == 'plain' || id == 'text') return null;
     return switch (id) {
@@ -80,8 +81,9 @@ enum NexCodeLanguage {
     String? mime,
   ) {
     final byMime = fromMime(mime);
-    if (byMime == diff || fromId(extension) == diff || looksLikeDiff(text))
+    if (byMime == diff || fromId(extension) == diff || looksLikeDiff(text)) {
       return diff;
+    }
     return byMime ?? fromId(extension);
   }
 
