@@ -214,11 +214,18 @@ void _smoothnessSettings() {
           200,
           scrollable: find.byType(Scrollable).last,
         );
-        await tester.ensureVisible(advanced);
+        await Scrollable.ensureVisible(
+          tester.element(advanced),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        expect(advanced.hitTestable(), findsOneWidget);
         await tester.tap(advanced);
         await tester.pumpAndSettle();
         final motion = find.byKey(const ValueKey('appearance-motion'));
         await tester.ensureVisible(motion);
+        await tester.pumpAndSettle();
+        expect(motion.hitTestable(), findsOneWidget);
         await tester.tap(motion);
         await tester.pumpAndSettle();
         expect(find.byType(MotionAppearanceScreen), findsOneWidget);

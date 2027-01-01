@@ -25,6 +25,8 @@ void main() {
                     config: const NexSmoothnessLabConfig(
                       openDurationMs: 240,
                       closeDurationMs: 170,
+                      liveDepthBlur: true,
+                      depthBlurSigma: 3.5,
                     ),
                     builder: (_) =>
                         const SizedBox(width: double.infinity, height: 460),
@@ -63,7 +65,9 @@ void main() {
       samples++;
     }
     debugPrint('reverse $samples area $clipped/$total = ${clipped / total}');
-    expect(samples, 16);
+    // Sigma 3.5 stays above the visibility threshold for 17 frames at 120 Hz.
+    // Keep the per-frame clip and total-area bounds unchanged.
+    expect(samples, 17);
     expect(clipped / total, lessThan(0.7));
     await tester.pumpAndSettle();
     expect(blur, findsNothing);
