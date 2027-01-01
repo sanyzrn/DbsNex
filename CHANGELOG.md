@@ -4,7 +4,13 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.15.5
+
 - **Home View** — The profile avatar now opens Settings, Private Vault and Home View from the bottom dock. Switch Light, Dark and Night and preview Home layout changes live. In Appearance settings, show, hide and reorder the controls or restore their default arrangement.
+
+- **Profile** — The Settings header is cleaner, with a larger avatar and centered details. The constellation stays on the Profile page, where the duplicated bio has been removed from the header.
+
+- **Motion and effects** — Live blur is the default, with adjustable strength and dimming and individual reset controls. Motion and effects settings are now available under Appearance > Advanced.
 
 ## v2.15.4
 
