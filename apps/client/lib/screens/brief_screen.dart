@@ -6,7 +6,6 @@ import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
-import '../widgets/choice_cards.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/nex_shelf.dart';
 import '../widgets/nex_text_field.dart';
@@ -72,7 +71,6 @@ class _BriefScreenState extends State<BriefScreen> {
   }
 
   Widget _body(BuildContext context, AppLocalizations l10n) {
-    final theme = Theme.of(context);
     final prefs = widget.preferences;
     final style = prefs.briefStyle;
     final hasModel = prefs.aiEnabled && aiTextAvailableWith(prefs.aiProvider);
@@ -107,58 +105,39 @@ class _BriefScreenState extends State<BriefScreen> {
           ),
         ),
         if (prefs.showDaySummary) ...[
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: NexSpacing.sm,
-              bottom: NexSpacing.lg,
-            ),
-            child: Text(
-              l10n.briefSubtitle,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          // The five presets, outside a card rather than inside one. They are
-          // the choice this screen exists for and they carry a sentence each;
-          // stacked inside a grouped card with dividers between them they read
-          // as a list of settings rather than as five answers to one question.
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: NexSpacing.sm,
-              bottom: NexSpacing.sm,
-            ),
-            child: Text(
-              l10n.briefStyleLabel,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ),
-          for (final entry in _styles(l10n))
-            _StyleRow(
-              icon: entry.icon,
-              label: entry.label,
-              about: entry.about,
-              selected: style == entry.value,
-              onTap: () => unawaited(prefs.setBriefStyle(entry.value)),
-            ),
-          // One line of consequence under the list, never two: what this choice
-          // costs or saves, said where the choice is made rather than in a help
-          // page nobody opens.
-          if (!style.usesModel)
-            _Note(text: l10n.briefOffline, icon: Icons.wifi_off_outlined)
-          else if (!hasModel)
-            _Note(
-              text: l10n.briefNeedsAi,
-              icon: Icons.info_outline,
-              warn: true,
-            ),
-          const SizedBox(height: NexSpacing.lg),
           NexSettingsGroup(
-            title: l10n.briefTitle,
+            title: l10n.briefStyleLabel,
+            showHeading: false,
             children: [
+              NexSettingsPicker<NexBriefStyle>(
+                icon: Icons.auto_awesome_outlined,
+                label: l10n.briefStyleLabel,
+                options: [
+                  for (final entry in _styles(l10n))
+                    NexSettingOption(
+                      entry.value,
+                      entry.label,
+                      description: entry.about,
+                      icon: entry.icon,
+                    ),
+                ],
+                selected: style,
+                onSelected: (value) => unawaited(prefs.setBriefStyle(value)),
+              ),
+              if (!style.usesModel || !hasModel)
+                Padding(
+                  padding: const EdgeInsets.all(NexSpacing.sm),
+                  child: !style.usesModel
+                      ? _Note(
+                          text: l10n.briefOffline,
+                          icon: Icons.wifi_off_outlined,
+                        )
+                      : _Note(
+                          text: l10n.briefNeedsAi,
+                          icon: Icons.info_outline,
+                          warn: true,
+                        ),
+                ),
               if (style == NexBriefStyle.custom)
                 NexSettingsField(
                   icon: Icons.format_quote_outlined,
@@ -183,24 +162,21 @@ class _BriefScreenState extends State<BriefScreen> {
                   NexBriefLength.medium => l10n.briefLengthMediumAbout,
                   NexBriefLength.long => l10n.briefLengthLongAbout,
                 },
-                child: NexChoiceCards<NexBriefLength>(
+                child: NexSettingsChoices<NexBriefLength>(
                   selected: prefs.briefLength,
                   onSelected: (value) => unawaited(prefs.setBriefLength(value)),
-                  choices: [
-                    NexChoice(
-                      value: NexBriefLength.short,
-                      label: l10n.assistantLengthBrief,
-                      preview: const NexScriptSample(icon: Icons.short_text),
+                  options: [
+                    NexSettingOption(
+                      NexBriefLength.short,
+                      l10n.assistantLengthBrief,
                     ),
-                    NexChoice(
-                      value: NexBriefLength.medium,
-                      label: l10n.assistantLengthStandard,
-                      preview: const NexScriptSample(icon: Icons.subject),
+                    NexSettingOption(
+                      NexBriefLength.medium,
+                      l10n.assistantLengthStandard,
                     ),
-                    NexChoice(
-                      value: NexBriefLength.long,
-                      label: l10n.assistantLengthFull,
-                      preview: const NexScriptSample(icon: Icons.notes),
+                    NexSettingOption(
+                      NexBriefLength.long,
+                      l10n.assistantLengthFull,
                     ),
                   ],
                 ),
@@ -233,25 +209,22 @@ class _BriefScreenState extends State<BriefScreen> {
                 icon: Icons.g_translate_outlined,
                 label: l10n.aiOutputLanguage,
                 note: l10n.briefLanguageShared,
-                child: NexChoiceCards<AiOutputLanguage>(
+                child: NexSettingsChoices<AiOutputLanguage>(
                   selected: prefs.aiOutputLanguage,
                   onSelected: (value) =>
                       unawaited(prefs.setAiOutputLanguage(value)),
-                  choices: [
-                    NexChoice(
-                      value: AiOutputLanguage.auto,
-                      label: l10n.aiOutputLanguageAuto,
-                      preview: const NexScriptSample(icon: Icons.auto_awesome),
+                  options: [
+                    NexSettingOption(
+                      AiOutputLanguage.auto,
+                      l10n.aiOutputLanguageAuto,
                     ),
-                    NexChoice(
-                      value: AiOutputLanguage.english,
-                      label: l10n.aiOutputLanguageEnglish,
-                      preview: const NexScriptSample(sample: 'Aa'),
+                    NexSettingOption(
+                      AiOutputLanguage.english,
+                      l10n.aiOutputLanguageEnglish,
                     ),
-                    NexChoice(
-                      value: AiOutputLanguage.persian,
-                      label: l10n.aiOutputLanguagePersian,
-                      preview: const NexScriptSample(sample: 'فا'),
+                    NexSettingOption(
+                      AiOutputLanguage.persian,
+                      l10n.aiOutputLanguagePersian,
                     ),
                   ],
                 ),
@@ -340,93 +313,6 @@ class _StyleEntry {
   final IconData icon;
   final String label;
   final String about;
-}
-
-/// One preset, with the sentence that says what picking it does.
-///
-/// A row rather than one of the small cards the length choices use, because
-/// these five cannot be told apart by looking at them. "Planner" and
-/// "Assistant" are both a model writing a line; what separates them is a
-/// sentence, so the sentence is on the control.
-class _StyleRow extends StatelessWidget {
-  const _StyleRow({
-    required this.icon,
-    required this.label,
-    required this.about,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String about;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.10)
-            : scheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NexRadius.lg),
-          side: BorderSide(
-            color: selected ? scheme.primary : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(NexSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: NexSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: theme.textTheme.bodyMedium),
-                      const SizedBox(height: NexSpacing.xs),
-                      Text(
-                        about,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (selected)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: NexSpacing.sm,
-                    ),
-                    child: Icon(
-                      Icons.check_circle,
-                      size: 20,
-                      color: scheme.primary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Note extends StatelessWidget {

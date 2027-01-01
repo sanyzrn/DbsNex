@@ -18,6 +18,7 @@ import 'landscape/catalog.dart';
 import 'landscape/screen.dart' show LandscapeBetaBadge;
 import '../app_version.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/nex_capsule_slider.dart';
 import '../widgets/ai_capability_status.dart';
 import '../widgets/capture_flick.dart';
 import '../widgets/choice_cards.dart';
@@ -54,7 +55,6 @@ import 'text_sync_screen.dart';
 import 'guide_screen.dart';
 import 'assistant_screen.dart';
 import 'brief_screen.dart';
-import 'memory_screen.dart';
 import 'disclosures_screen.dart';
 import 'metrics_screen.dart';
 import 'modules_screen.dart';
@@ -557,7 +557,8 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.auto_awesome_outlined,
           title: l10n.intelligenceOpen,
-          keywords: 'AI provider API key model offline transcription OCR هوش مصنوعی ارائه‌دهنده کلید مدل آفلاین رونویسی',
+          keywords:
+              'AI provider API key model offline transcription OCR هوش مصنوعی ارائه‌دهنده کلید مدل آفلاین رونویسی',
           value: preferences.aiEnabled
               ? nexProviderName(l10n, preferences.aiProvider.provider)
               : l10n.intelligenceOff,
@@ -580,7 +581,8 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.chat_bubble_outline,
           title: l10n.assistant,
           enabled: preferences.aiEnabled,
-          keywords: 'chat tone answer length stay in my notes دستیار گفتگو لحن',
+          keywords:
+              'chat tone answer length stay in my notes دستیار گفتگو لحن حافظه معرفی کوتاه memory introduction',
           value: l10n.assistantSubtitle,
           onTap: () => Navigator.push(
             context,
@@ -607,20 +609,6 @@ class SettingsSheet extends StatelessWidget {
             context,
             NexPageRoute<void>(
               builder: (_) => BriefScreen(preferences: preferences),
-            ),
-          ),
-        ),
-        _Row(
-          key: const ValueKey('intelligence-memory-row'),
-          icon: Icons.psychology_outlined,
-          title: l10n.memoryTitle,
-          keywords: 'memory introduction about me حافظه معرفی کوتاه',
-          value: l10n.memorySubtitle,
-          enabled: preferences.aiEnabled,
-          onTap: () => Navigator.push(
-            context,
-            NexPageRoute<void>(
-              builder: (_) => MemoryScreen(preferences: preferences),
             ),
           ),
         ),
@@ -663,7 +651,8 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.cloud_upload_outlined,
           title: l10n.disclosuresTitle,
-          keywords: 'privacy sent provider log disclosure data left device حریم خصوصی ارسال فرستاده خارج شد',
+          keywords:
+              'privacy sent provider log disclosure data left device حریم خصوصی ارسال فرستاده خارج شد',
           value: l10n.disclosuresRow,
           onTap: () => Navigator.push(
             context,
@@ -675,7 +664,8 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.speed_outlined,
           title: l10n.metricsTitle,
-          keywords: 'speed performance metrics measure startup reliability crash سرعت کارایی اندازه‌گیری پایداری',
+          keywords:
+              'speed performance metrics measure startup reliability crash سرعت کارایی اندازه‌گیری پایداری',
           value: preferences.metricsEnabled
               ? l10n.metricsRowOn
               : l10n.metricsRowOff,

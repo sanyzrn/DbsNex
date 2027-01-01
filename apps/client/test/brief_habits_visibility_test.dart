@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/screens/brief_screen.dart';
 import 'support/nex_harness.dart';
@@ -37,4 +38,36 @@ void main() {
       },
     );
   }
+  testWidgets('compact Recap controls preserve report style and length', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await h.preferences.setShowDaySummary(true);
+    await h.preferences.setBriefStyle(NexBriefStyle.assistant);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BriefScreen(preferences: h.preferences),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(BriefScreen)));
+    await tester.tap(find.text(l10n.briefStyleLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.briefStyleReport));
+    await tester.pumpAndSettle();
+    expect(h.preferences.briefStyle, NexBriefStyle.report);
+    expect(find.text(l10n.briefOffline), findsOneWidget);
+    expect(find.byKey(const ValueKey('brief-unlimited-tokens')), findsNothing);
+    await tester.tap(find.text(l10n.assistantLengthFull));
+    await tester.pumpAndSettle();
+    expect(h.preferences.briefLength, NexBriefLength.long);
+    expect(tester.takeException(), isNull);
+  });
 }

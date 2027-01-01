@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
-import 'package:nex_core/nex_core.dart' show nexDigits;
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -10,27 +9,12 @@ import '../l10n/app_localizations.dart';
 import 'package:nex_ai/cloud.dart';
 
 import '../platform/nex_preferences.dart';
-import 'choice_cards.dart';
+import '../screens/memory_screen.dart';
 import 'settings_group.dart';
+import 'nex_capsule_slider.dart';
 import 'nex_text_field.dart';
 
-/// How the assistant behaves, wherever it is being tuned from.
-///
-/// It was one flat column: five section titles, three rows of choice cards, a
-/// text field and a switch, all at the same level with nothing to say which
-/// went with which. Read top to bottom it was a list of controls rather than
-/// an answer to any question a person actually has, and the two questions
-/// people do have — "how does it talk" and "what can it see" — had their
-/// answers interleaved.
-///
-/// So: three groups, in the cards Settings already uses, in that order. Voice
-/// first because it is the one people change; reach second because it is the
-/// one with a privacy consequence; the standing instruction last because it
-/// is the only one that takes typing.
-///
-/// A body rather than a screen, because it is now opened from two places: the
-/// Settings row it has always had, and the chat itself — where the thing you
-/// want to change is usually the thing you just watched go wrong.
+/// Shared by the dedicated page and the assistant's in-chat settings.
 class AssistantSettingsBody extends StatefulWidget {
   const AssistantSettingsBody({
     super.key,
@@ -43,7 +27,7 @@ class AssistantSettingsBody extends StatefulWidget {
       NexSpacing.lg,
     ),
     this.shrinkWrap = false,
-    this.extraSections = const [],
+    this.extraAccessRows = const [],
   });
 
   final NexPreferences preferences;
@@ -54,7 +38,7 @@ class AssistantSettingsBody extends StatefulWidget {
 
   final EdgeInsets padding;
   final bool shrinkWrap;
-  final List<Widget> extraSections;
+  final List<Widget> extraAccessRows;
 
   @override
   State<AssistantSettingsBody> createState() => _AssistantSettingsBodyState();
@@ -75,12 +59,6 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
     super.dispose();
   }
 
-  /// Saved as it is typed rather than behind a Save button.
-  ///
-  /// Every other control here commits on the tap that changes it, and a lone
-  /// field that needed confirming would be the one setting people lose by
-  /// backing out. The write is to shared preferences — cheap enough that a
-  /// keystroke's worth of it is not worth debouncing.
   void _saveInstruction(String value) =>
       unawaited(widget.preferences.setAiInstruction(value));
 
@@ -91,7 +69,6 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
   Widget build(BuildContext context) {
     final preferences = widget.preferences;
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: preferences,
       builder: (context, _) => ListView(
@@ -105,6 +82,7 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
               NexSettingsField(
                 icon: Icons.badge_outlined,
                 label: l10n.assistantCallMe,
+                note: l10n.assistantAboutYouNote,
                 child: NexAutoDirection(
                   controller: _name,
                   builder: (context, direction) => TextField(
@@ -117,84 +95,62 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
                       hintText: l10n.assistantCallMeHint,
+                      isDense: true,
+                      counterText: '',
                     ),
                   ),
                 ),
               ),
-              // The assistant's chosen name still goes in its requests.
-              // The introduction has moved to the separately opted-in Memory.
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: NexSpacing.md,
-                  end: NexSpacing.md,
-                  bottom: NexSpacing.md,
-                  top: NexSpacing.xs,
-                ),
-                child: Text(
-                  l10n.assistantAboutYouNote,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+              ListTile(
+                key: const ValueKey('assistant-memory-row'),
+                leading: const Icon(Icons.psychology_outlined),
+                title: Text(l10n.assistantMemoryShortcut),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: preferences.aiEnabled,
+                onTap: !preferences.aiEnabled
+                    ? null
+                    : () => unawaited(
+                        Navigator.of(context).push<void>(
+                          NexPageRoute<void>(
+                            builder: (_) =>
+                                MemoryScreen(preferences: preferences),
+                          ),
+                        ),
+                      ),
               ),
-            ],
-          ),
-          NexSettingsGroup(
-            title: l10n.assistantVoiceGroup,
-            children: [
-              NexSettingsField(
+              NexSettingsPicker<AiResponseStyle>(
                 icon: Icons.record_voice_over_outlined,
                 label: l10n.assistantResponseStyle,
-                child: NexChoiceCards<AiResponseStyle>(
-                  selected: preferences.aiResponseStyle,
-                  onSelected: (value) =>
-                      unawaited(preferences.setAiResponseStyle(value)),
-                  choices: [
-                    NexChoice(
-                      value: AiResponseStyle.natural,
-                      label: l10n.assistantStyleNatural,
-                      preview: const NexScriptSample(icon: Icons.waves),
-                    ),
-                    NexChoice(
-                      value: AiResponseStyle.friendly,
-                      label: l10n.assistantStyleFriendly,
-                      preview: const NexScriptSample(
-                        icon: Icons.sentiment_satisfied_alt,
-                      ),
-                    ),
-                    NexChoice(
-                      value: AiResponseStyle.formal,
-                      label: l10n.assistantStyleFormal,
-                      preview: const NexScriptSample(icon: Icons.work_outline),
-                    ),
-                    NexChoice(
-                      value: AiResponseStyle.serious,
-                      label: l10n.assistantStyleSerious,
-                      preview: const NexScriptSample(
-                        icon: Icons.gavel_outlined,
-                      ),
-                    ),
-                    NexChoice(
-                      value: AiResponseStyle.romantic,
-                      label: l10n.assistantStyleRomantic,
-                      preview: const NexScriptSample(
-                        icon: Icons.favorite_outline,
-                      ),
-                    ),
-                    NexChoice(
-                      value: AiResponseStyle.custom,
-                      label: l10n.assistantStyleCustom,
-                      preview: const NexScriptSample(icon: Icons.edit_outlined),
-                    ),
-                  ],
-                ),
+                selected: preferences.aiResponseStyle,
+                onSelected: (value) =>
+                    unawaited(preferences.setAiResponseStyle(value)),
+                options: [
+                  NexSettingOption(
+                    AiResponseStyle.natural,
+                    l10n.assistantStyleNatural,
+                  ),
+                  NexSettingOption(
+                    AiResponseStyle.friendly,
+                    l10n.assistantStyleFriendly,
+                  ),
+                  NexSettingOption(
+                    AiResponseStyle.formal,
+                    l10n.assistantStyleFormal,
+                  ),
+                  NexSettingOption(
+                    AiResponseStyle.serious,
+                    l10n.assistantStyleSerious,
+                  ),
+                  NexSettingOption(
+                    AiResponseStyle.romantic,
+                    l10n.assistantStyleRomantic,
+                  ),
+                  NexSettingOption(
+                    AiResponseStyle.custom,
+                    l10n.assistantStyleCustom,
+                  ),
+                ],
               ),
-              // The instruction, and only under Custom. These were two
-              // sections — five preset tones, and a free-text note about tone
-              // — which is two controls for one thing: pick "Formal", write
-              // "be witty and sarcastic", and nothing says which one the
-              // assistant should follow. Custom is simply the sixth preset,
-              // the one you write yourself.
               if (preferences.aiResponseStyle == AiResponseStyle.custom)
                 NexSettingsField(
                   icon: Icons.format_quote_outlined,
@@ -212,57 +168,29 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                   ),
                 ),
               NexSettingsField(
-                icon: Icons.tune,
-                label: l10n.assistantCreativity,
-                child: NexChoiceCards<AiCreativity>(
-                  selected: preferences.aiCreativity,
-                  onSelected: (value) =>
-                      unawaited(preferences.setAiCreativity(value)),
-                  choices: [
-                    NexChoice(
-                      value: AiCreativity.precise,
-                      label: l10n.assistantCreativityPrecise,
-                      preview: const NexScriptSample(icon: Icons.straighten),
-                    ),
-                    NexChoice(
-                      value: AiCreativity.balanced,
-                      label: l10n.assistantCreativityBalanced,
-                      preview: const NexScriptSample(icon: Icons.balance),
-                    ),
-                    NexChoice(
-                      value: AiCreativity.inventive,
-                      label: l10n.assistantCreativityInventive,
-                      preview: const NexScriptSample(icon: Icons.auto_awesome),
-                    ),
-                  ],
-                ),
-              ),
-              NexSettingsField(
                 icon: Icons.notes_outlined,
                 label: l10n.assistantLength,
-                child: NexChoiceCards<AiAnswerLength>(
+                child: NexSettingsChoices<AiAnswerLength>(
                   selected: preferences.aiAnswerLength,
                   onSelected: (value) =>
                       unawaited(preferences.setAiAnswerLength(value)),
-                  choices: [
-                    NexChoice(
-                      value: AiAnswerLength.brief,
-                      label: l10n.assistantLengthBrief,
-                      preview: const NexScriptSample(icon: Icons.short_text),
+                  options: [
+                    NexSettingOption(
+                      AiAnswerLength.brief,
+                      l10n.assistantLengthBrief,
                     ),
-                    NexChoice(
-                      value: AiAnswerLength.standard,
-                      label: l10n.assistantLengthStandard,
-                      preview: const NexScriptSample(icon: Icons.subject),
+                    NexSettingOption(
+                      AiAnswerLength.standard,
+                      l10n.assistantLengthStandard,
                     ),
-                    NexChoice(
-                      value: AiAnswerLength.full,
-                      label: l10n.assistantLengthFull,
-                      preview: const NexScriptSample(icon: Icons.notes),
+                    NexSettingOption(
+                      AiAnswerLength.full,
+                      l10n.assistantLengthFull,
                     ),
                   ],
                 ),
               ),
+              _CreativitySlider(preferences: preferences),
             ],
           ),
           NexSettingsGroup(
@@ -271,9 +199,6 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
               NexSettingsField(
                 icon: Icons.layers_outlined,
                 label: l10n.assistantContext,
-                // Shown only once a big size is actually chosen. A permanent
-                // warning under a control most people leave at 20 is noise;
-                // the same sentence at the moment it applies is information.
                 note:
                     NexPreferences.aiNotesContextIsSlow(
                       preferences.aiNotesContextCount,
@@ -282,25 +207,17 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                     : preferences.aiNotesContextCount == 0
                     ? l10n.assistantContextNoneNote
                     : null,
-                child: NexChoiceCards<int>(
+                child: NexSettingsChoices<int>(
                   selected: preferences.aiNotesContextCount,
                   onSelected: (value) =>
                       unawaited(preferences.setAiNotesContextCount(value)),
-                  choices: [
+                  options: [
                     for (final count in NexPreferences.aiNotesContextChoices)
-                      NexChoice(
-                        value: count,
-                        label: count == 0
+                      NexSettingOption(
+                        count,
+                        count == 0
                             ? l10n.assistantContextNone
                             : l10n.assistantContextCount(count),
-                        preview: NexScriptSample(
-                          sample: count == 0
-                              ? '—'
-                              : nexDigits(
-                                  '$count',
-                                  persian: l10n.localeName == 'fa',
-                                ),
-                        ),
                       ),
                   ],
                 ),
@@ -322,7 +239,6 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                 title: Text(l10n.assistantUseTools),
                 subtitle: Text(l10n.assistantUseToolsSubtitle),
               ),
-              // Only where the assistant can hear: the provider takes audio.
               if (preferences.aiProvider.supportsTranscription)
                 NexSwitchTile(
                   secondary: const Icon(Icons.record_voice_over_outlined),
@@ -332,9 +248,132 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                   title: Text(l10n.assistantVoiceReview),
                   subtitle: Text(l10n.assistantVoiceReviewSubtitle),
                 ),
+              ...widget.extraAccessRows,
             ],
           ),
-          ...widget.extraSections,
+        ],
+      ),
+    );
+  }
+}
+
+/// The three existing creativity levels, using the native slider's keyboard,
+/// drag and accessibility behavior rather than adding a new AI parameter.
+class _CreativitySlider extends StatelessWidget {
+  const _CreativitySlider({required this.preferences});
+
+  final NexPreferences preferences;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const values = AiCreativity.values;
+    final labels = [
+      l10n.assistantCreativityPrecise,
+      l10n.assistantCreativityBalanced,
+      l10n.assistantCreativityInventive,
+    ];
+    final current = preferences.aiCreativity.index;
+    return Padding(
+      padding: const EdgeInsets.all(NexSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(l10n.assistantCreativity, style: theme.textTheme.bodyMedium),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(NexRadius.sm),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: NexSpacing.md,
+                        vertical: NexSpacing.xs,
+                      ),
+                      child: Text(
+                        labels[current],
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.cropReset,
+                    onPressed: current == AiCreativity.balanced.index
+                        ? null
+                        : () => unawaited(
+                            preferences.setAiCreativity(AiCreativity.balanced),
+                          ),
+                    icon: const Icon(Icons.restart_alt_rounded),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: NexSpacing.sm,
+              trackShape: const NexCapsuleTrack(ramp: true),
+              activeTrackColor: scheme.primary,
+              inactiveTrackColor: Color.alphaBlend(
+                scheme.primary.withValues(alpha: .12),
+                scheme.surfaceContainerHighest,
+              ),
+              thumbColor: Colors.white,
+              thumbShape: NexCapsuleThumb(
+                outline: Color.lerp(Colors.white, scheme.outline, .36)!,
+                grip: nexReadableOn(
+                  scheme.onSurfaceVariant,
+                  Colors.white,
+                  ratio: 3,
+                ),
+                shadow: scheme.shadow.withValues(alpha: .14),
+              ),
+              overlayShape: const RoundSliderOverlayShape(
+                overlayRadius: NexSpacing.md,
+              ),
+              overlayColor: scheme.primary.withValues(alpha: .12),
+              tickMarkShape: SliderTickMarkShape.noTickMark,
+              showValueIndicator: ShowValueIndicator.never,
+            ),
+            child: Slider(
+              key: const ValueKey('assistant-creativity-slider'),
+              value: current.toDouble(),
+              max: (values.length - 1).toDouble(),
+              divisions: values.length - 1,
+              label: labels[current],
+              semanticFormatterCallback: (value) => labels[value.round()],
+              onChanged: (value) {
+                if (values[value.round()] != preferences.aiCreativity) {
+                  unawaited(preferences.setAiCreativity(values[value.round()]));
+                }
+              },
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(labels.first, style: theme.textTheme.bodySmall),
+              ),
+              Expanded(
+                child: Text(
+                  labels.last,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

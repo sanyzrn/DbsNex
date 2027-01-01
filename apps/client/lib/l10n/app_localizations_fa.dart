@@ -378,14 +378,14 @@ class AppLocalizationsFa extends AppLocalizations {
   String get assistantVoiceGroup => 'چطور حرف بزند';
 
   @override
-  String get assistantReachGroup => 'چه چیزی را می‌بیند';
+  String get assistantReachGroup => 'دسترسی‌ها';
 
   @override
   String get assistantAboutYouNote =>
-      'این نام همراه درخواست‌های دستیار ارسال می‌شود تا شما را با آن صدا کند. نام جداگانهٔ پروفایل روی همین دستگاه می‌ماند. معرفی کوتاه را می‌توانید جداگانه در هوش مصنوعی ← حافظه فعال کنید.';
+      'این نام برای خطاب‌کردن شما همراه درخواست دستیار ارسال می‌شود؛ نام پروفایل روی دستگاه می‌ماند.';
 
   @override
-  String get assistantAboutYouGroup => 'دربارهٔ شما';
+  String get assistantAboutYouGroup => 'شخصی‌سازی';
 
   @override
   String get assistantProfileIntro =>

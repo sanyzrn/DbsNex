@@ -117,12 +117,12 @@
   "groupDeleted": "{count} notes deleted",
   "@groupDeleted": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "assistantVoiceGroup": "How it talks",
-  "assistantReachGroup": "What it can see",
-  "assistantAboutYouNote": "This name is sent with assistant requests so it can address you. Your separate profile name stays on this device. A short introduction can be enabled separately in Intelligence → Memory.",
+  "assistantReachGroup": "Access",
+  "assistantAboutYouNote": "This name is sent with assistant requests. Your separate profile name stays on this device.",
   "@assistantAboutYouNote": {
     "description": "Says that the assistant's name and introduction reach the AI provider"
   },
-  "assistantAboutYouGroup": "About you",
+  "assistantAboutYouGroup": "Personalization",
   "assistantProfileIntro": "Choose how the assistant addresses you and how it responds. A short introduction is available separately in Memory.",
   "assistantCallMe": "What should it call you?",
   "assistantCallMeHint": "Your preferred name",

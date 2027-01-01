@@ -381,14 +381,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantVoiceGroup => 'How it talks';
 
   @override
-  String get assistantReachGroup => 'What it can see';
+  String get assistantReachGroup => 'Access';
 
   @override
   String get assistantAboutYouNote =>
-      'This name is sent with assistant requests so it can address you. Your separate profile name stays on this device. A short introduction can be enabled separately in Intelligence → Memory.';
+      'This name is sent with assistant requests. Your separate profile name stays on this device.';
 
   @override
-  String get assistantAboutYouGroup => 'About you';
+  String get assistantAboutYouGroup => 'Personalization';
 
   @override
   String get assistantProfileIntro =>
