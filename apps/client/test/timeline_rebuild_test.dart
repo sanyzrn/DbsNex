@@ -1530,12 +1530,14 @@ void main() {
     expect(preferences.timelineGrid, isFalse);
     expect(find.byType(NexNoteGridCard), findsNothing);
     await openFullHomeLayout(tester);
-    await tester.tap(find.byKey(const ValueKey('layout-console-view')));
+    await tester.ensureVisible(find.byKey(const ValueKey('layout-view-grid')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout-view-grid')));
     await tester.pumpAndSettle();
     expect(preferences.timelineGrid, isTrue);
     expect(find.byType(NexNoteGridCard), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('layout-view-list')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout-view-list')));
     await tester.pumpAndSettle();
     expect(preferences.timelineGrid, isFalse);
@@ -1777,7 +1779,7 @@ void main() {
       expect(find.text('All'), findsOneWidget);
 
       await openFullHomeLayout(tester);
-      await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
+      await tester.ensureVisible(find.byKey(const ValueKey('layout-tags')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('layout-tags')));
       await tester.pumpAndSettle();
@@ -1801,7 +1803,7 @@ void main() {
       expect(find.byTooltip('Search'), findsNothing);
 
       await openFullHomeLayout(tester);
-      await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
+      await tester.ensureVisible(find.byKey(const ValueKey('layout-search')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('layout-search')));
       await tester.pumpAndSettle();

@@ -15,6 +15,7 @@ import 'package:nex_client/screens/smoothness_lab_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/hidden_lab.dart';
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 const _wallEpoch = 1700000000000000;
@@ -447,7 +448,7 @@ void main() {
       }
 
       // Open Settings -> About -> tap DbsStudio five times.
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tapHomeSettings(tester);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsSheet), findsOneWidget);
       await openHiddenSmoothnessLab(tester);
@@ -585,7 +586,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 40));
     }
 
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tapHomeSettings(tester);
     await tester.pumpAndSettle();
     await openHiddenSmoothnessLab(tester);
     final measureButton = find.byKey(const ValueKey('smoothness-measure'));

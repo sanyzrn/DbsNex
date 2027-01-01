@@ -13,6 +13,7 @@ import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_client/widgets/nex_dialog.dart' show NexSheetHandle;
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 void main() {
@@ -85,6 +86,15 @@ void main() {
         }
 
         final live = bytes();
+        if (settings) {
+          // The dock now opens a menu first. Sample just before the Settings
+          // route starts rather than including time spent opening that menu.
+          await tester.tap(homeProfileMenu(tester));
+          await tester.pumpAndSettle();
+          updates = 0;
+          homeBuilds = 0;
+          sceneBuilds = 0;
+        }
         Future<Uint8List?> pixels() => tester.runAsync(() async {
           final image = await layer.toImage(
             pixelRatio: tester.view.devicePixelRatio,
@@ -123,11 +133,11 @@ void main() {
 
         await replay('live');
 
-        await tester.tap(
-          settings
-              ? find.byIcon(Icons.settings_outlined)
-              : find.byType(NoteCard).first,
-        );
+        if (settings) {
+          await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
+        } else {
+          await tester.tap(find.byType(NoteCard).first);
+        }
         await tester.pump();
         await tester.pump(const Duration(microseconds: 8333));
         final covered = bytes();

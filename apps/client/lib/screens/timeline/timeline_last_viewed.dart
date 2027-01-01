@@ -106,13 +106,15 @@ class _LastViewedOutlineState extends State<_LastViewedOutline> {
   @override
   Widget build(BuildContext context) {
     if (!widget.viewed.isCurrent(widget.noteId)) return const SizedBox.shrink();
-    final accent = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
     final duration = NexMotion.of(context, const Duration(milliseconds: 200));
     return IgnorePointer(
       child: TweenAnimationBuilder<double>(
         tween: Tween(
-          begin: _animateIn && duration != Duration.zero ? 0 : 0.35,
-          end: 0.35,
+          begin: _animateIn && duration != Duration.zero
+              ? 0
+              : nexLastViewedOutlineAlpha,
+          end: nexLastViewedOutlineAlpha,
         ),
         duration: duration,
         curve: NexMotion.curve,
@@ -120,7 +122,9 @@ class _LastViewedOutlineState extends State<_LastViewedOutline> {
           key: ValueKey('last-viewed-highlight-${widget.noteId}'),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
-            border: Border.all(color: accent.withValues(alpha: alpha)),
+            border: Border.fromBorderSide(
+              nexLastViewedEdge(scheme, alpha: alpha),
+            ),
           ),
         ),
       ),

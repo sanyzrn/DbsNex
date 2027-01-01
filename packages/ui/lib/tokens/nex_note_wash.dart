@@ -63,6 +63,14 @@ class NexCardAppearanceScope extends InheritedWidget {
       appearance != oldWidget.appearance;
 }
 
+/// The passive highlight shared by the last-viewed card and Control Center.
+const nexLastViewedOutlineAlpha = 0.35;
+
+BorderSide nexLastViewedEdge(
+  ColorScheme scheme, {
+  double alpha = nexLastViewedOutlineAlpha,
+}) => BorderSide(color: scheme.primary.withValues(alpha: alpha));
+
 /// Respect selection and accessible outlines even when decorative borders are
 /// disabled. A transparent ordinary edge reserves the same space as before.
 BorderSide nexNoteCardEdge(

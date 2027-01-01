@@ -15,6 +15,7 @@ import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/widgets/ai_chat_sheet.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 /// The bar along the bottom of the timeline, and the recap above it.
@@ -68,7 +69,7 @@ void main() {
       final l10n = labels(tester);
       final positions = [
         for (final name in [
-          l10n.settings,
+          l10n.homeProfileMenu,
           l10n.libraryTitle,
           l10n.capture,
           l10n.planTitle,
@@ -318,7 +319,7 @@ void main() {
     await open(tester);
     final l10n = labels(tester);
     for (final name in [
-      l10n.settings,
+      l10n.homeProfileMenu,
       l10n.libraryTitle,
       l10n.planTitle,
       l10n.modulesTitle,
@@ -388,7 +389,7 @@ void main() {
       await open(tester);
       expect(find.byIcon(Icons.auto_awesome), findsNothing);
       expect(find.byType(NexDockAction), findsNWidgets(4));
-      await tester.tap(dockShortcut(labels(tester).settings));
+      await openHomeSettings(tester);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsSheet), findsOneWidget);
       await tester.pageBack();

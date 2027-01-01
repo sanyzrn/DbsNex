@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Home View** — The profile avatar now opens Settings, Private Vault and Home View from the bottom dock. Switch Light, Dark and Night and preview Home layout changes live. In Appearance settings, show, hide and reorder the controls or restore their default arrangement.
+
 ## v2.15.4
 
 - **AI settings** — Assistant and Recap settings are more compact, with clearer controls and a creativity slider. Memory settings are kept in the Assistant section.

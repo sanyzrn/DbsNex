@@ -50,6 +50,7 @@ List<Object?> _homeAppearance(SharedPreferences prefs) => [
     _SmoothnessLabPreferences._cardTint,
     _SmoothnessLabPreferences._cardRadius,
     'appearance.timeline_arrange',
+    _homeControlCenterKey,
     'appearance.ui_scale',
     'home.damavand',
     'home.landscape.v1',
@@ -62,6 +63,34 @@ List<Object?> _homeAppearance(SharedPreferences prefs) => [
   ])
     prefs.get(key),
 ];
+
+enum NexHomeControl { theme, view, arrange, sections, randomTheme }
+
+typedef NexHomeControlEntry = ({NexHomeControl control, bool visible});
+
+const _homeControlCenterKey = 'appearance.home_control_center.v1';
+
+List<NexHomeControlEntry> _decodeHomeControls(Object? stored) {
+  final seen = <NexHomeControl>{};
+  final result = <NexHomeControlEntry>[];
+  if (stored is String) {
+    for (final token in stored.split(',')) {
+      final hidden = token.startsWith('-');
+      final name = hidden ? token.substring(1) : token;
+      final control = NexHomeControl.values
+          .where((c) => c.name == name)
+          .firstOrNull;
+      if (control != null && seen.add(control)) {
+        result.add((control: control, visible: !hidden));
+      }
+    }
+  }
+  // Old installations and newly introduced controls get the shipped order.
+  for (final control in NexHomeControl.values) {
+    if (seen.add(control)) result.add((control: control, visible: true));
+  }
+  return List.unmodifiable(result);
+}
 
 /// How the app looks and reads: theme, palette, language, calendar, scale.
 mixin _AppearancePreferences on _PreferencesStore {
@@ -225,6 +254,29 @@ mixin _AppearancePreferences on _PreferencesStore {
   /// Nex itself a little bigger or smaller on top of that. 1.0 is "as the
   /// device already asks for."
   double get uiScale => _prefs.getDouble('appearance.ui_scale') ?? 1.0;
+
+  /// A single persisted value keeps order and visibility in sync across edits.
+  /// Hiding a group never changes its actual Home or appearance preferences.
+  List<NexHomeControlEntry> get homeControlCenter =>
+      _decodeHomeControls(_prefs.get(_homeControlCenterKey));
+
+  Future<void> setHomeControlCenter(List<NexHomeControlEntry> entries) async {
+    final encoded = entries
+        .map((entry) => '${entry.visible ? '' : '-'}${entry.control.name}')
+        .join(',');
+    final next = _decodeHomeControls(encoded);
+    final normalized = next
+        .map((entry) => '${entry.visible ? '' : '-'}${entry.control.name}')
+        .join(',');
+    if (_prefs.get(_homeControlCenterKey) == normalized) return;
+    await _prefs.setString(_homeControlCenterKey, normalized);
+    _notifyNow();
+  }
+
+  Future<void> resetHomeControlCenter() => setHomeControlCenter([
+    for (final control in NexHomeControl.values)
+      (control: control, visible: true),
+  ]);
 
   /// How much a timeline card holds (W7.2).
   NexCardDensity get cardDensity =>

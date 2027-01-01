@@ -345,12 +345,16 @@ class NexDockAction extends StatefulWidget {
     required this.tooltip,
     required this.onPressed,
     this.badge,
+    this.face,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
   final Widget? badge;
+
+  /// An optional custom glyph, such as a profile avatar.
+  final Widget? face;
 
   @override
   State<NexDockAction> createState() => _NexDockActionState();
@@ -385,7 +389,7 @@ class _NexDockActionState extends State<NexDockAction> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(widget.icon, size: 22),
+                widget.face ?? Icon(widget.icon, size: 22),
                 // Anchor to the glyph, not the wider dock hit target.
                 if (widget.badge case final mark?)
                   PositionedDirectional(top: -3, end: -3, child: mark),

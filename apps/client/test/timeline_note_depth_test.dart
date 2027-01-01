@@ -413,7 +413,10 @@ void main() {
               child: Builder(
                 builder: (context) => TextButton(
                   onPressed: () => nexShowNoteDepthSheet<void>(
-                    config: const NexSmoothnessLabConfig(depthEnabled: true),
+                    config: const NexSmoothnessLabConfig(
+                      depthEnabled: true,
+                      depthBlurSigma: 2.5,
+                    ),
                     context: context,
                     builder: (_) => const SizedBox(
                       width: double.infinity,

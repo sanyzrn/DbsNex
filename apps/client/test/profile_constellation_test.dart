@@ -7,7 +7,13 @@ import 'package:nex_client/screens/profile/profile_header.dart';
 /// The sky behind the profile's name is drawn across the whole header, from
 /// the name, and moves only when animations may.
 void main() {
-  Widget header(String name, {bool still = false}) => MaterialApp(
+  Widget header(
+    String name, {
+    bool still = false,
+    String locale = 'en',
+    String? birthday,
+  }) => MaterialApp(
+    locale: Locale(locale),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (context, child) => MediaQuery(
@@ -20,8 +26,7 @@ void main() {
         child: ProfileHeader(
           photo: null,
           name: name,
-          bio: 'graphic designer',
-          birthdayLine: null,
+          birthdayLine: birthday,
           onPhoto: () {},
         ),
       ),
@@ -42,6 +47,50 @@ void main() {
     expect(painted, whole);
     expect(painted.width, greaterThan(300));
   });
+
+  for (final locale in ['fa', 'en']) {
+    testWidgets('profile elements stay centered in $locale', (tester) async {
+      final name = locale == 'fa' ? 'سعید' : 'Saeed';
+      final birthday = locale == 'fa'
+          ? '۴۶ روز تا تولد'
+          : 'Birthday in 46 days';
+      await tester.pumpWidget(
+        header(name, still: true, locale: locale, birthday: birthday),
+      );
+      await tester.pumpAndSettle();
+      final whole = find.byType(ProfileHeader);
+      final center = tester.getCenter(whole).dx;
+      for (final key in [
+        'profile-header-avatar',
+        'profile-header-name',
+        'profile-header-birthday',
+      ]) {
+        final element = find.byKey(ValueKey(key));
+        expect(element, findsOneWidget);
+        expect(tester.getCenter(element).dx, closeTo(center, 0.1));
+      }
+      expect(
+        tester.getSize(find.byKey(const ValueKey('profile-header-avatar'))),
+        const Size.square(nexProfileAvatarSize),
+      );
+      final heightWithBirthday = tester.getSize(whole).height;
+      await tester.pumpWidget(header(name, still: true, locale: locale));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('profile-header-birthday')),
+        findsNothing,
+      );
+      expect(tester.getSize(whole).height, lessThan(heightWithBirthday));
+      expect(
+        tester
+            .getCenter(find.byKey(const ValueKey('profile-header-avatar')))
+            .dx,
+        closeTo(tester.getCenter(whole).dx, 0.1),
+      );
+      expect(tester.getSize(sky()), tester.getSize(whole));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('every letter is a star, within bounds', (tester) async {
     expect(ProfileConstellation.starsFor(''), 10);

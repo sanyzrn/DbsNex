@@ -1,25 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/timeline_shelves.dart';
+import '../widgets/choice_cards.dart';
 
-part 'home_layout_shortcuts.dart';
-
-enum _LayoutKey { sections, view, arrange, density, randomTheme }
-
-// Density is a second row under Display; it also remains available in the
-// existing profile shortcuts, but no longer needs its own console key.
-const _consoleKeys = [
-  _LayoutKey.sections,
-  _LayoutKey.view,
-  _LayoutKey.arrange,
-  _LayoutKey.randomTheme,
-];
+enum _LayoutKey { theme, sections, view, arrange, density }
 
 typedef _Choice = ({
   String key,
@@ -29,8 +18,8 @@ typedef _Choice = ({
   VoidCallback select,
 });
 
-/// Live Home controls. The readouts stay in place while just one set of
-/// options opens above them. No settings are held in the sheet itself.
+/// Live, customizable Home controls. All visible groups stay open so their
+/// changes can be seen immediately in the underlying Home.
 class HomeLayoutSheet extends StatefulWidget {
   const HomeLayoutSheet({super.key, required this.preferences});
 
@@ -61,6 +50,29 @@ extension _LayoutOptions on _LayoutKey {
     );
 
     return switch (this) {
+      _LayoutKey.theme => [
+        for (final (mode, label) in [
+          (NexAppearanceMode.light, l.themeLight),
+          (NexAppearanceMode.dark, l.themeDark),
+          (NexAppearanceMode.night, l.themeNight),
+        ])
+          (
+            key: 'theme-${mode.wireName}',
+            label: label,
+            face: NexThemeSwatch(
+              mode: mode,
+              comfort: p.comfortMode,
+              preset: p.effectiveThemePreset,
+              accent: nexParseTagColor(p.accentSeed),
+            ),
+            active:
+                p.appearanceMode.resolve(
+                  MediaQuery.platformBrightnessOf(context),
+                ) ==
+                mode,
+            select: () => unawaited(p.setAppearanceMode(mode)),
+          ),
+      ],
       _LayoutKey.sections => [
         toggle(
           'greeting',
@@ -154,74 +166,25 @@ extension _LayoutOptions on _LayoutKey {
             select: () => unawaited(p.setCardDensity(density)),
           ),
       ],
-      _LayoutKey.randomTheme => const [],
     };
   }
-
-  String caption(AppLocalizations l) => switch (this) {
-    _LayoutKey.sections => l.layoutConsoleSections,
-    _LayoutKey.view => l.timelineView,
-    _LayoutKey.arrange => l.timelineArrange,
-    _LayoutKey.density => l.cardDensity,
-    _LayoutKey.randomTheme => l.layoutRandomTheme,
-  };
 }
 
 class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
-  _LayoutKey? _open;
-
-  String _fullCaption(_LayoutKey key, AppLocalizations l) => switch (key) {
-    _LayoutKey.sections => l.layoutShowSection,
-    _ => key.caption(l),
-  };
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.preferences,
     builder: (context, _) {
       final l = AppLocalizations.of(context);
       final theme = Theme.of(context);
-      final open = _open;
+      final preferences = widget.preferences;
       final options = {
         for (final k in _LayoutKey.values)
-          k: k.choices(widget.preferences, l, context),
+          k: k.choices(preferences, l, context),
       };
-      final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
-
-      final duration = NexMotion.of(context, NexMotion.standard);
-      final well = open == null
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: largeText
-                  ? const EdgeInsets.only(top: NexSpacing.xs)
-                  : const EdgeInsets.only(bottom: NexSpacing.xs),
-              child: _ChoiceWell(
-                key: ValueKey(open),
-                title: _fullCaption(open, l),
-                footnote: open == _LayoutKey.arrange
-                    ? l.timelineArrangeHint(
-                        widget.preferences.timelineArrangement.name,
-                      )
-                    : null,
-                sections: open == _LayoutKey.sections,
-                choices: options[open]!,
-                secondTitle: open == _LayoutKey.view ? l.cardDensity : null,
-                secondChoices: open == _LayoutKey.view
-                    ? options[_LayoutKey.density]!
-                    : const [],
-              ),
-            );
-      final panel = duration == Duration.zero
-          ? well
-          : AnimatedSize(
-              alignment: largeText
-                  ? Alignment.topCenter
-                  : Alignment.bottomCenter,
-              duration: duration,
-              curve: NexMotion.curve,
-              child: well,
-            );
-
+      final visible = preferences.homeControlCenter.where(
+        (entry) => entry.visible,
+      );
       return SingleChildScrollView(
         padding: const EdgeInsetsDirectional.fromSTEB(
           NexSpacing.md,
@@ -237,136 +200,135 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
               constraints: const BoxConstraints(minHeight: nexMinTapTarget),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  l.layoutTitle,
-                  style: largeText
-                      ? theme.textTheme.titleMedium
-                      : theme.textTheme.titleLarge,
-                ),
+                child: Text(l.layoutTitle, style: theme.textTheme.titleLarge),
               ),
             ),
-            if (!largeText) panel,
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.58,
-                ),
-                borderRadius: BorderRadius.circular(NexRadius.lg),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(NexSpacing.sm),
+                child: Text(l.controlCenterEmpty),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(NexSpacing.xs),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const gap = NexSpacing.xs;
-                    final width = constraints.maxWidth;
-                    final wide =
-                        width >=
-                            (nexMinTapTarget + gap) * _consoleKeys.length -
-                                gap &&
-                        MediaQuery.textScalerOf(context).scale(12) < 21;
-                    final columns = wide
-                        ? _consoleKeys.length
-                        : width < (nexMinTapTarget + gap) * 2 - gap
-                        ? 1
-                        : largeText
-                        ? 2
-                        : 3;
-                    final tileWidth = (width - gap * (columns - 1)) / columns;
-                    return Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
+            for (final entry in visible)
+              Padding(
+                key: ValueKey('layout-console-${entry.control.name}'),
+                padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                child: switch (entry.control) {
+                  NexHomeControl.theme => _ControlGroup(
+                    title: l.appearanceModeSetting,
+                    child: _ChoiceOptions(
+                      choices: options[_LayoutKey.theme]!,
+                      sections: false,
+                    ),
+                  ),
+                  NexHomeControl.view => _ControlGroup(
+                    title: l.controlCenterDisplay,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final largeText =
+                            MediaQuery.textScalerOf(context).scale(12) >= 19;
+                        final view = _ChoiceOptions(
+                          choices: options[_LayoutKey.view]!,
+                          sections: false,
+                          compact: true,
+                        );
+                        final density = _ChoiceOptions(
+                          choices: options[_LayoutKey.density]!,
+                          sections: false,
+                          compact: true,
+                        );
+                        if (largeText || constraints.maxWidth < 260) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              view,
+                              const SizedBox(height: NexSpacing.xs),
+                              density,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 2, child: view),
+                            const SizedBox(width: NexSpacing.sm),
+                            Expanded(flex: 3, child: density),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  NexHomeControl.arrange => _ControlGroup(
+                    title: l.timelineArrange,
+                    child: _ChoiceOptions(
+                      choices: options[_LayoutKey.arrange]!,
+                      sections: false,
+                    ),
+                  ),
+                  NexHomeControl.sections => _ControlGroup(
+                    title: l.controlCenterSections,
+                    child: _ChoiceOptions(
+                      choices: options[_LayoutKey.sections]!,
+                      sections: true,
+                    ),
+                  ),
+                  NexHomeControl.randomTheme => _ConsoleButton(
+                    label: l.layoutRandomTheme,
+                    action: true,
+                    onTap: () => unawaited(
+                      preferences.randomizeTheme(
+                        MediaQuery.platformBrightnessOf(context),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        for (final key in _consoleKeys)
-                          SizedBox(
-                            width: tileWidth,
-                            child: _readout(
-                              context,
-                              key,
-                              l,
-                              options[key]!,
-                              options[_LayoutKey.density]!,
-                            ),
-                          ),
+                        const Icon(Icons.shuffle_rounded, size: 20),
+                        const SizedBox(width: NexSpacing.sm),
+                        Flexible(child: Text(l.layoutRandomTheme)),
                       ],
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                },
               ),
-            ),
-            if (largeText) panel,
           ],
         ),
       );
     },
   );
+}
 
-  Widget _readout(
-    BuildContext context,
-    _LayoutKey key,
-    AppLocalizations l,
-    List<_Choice> choices,
-    List<_Choice> densities,
-  ) {
-    if (key == _LayoutKey.randomTheme) {
-      return _ConsoleButton(
-        key: const ValueKey('layout-console-randomTheme'),
-        label: l.layoutRandomTheme,
-        action: true,
-        onTap: () {
-          if (_open != null) setState(() => _open = null);
-          unawaited(
-            widget.preferences.randomizeTheme(
-              MediaQuery.platformBrightnessOf(context),
-            ),
-          );
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.shuffle_rounded, size: 20),
-            const SizedBox(height: NexSpacing.xs),
-            _ConsoleLabel(l.layoutRandomTheme, centered: true),
-          ],
+class _ControlGroup extends StatelessWidget {
+  const _ControlGroup({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-      );
-    }
-    final selected = choices.where((choice) => choice.active);
-    final active = selected.firstOrNull;
-    final value = switch (key) {
-      _LayoutKey.sections => nexDigits(
-        '${selected.length}',
-        persian: l.localeName == 'fa',
-      ),
-      _LayoutKey.view => [
-        if (active case final choice?) choice.label,
-        densities.firstWhere((choice) => choice.active).label,
-      ].join(' · '),
-      _ => active?.label ?? '',
-    };
-    final face = switch (key) {
-      _LayoutKey.view => NexIconTurn(
-        icon: widget.preferences.timelineGrid
-            ? Icons.grid_view_outlined
-            : Icons.view_agenda_outlined,
-        size: 20,
-      ),
-      _LayoutKey.sections => _ScaleMark(value),
-      _ => active?.face ?? _ScaleMark(value),
-    };
-    final label = _ConsoleLabel(key.caption(l), centered: true);
-    return _ConsoleButton(
-      key: ValueKey('layout-console-${key.name}'),
-      label: '${_fullCaption(key, l)}: $value',
-      expanded: _open == key,
-      onTap: () => setState(() => _open = _open == key ? null : key),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          face,
-          const SizedBox(height: NexSpacing.xs),
-          label,
-        ],
-      ),
+        const SizedBox(height: NexSpacing.xs),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.58,
+            ),
+            borderRadius: BorderRadius.circular(NexRadius.lg),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(NexSpacing.xs),
+            child: child,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -386,78 +348,16 @@ class _ConsoleLabel extends StatelessWidget {
   );
 }
 
-class _ScaleMark extends StatelessWidget {
-  const _ScaleMark(this.mark);
-
-  final String mark;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    mark,
-    textDirection: TextDirection.ltr,
-    style: Theme.of(context).textTheme.labelLarge
-        ?.copyWith(fontWeight: FontWeight.w700),
-  );
-}
-
-class _ChoiceWell extends StatelessWidget {
-  const _ChoiceWell({
-    super.key,
-    required this.title,
-    required this.footnote,
-    required this.sections,
+class _ChoiceOptions extends StatelessWidget {
+  const _ChoiceOptions({
     required this.choices,
-    this.secondTitle,
-    this.secondChoices = const [],
+    required this.sections,
+    this.compact = false,
   });
 
-  final String title;
-  final String? footnote;
-  final bool sections;
-  final List<_Choice> choices;
-  final String? secondTitle;
-  final List<_Choice> secondChoices;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.8),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(NexSpacing.sm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!sections) Text(title, style: theme.textTheme.labelLarge),
-            if (!sections) const SizedBox(height: NexSpacing.xs),
-            _ChoiceOptions(choices: choices, sections: sections),
-            if (secondTitle case final text?) ...[
-              const SizedBox(height: NexSpacing.sm),
-              Text(text, style: theme.textTheme.labelLarge),
-              const SizedBox(height: NexSpacing.xs),
-              _ChoiceOptions(choices: secondChoices, sections: false),
-            ],
-            if (footnote case final text?) ...[
-              const SizedBox(height: NexSpacing.xs),
-              Text(text, style: theme.textTheme.bodySmall),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChoiceOptions extends StatelessWidget {
-  const _ChoiceOptions({required this.choices, required this.sections});
-
   final List<_Choice> choices;
   final bool sections;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -465,7 +365,11 @@ class _ChoiceOptions extends StatelessWidget {
       const gap = NexSpacing.xs;
       final width = constraints.maxWidth;
       final largeText = MediaQuery.textScalerOf(context).scale(12) >= 19;
-      final singleRow = !sections && !largeText && width >= choices.length * 64;
+      final minWidth = compact ? nexMinTapTarget : 64.0;
+      final singleRow =
+          !sections &&
+          !largeText &&
+          width >= choices.length * minWidth + (choices.length - 1) * gap;
       if (singleRow) {
         return _SlidingChoices(choices: choices);
       }
@@ -599,7 +503,6 @@ class _ConsoleButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.child,
-    this.expanded,
     this.active = false,
     this.toggle = false,
     this.sliding = false,
@@ -609,7 +512,6 @@ class _ConsoleButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final Widget child;
-  final bool? expanded;
   final bool active;
   final bool toggle;
   final bool sliding;
@@ -618,15 +520,14 @@ class _ConsoleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final selected = expanded ?? active;
+    final selected = active;
     final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
     final radius = BorderRadius.circular(NexRadius.md);
     return Semantics(
       button: true,
       label: label,
-      expanded: expanded,
       toggled: toggle ? active : null,
-      selected: expanded == null && !toggle && !action ? active : null,
+      selected: !toggle && !action ? active : null,
       onTap: onTap,
       child: Tooltip(
         message: label,
@@ -636,11 +537,7 @@ class _ConsoleButton extends StatelessWidget {
           curve: NexMotion.curve,
           decoration: sliding
               ? null
-              : _choiceFill(
-                  context,
-                  selected,
-                  option: expanded == null && !action,
-                ),
+              : _choiceFill(context, selected, option: !action),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

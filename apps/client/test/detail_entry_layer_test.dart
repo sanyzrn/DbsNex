@@ -63,6 +63,8 @@ void main() {
           config: NexSmoothnessLabConfig(
             depthEnabled: depth,
             depthBlurEnabled: blur,
+            liveDepthBlur: false,
+            depthBlurSigma: 2.5,
           ),
           builder: (_) => const SizedBox(width: double.infinity, height: 440),
         ),

@@ -1,6 +1,6 @@
 part of '../settings_sheet.dart';
 
-const _settingsAvatarSize = 72.0;
+const _settingsAvatarSize = nexProfileAvatarSize;
 const _settingsPinnedAvatarSize = 48.0;
 const _settingsCardInset = NexSpacing.md;
 
@@ -21,6 +21,8 @@ class _SettingsLanding extends StatefulWidget {
 
 class _SettingsLandingState extends State<_SettingsLanding> {
   final _homeScroll = ScrollController(keepScrollOffset: false);
+  final _avatarSlot = GlobalKey();
+  final _avatarLink = LayerLink();
   late Listenable _listenable = _buildListenable();
 
   Listenable _buildListenable() =>
@@ -91,6 +93,8 @@ class _SettingsLandingState extends State<_SettingsLanding> {
                           ? [
                               _ProfileCard(
                                 preferences: preferences,
+                                avatarSlot: _avatarSlot,
+                                avatarLink: _avatarLink,
                                 onOpen: _openProfile,
                                 onPortrait: () => _openProfile(portrait: true),
                               ),
@@ -120,6 +124,8 @@ class _SettingsLandingState extends State<_SettingsLanding> {
             listenable: preferences,
             builder: (context, _) => _SettingsAvatar(
               scroll: _homeScroll,
+              slot: _avatarSlot,
+              link: _avatarLink,
               child: ProfileAvatar(
                 key: const ValueKey('settings-profile-avatar'),
                 photo: resolveProfilePhoto(
@@ -140,11 +146,54 @@ class _SettingsLandingState extends State<_SettingsLanding> {
 
 /// One avatar throughout the scroll: it leaves its reserved spot in the card
 /// and comes to rest at the trailing edge of the existing app bar.
-class _SettingsAvatar extends StatelessWidget {
-  const _SettingsAvatar({required this.scroll, required this.child});
+class _SettingsAvatar extends StatefulWidget {
+  const _SettingsAvatar({
+    required this.scroll,
+    required this.slot,
+    required this.link,
+    required this.child,
+  });
 
   final ScrollController scroll;
+  final GlobalKey slot;
+  final LayerLink link;
   final Widget child;
+
+  @override
+  State<_SettingsAvatar> createState() => _SettingsAvatarState();
+}
+
+class _SettingsAvatarState extends State<_SettingsAvatar> {
+  final _overlay = GlobalKey();
+  final _pinnedLink = LayerLink();
+  double? _restingTop;
+
+  // The slot determines the actual resting position, including when a large
+  // font or a long portrait makes the card taller than the avatar. The
+  // follower aligns to it in the first frame; measuring is only needed to
+  // determine the distance at which the avatar docks in the toolbar.
+  void _measureSlot() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final slot = widget.slot.currentContext?.findRenderObject();
+      final overlay = _overlay.currentContext?.findRenderObject();
+      if (slot is! RenderBox ||
+          overlay is! RenderBox ||
+          !slot.attached ||
+          !overlay.attached ||
+          !slot.hasSize ||
+          !overlay.hasSize) {
+        return;
+      }
+      final offset = widget.scroll.hasClients ? widget.scroll.offset : 0.0;
+      final top =
+          overlay.globalToLocal(slot.localToGlobal(Offset.zero)).dy + offset;
+      if (top.isFinite &&
+          (_restingTop == null || (_restingTop! - top).abs() > 0.1)) {
+        setState(() => _restingTop = top);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -152,28 +201,61 @@ class _SettingsAvatar extends StatelessWidget {
         Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight;
     final safeTop = MediaQuery.paddingOf(context).top;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    const expandedEnd = NexSpacing.md * 2;
-    final expandedTop = toolbar + NexSpacing.sm + NexSpacing.md;
-    final pinnedTop = (toolbar - _settingsPinnedAvatarSize) / 2;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final edge = rtl ? Alignment.topLeft : Alignment.topRight;
+    final pinnedTop = safeTop + (toolbar - _settingsPinnedAvatarSize) / 2;
+    final expandedTop =
+        _restingTop ?? safeTop + toolbar + NexSpacing.sm + NexSpacing.md;
+    final pinDistance = math.max(1.0, expandedTop - pinnedTop);
     return ListenableBuilder(
-      listenable: scroll,
-      child: child,
+      listenable: widget.scroll,
+      child: widget.child,
       builder: (context, avatar) {
-        final offset = scroll.hasClients ? scroll.offset : 0.0;
-        final fraction = (offset / (expandedTop - pinnedTop)).clamp(0.0, 1.0);
-        final t = reduced ? (fraction >= 1 ? 1.0 : 0.0) : fraction;
-        // In reduced motion the photo scrolls out with the card; it snaps
-        // to toolbar size instead of continuously moving and resizing.
-        final top = reduced && t == 0
-            ? expandedTop - offset.clamp(0.0, expandedTop - pinnedTop)
-            : expandedTop + (pinnedTop - expandedTop) * t;
-        return PositionedDirectional(
-          top: safeTop + top,
-          end: expandedEnd + (_settingsCardInset - expandedEnd) * t,
-          width:
-              _settingsAvatarSize +
-              (_settingsPinnedAvatarSize - _settingsAvatarSize) * t,
-          child: FittedBox(child: avatar),
+        final offset = widget.scroll.hasClients ? widget.scroll.offset : 0.0;
+        final fraction = (offset / pinDistance).clamp(0.0, 1.0);
+        final pinned = fraction >= 1;
+        if (!pinned) _measureSlot();
+        final t = reduced ? (pinned ? 1.0 : 0.0) : fraction;
+        // The linked slot naturally moves with the list; once it reaches
+        // the toolbar, switch the *same* follower and avatar to a fixed
+        // target. This keeps it visible even when the list recycles its card.
+        return Positioned.fill(
+          child: Stack(
+            key: _overlay,
+            children: [
+              PositionedDirectional(
+                top: pinnedTop,
+                end: _settingsCardInset,
+                child: CompositedTransformTarget(
+                  link: _pinnedLink,
+                  child: const SizedBox.square(
+                    dimension: _settingsPinnedAvatarSize,
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: CompositedTransformFollower(
+                    link: pinned ? _pinnedLink : widget.link,
+                    showWhenUnlinked: false,
+                    targetAnchor: edge,
+                    followerAnchor: edge,
+                    offset: Offset(
+                      pinned ? 0 : NexSpacing.md * t * (rtl ? -1 : 1),
+                      0,
+                    ),
+                    child: SizedBox.square(
+                      dimension:
+                          _settingsAvatarSize +
+                          (_settingsPinnedAvatarSize - _settingsAvatarSize) * t,
+                      child: FittedBox(child: avatar),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -183,11 +265,15 @@ class _SettingsAvatar extends StatelessWidget {
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.preferences,
+    required this.avatarSlot,
+    required this.avatarLink,
     required this.onOpen,
     required this.onPortrait,
   });
 
   final NexPreferences preferences;
+  final GlobalKey avatarSlot;
+  final LayerLink avatarLink;
   final VoidCallback onOpen;
   final VoidCallback onPortrait;
 
@@ -220,116 +306,110 @@ class _ProfileCard extends StatelessWidget {
               colors: [scheme.primaryContainer, scheme.tertiaryContainer],
             ),
           ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ExcludeSemantics(
-                  child: ProfileConstellation(name: name, color: ink),
-                ),
-              ),
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: onOpen,
-                  child: Padding(
-                    padding: const EdgeInsets.all(NexSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    name.isEmpty ? l10n.yourName : name,
-                                    textDirection: nexDirectionOf(name),
-                                    textAlign:
-                                        Directionality.of(context) ==
-                                            TextDirection.rtl
-                                        ? TextAlign.right
-                                        : TextAlign.left,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      color: ink,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (bio.isNotEmpty) ...[
-                                    const SizedBox(height: NexSpacing.xs),
-                                    NexTextSurface(
-                                      bio,
-                                      maxLines: 2,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(color: ink),
-                                    ),
-                                  ],
-                                  if (birthday != null) ...[
-                                    const SizedBox(height: NexSpacing.xs),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.cake_outlined,
-                                          size: NexSpacing.md,
-                                          color: ink,
-                                        ),
-                                        const SizedBox(width: NexSpacing.xs),
-                                        Flexible(
-                                          child: Text(
-                                            profileBirthdayCountdown(
-                                              l10n,
-                                              profileBirthdayInfo(
-                                                birthday,
-                                                DateTime.now(),
-                                                solar:
-                                                    preferences.solarCalendar,
-                                              ).daysUntil,
-                                            ),
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(color: ink),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.all(NexSpacing.md),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        key: const ValueKey('settings-profile-info'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            name.isEmpty ? l10n.yourName : name,
+                            textDirection: nexDirectionOf(name),
+                            textAlign:
+                                Directionality.of(context) == TextDirection.rtl
+                                ? TextAlign.right
+                                : TextAlign.left,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (bio.isNotEmpty) ...[
+                            const SizedBox(height: NexSpacing.xs),
+                            NexTextSurface(
+                              bio,
+                              maxLines: 2,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: ink,
                               ),
                             ),
-                            const SizedBox(
-                              width: _settingsAvatarSize + NexSpacing.md,
-                              height: _settingsAvatarSize,
+                          ],
+                          if (birthday != null) ...[
+                            const SizedBox(height: NexSpacing.xs),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.cake_outlined,
+                                  size: NexSpacing.md,
+                                  color: ink,
+                                ),
+                                const SizedBox(width: NexSpacing.xs),
+                                Flexible(
+                                  child: Text(
+                                    profileBirthdayCountdown(
+                                      l10n,
+                                      profileBirthdayInfo(
+                                        birthday,
+                                        DateTime.now(),
+                                        solar: preferences.solarCalendar,
+                                      ).daysUntil,
+                                    ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: ink,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                        if (summary.isNotEmpty) ...[
-                          const SizedBox(height: NexSpacing.xs),
-                          InkWell(
-                            key: const ValueKey('settings-portrait-preview'),
-                            onTap: onPortrait,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: NexTextSurface(
-                                  summary,
-                                  maxLines: 2,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: ink,
+                          if (summary.isNotEmpty) ...[
+                            const SizedBox(height: NexSpacing.xs),
+                            InkWell(
+                              key: const ValueKey('settings-portrait-preview'),
+                              onTap: onPortrait,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: NexTextSurface(
+                                    summary,
+                                    maxLines: 2,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: ink,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: NexSpacing.md),
+                    CompositedTransformTarget(
+                      key: avatarSlot,
+                      link: avatarLink,
+                      child: const SizedBox.square(
+                        dimension: _settingsAvatarSize,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

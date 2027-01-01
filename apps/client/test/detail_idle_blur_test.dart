@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex_client/platform/smoothness_lab.dart';
 import 'package:nex_client/widgets/nex_dialog.dart';
 
 void main() {
@@ -31,6 +32,10 @@ void main() {
           nexShowNoteDepthSheet<void>(
             context: tester.element(find.byType(ColoredBox).last),
             source: key.currentState,
+            config: const NexSmoothnessLabConfig(
+              liveDepthBlur: false,
+              depthBlurSigma: 2.5,
+            ),
             builder: (_) => const SizedBox(width: double.infinity, height: 80),
           ),
         );

@@ -122,7 +122,7 @@ void main() {
     final home = tester.state<TimelineScreenState>(find.byType(TimelineScreen));
     final passes = home.debugBriefPasses;
     await openFullHomeLayout(tester);
-    await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
+    await tester.ensureVisible(find.byKey(const ValueKey('layout-summary')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout-summary')));
     await tester.pumpAndSettle();
@@ -344,15 +344,15 @@ void main() {
     final pill = find.byType(NexSearchPill);
 
     // Ordinary phones keep the wordmark beside a field with room to type.
-    for (final width in [412.0, 360.0]) {
+    for (final width in [412.0, 360.0, 320.0]) {
       await pumpAt(width);
       expect(mark, findsOneWidget, reason: 'the mark stays at $width');
       expect(tester.takeException(), isNull, reason: 'no overflow at $width');
     }
 
-    // On a 320dp phone the mark steps aside so the field is not left with a
-    // handful of pixels, and every narrower bar still lays out whole.
-    for (final width in [320.0, 280.0, 260.0, 240.0, 200.0]) {
+    // Moving the avatar to the dock gives a 320dp bar more room. At
+    // narrower widths the mark still steps aside to leave search usable.
+    for (final width in [280.0, 260.0, 240.0, 200.0]) {
       await pumpAt(width);
       expect(mark, findsNothing, reason: 'the mark steps aside at $width');
       expect(pill, findsOneWidget);

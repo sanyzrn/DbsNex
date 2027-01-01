@@ -315,7 +315,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ProfileHeader(
                   photo: photoFile,
                   name: _name.text,
-                  bio: _bio.text,
                   birthdayColor:
                       const {
                         'classic',

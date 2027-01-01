@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
-enum HomeMenuAction { profile, vault, settings, layout }
+enum HomeMenuAction { vault, settings, layout }
 
 PopupMenuEntry<HomeMenuAction> homeMenuDivider() =>
     NexMenuControls<HomeMenuAction>(

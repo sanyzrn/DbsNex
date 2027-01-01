@@ -263,7 +263,9 @@ void main() {
     });
   }
 
-  testWidgets('Developer Lab no longer offers card appearance', (tester) async {
+  testWidgets('Developer Lab no longer offers appearance controls', (
+    tester,
+  ) async {
     final h = await NexTestHarness.create(name: 'card_settings_no_lab_');
     addTearDown(h.dispose);
     tester.view.physicalSize = const Size(400, 2200);
@@ -281,8 +283,9 @@ void main() {
     final l10n = AppLocalizations.of(tester.element(lab));
     expect(find.text(l10n.cardLabTitle), findsNothing);
     expect(find.byKey(const ValueKey('card-appearance-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('smoothness-depth-switch')), findsNothing);
     expect(
-      find.byKey(const ValueKey('smoothness-depth-switch')),
+      find.byKey(const ValueKey('smoothness-load-immediate')),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

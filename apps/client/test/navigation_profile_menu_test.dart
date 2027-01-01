@@ -7,6 +7,7 @@ import 'package:nex_client/screens/home_layout_menu.dart';
 import 'package:nex_client/screens/home_layout_sheet.dart';
 import 'package:nex_client/screens/library_screen.dart';
 import 'package:nex_client/screens/modules_screen.dart';
+import 'package:nex_client/screens/profile/profile_header.dart';
 import 'package:nex_client/screens/profile_screen.dart';
 import 'package:nex_client/screens/scheduled_screen.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
@@ -65,7 +66,7 @@ void main() {
       Finder shortcut(String label) =>
           find.descendant(of: dock, matching: find.byTooltip(label));
       final dockLabels = [
-        l.settings,
+        l.homeProfileMenu,
         l.libraryTitle,
         l.capture,
         l.planTitle,
@@ -97,17 +98,28 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        find.descendant(
+          of: find.byType(NexAppBar),
+          matching: find.byType(ProfileAvatar),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: dock, matching: find.byType(ProfileAvatar)),
+        findsOneWidget,
+      );
       final profileAnchor = tester.getRect(homeProfileMenu(tester));
       await tester.tap(homeProfileMenu(tester));
       await tester.pumpAndSettle();
 
       final actions = find.byType(PopupMenuItem<HomeMenuAction>);
       expect(actions, findsNWidgets(3));
-      expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(4));
-      final order = [l.profileTitle, l.toolsTitle, l.homeMenuLayout];
+      expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(2));
+      final order = [l.settings, l.toolsTitle, l.homeMenuLayout];
       expect(
-        tester.getTopLeft(actions.first).dy,
-        greaterThanOrEqualTo(profileAnchor.bottom),
+        tester.getBottomLeft(actions.last).dy,
+        lessThanOrEqualTo(profileAnchor.top),
       );
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -116,7 +128,7 @@ void main() {
         );
       }
       expect(
-        find.widgetWithText(PopupMenuItem<HomeMenuAction>, l.settings),
+        find.widgetWithText(PopupMenuItem<HomeMenuAction>, l.profileTitle),
         findsNothing,
       );
       expect(find.byType(HomeLayoutSheet), findsNothing);
@@ -130,21 +142,20 @@ void main() {
       expect(find.byKey(const ValueKey('layout-console-view')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.tap(homeProfileMenu(tester));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.profileTitle));
+      await openHomeSettings(tester);
+      expect(find.byType(SettingsSheet), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('settings-profile-avatar')));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await openHomeSettings(tester);
       expect(find.byType(SettingsSheet), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
   for (final language in ['en', 'fa']) {
-    testWidgets('the update dot belongs only to dock settings in $language', (
+    testWidgets('the update dot belongs to the dock avatar in $language', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(320, 640);
@@ -162,7 +173,7 @@ void main() {
       );
       final settings = find.descendant(
         of: find.byType(NexNavigationDock),
-        matching: find.byTooltip(l.settings),
+        matching: find.byTooltip(l.homeProfileMenu),
       );
       final dot = find.byType(NexBadgeDot);
       expect(dot, findsNothing);
@@ -174,21 +185,14 @@ void main() {
       for (final width in [320.0, 420.0]) {
         tester.view.physicalSize = Size(width, 640);
         await tester.pumpAndSettle();
-        final gear = tester.getRect(
-          find.descendant(
-            of: settings,
-            matching: find.byIcon(Icons.settings_outlined),
-          ),
+        final avatar = tester.getRect(
+          find.descendant(of: settings, matching: find.byType(ProfileAvatar)),
         );
         final mark = tester.getCenter(dot);
-        final end = language == 'fa' ? gear.left : gear.right;
+        final end = language == 'fa' ? avatar.left : avatar.right;
         expect(mark.dx, closeTo(end, 4));
-        expect(mark.dy, closeTo(gear.top, 4));
+        expect(mark.dy, closeTo(avatar.top, 4));
       }
-      expect(
-        find.descendant(of: homeProfileMenu(tester), matching: dot),
-        findsNothing,
-      );
       expect(
         find.descendant(
           of: settings,
@@ -200,8 +204,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(settings);
-      await tester.pumpAndSettle();
+      await openHomeSettings(tester);
       expect(find.byType(SettingsSheet), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -301,7 +304,7 @@ void main() {
     await back();
     await back();
 
-    await tap(l.settings);
+    await openHomeSettings(tester);
     expect(find.byType(SettingsSheet), findsOneWidget);
     await back();
     await tap(l.modulesTitle);

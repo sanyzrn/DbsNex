@@ -66,15 +66,14 @@ String profileBirthdayCountdown(AppLocalizations l10n, int days) =>
 
 /// The top of the profile: the person as the app sees them.
 ///
-/// The name and bio are drawn from what is being typed below, so the page
-/// shows the result while it is being written. Behind them sits a living
+/// The name is drawn from what is being typed below. The bio belongs in its
+/// own editable field, not a duplicate here. Behind the name sits a living
 /// constellation drawn from the name — see [ProfileConstellation].
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     super.key,
     required this.photo,
     required this.name,
-    required this.bio,
     required this.birthdayLine,
     required this.onPhoto,
     this.birthdayColor,
@@ -84,7 +83,6 @@ class ProfileHeader extends StatelessWidget {
 
   final File? photo;
   final String name;
-  final String bio;
 
   /// The countdown to the next birthday, or null when none is set.
   final String? birthdayLine;
@@ -107,6 +105,7 @@ class ProfileHeader extends StatelessWidget {
     final ink = scheme.onPrimaryContainer;
     final trimmed = name.trim();
     final nameLabel = Text(
+      key: const ValueKey('profile-header-name'),
       trimmed.isEmpty ? l10n.yourName : trimmed,
       textAlign: TextAlign.center,
       textDirection: nexDirectionOf(trimmed),
@@ -132,6 +131,7 @@ class ProfileHeader extends StatelessWidget {
           ),
         ),
         child: Stack(
+          fit: StackFit.passthrough,
           children: [
             Positioned.fill(
               child: ExcludeSemantics(
@@ -146,8 +146,11 @@ class ProfileHeader extends StatelessWidget {
                 NexSpacing.lg,
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   ProfileAvatar(
+                    key: const ValueKey('profile-header-avatar'),
                     photo: photo,
                     name: trimmed,
                     tooltip: editProfile
@@ -177,23 +180,10 @@ class ProfileHeader extends StatelessWidget {
                     )
                   else
                     nameLabel,
-                  if (bio.trim().isNotEmpty) ...[
-                    const SizedBox(height: NexSpacing.xs),
-                    Text(
-                      bio.trim(),
-                      textAlign: TextAlign.center,
-                      textDirection: nexDominantDirectionOf(bio),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: ink.withValues(alpha: 0.85),
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
                   if (birthdayLine case final line?) ...[
                     const SizedBox(height: NexSpacing.sm),
                     DecoratedBox(
+                      key: const ValueKey('profile-header-birthday'),
                       decoration: BoxDecoration(
                         color: scheme.surface.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(NexRadius.xl),
@@ -240,6 +230,8 @@ class ProfileHeader extends StatelessWidget {
   }
 }
 
+const nexProfileAvatarSize = 112.0;
+
 /// The picture, or the name's initials, on a ring the colour of the page —
 /// with a camera badge saying it can be changed. The whole of it is the
 /// button, and nothing outside it is.
@@ -251,7 +243,7 @@ class ProfileAvatar extends StatelessWidget {
     this.tooltip,
     this.badge,
     this.onTap,
-    this.size = 112,
+    this.size = nexProfileAvatarSize,
     this.ring,
   });
 

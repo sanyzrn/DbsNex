@@ -9,6 +9,7 @@ import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 void main() {
@@ -176,7 +177,7 @@ void main() {
 
       final settings = find.byType(SettingsSheet);
       for (final swipe in [false, true]) {
-        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await tapHomeSettings(tester);
         await tester.pumpAndSettle();
         final width = layer.size.width;
         if (swipe) {

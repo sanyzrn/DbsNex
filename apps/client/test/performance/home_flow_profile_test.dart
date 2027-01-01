@@ -650,15 +650,15 @@ void main() {
       await open(tester);
       await tester.pumpAndSettle();
 
+      final controlCenter = find.byIcon(Icons.dashboard_customize_outlined);
       final menu = await profile(
         tester,
         act: () async => tester.tap(homeProfileMenu(tester)),
-        responded: () =>
-            find.byKey(const ValueKey('quick-view-list')).evaluate().isNotEmpty,
+        responded: () => controlCenter.evaluate().isNotEmpty,
         frames: 40,
       );
       report('PROFILE menu/profile OPEN', menu);
-      expect(find.byKey(const ValueKey('quick-view-list')), findsOneWidget);
+      expect(controlCenter, findsOneWidget);
 
       final sheet = await profile(
         tester,

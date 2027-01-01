@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/motion_appearance_screen.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/smoothness_lab_screen.dart';
@@ -104,12 +106,26 @@ void main() {
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
       await boundedSettle(tester);
 
-      // 4. Blur only: blur is visible and the source never retreats.
+      // 4. Blur only: production defaults use live 3.5 blur + 45% dimming.
       await harness.preferences.setSmoothnessDepthEnabled(false);
       await tester.tap(find.byType(NoteCard).first);
       await boundedSettle(tester);
       expect(sourceScale(tester), 1.0);
       expect(blur, findsOneWidget);
+      expect(
+        tester.widget<BackdropFilter>(blur).filter.toString(),
+        ui.ImageFilter.blur(
+          sigmaX: 3.5,
+          sigmaY: 3.5,
+          tileMode: ui.TileMode.clamp,
+        ).toString(),
+      );
+      expect(
+        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
+            .barrierColor
+            ?.a,
+        closeTo(.45, .005),
+      );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
       await boundedSettle(tester);
       expect(sourceScale(tester), 1.0);

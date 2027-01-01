@@ -42,7 +42,7 @@ enum NexDetailLoadMode {
   };
 }
 
-/// Developer diagnostic settings for note-detail open/close smoothness.
+/// Note-detail motion preferences and developer-only loading diagnostics.
 ///
 /// Defaults match production behavior exactly.
 @immutable
@@ -50,9 +50,9 @@ class NexSmoothnessLabConfig {
   const NexSmoothnessLabConfig({
     this.depthEnabled = defaultDepthEnabled,
     this.depthBlurEnabled = true,
-    this.liveDepthBlur = false,
+    this.liveDepthBlur = defaultLiveBlur,
     this.gradualDepthBlur = true,
-    this.depthBlurSigma = nexDefaultDepthBlurSigma,
+    this.depthBlurSigma = defaultBlurSigma,
     this.scrimPercent = defaultScrimPercent,
     this.openDurationMs = defaultOpenDurationMs,
     this.closeDurationMs = defaultCloseDurationMs,
@@ -61,7 +61,8 @@ class NexSmoothnessLabConfig {
   });
 
   static const defaultDepthEnabled = false;
-  static const defaultScrimPercent = 36;
+  static const defaultLiveBlur = true;
+  static const defaultScrimPercent = 45;
   static const maxScrimPercent = 60;
   static const int defaultOpenDurationMs = 260;
   static const int defaultCloseDurationMs = 180;
@@ -81,25 +82,27 @@ class NexSmoothnessLabConfig {
   final NexDetailLoadMode loadMode;
 
   bool get isDefault =>
+      isMotionAppearanceDefault && loadMode == NexDetailLoadMode.immediate;
+
+  bool get isMotionAppearanceDefault =>
       depthEnabled == defaultDepthEnabled &&
       depthBlurEnabled &&
-      !liveDepthBlur &&
+      liveDepthBlur == defaultLiveBlur &&
       gradualDepthBlur &&
-      depthBlurSigma == nexDefaultDepthBlurSigma &&
+      depthBlurSigma == defaultBlurSigma &&
       scrimPercent == defaultScrimPercent &&
       openDurationMs == defaultOpenDurationMs &&
       closeDurationMs == defaultCloseDurationMs &&
-      curve == NexSmoothnessCurve.current &&
-      loadMode == NexDetailLoadMode.immediate;
+      curve == NexSmoothnessCurve.current;
 
   bool get effectiveDepthBlur => depthBlurEnabled;
 
-  static const defaultBlurSigma = nexDefaultDepthBlurSigma;
+  static const defaultBlurSigma = 3.5;
   static const minBlurSigma = nexMinDepthBlurSigma;
   static const maxBlurSigma = nexMaxDepthBlurSigma;
 
   static double normalizeBlurSigma(double value) =>
-      nexNormalizeDepthBlurSigma(value);
+      value.isFinite ? nexNormalizeDepthBlurSigma(value) : defaultBlurSigma;
 
   Curve get openCurve => switch (curve) {
     NexSmoothnessCurve.current => NexMotion.curve,

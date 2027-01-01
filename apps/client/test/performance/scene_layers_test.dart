@@ -31,6 +31,8 @@ void main() {
       await h.preferences.setShowDamavand(sky);
       await h.preferences.setSmoothnessDepthEnabled(depth);
       await h.preferences.setSmoothnessDepthBlurEnabled(blur);
+      await h.preferences.setSmoothnessLiveDepthBlur(false);
+      await h.preferences.setSmoothnessDepthBlurSigma(2.5);
       for (var i = 0; i < 32; i++) {
         await h.services.captureText('Note $i');
       }

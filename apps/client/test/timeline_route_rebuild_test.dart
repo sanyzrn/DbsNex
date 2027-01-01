@@ -5,6 +5,7 @@ import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 /// Opening a note — or anything else — over the timeline must not rebuild the
@@ -44,7 +45,7 @@ void main() {
       if (afterSettings) {
         // Even a single route lookup from this callback would subscribe
         // Home until its element is unmounted, including ordinary taps.
-        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await tapHomeSettings(tester);
         await tester.pumpAndSettle();
         expect(find.byType(SettingsSheet), findsOneWidget);
         await tester.binding.handlePopRoute();

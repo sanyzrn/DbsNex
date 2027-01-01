@@ -576,15 +576,22 @@ void main() {
     await tester.longPress(card('beta note'));
     await tester.pumpAndSettle();
     expect(selectedOf(tester, 'beta note'), isFalse);
-    // The profile menu waits until the choice is made.
-    await tester.tap(find.byTooltip('Profile menu'));
-    await tester.pumpAndSettle();
-    expect(find.text('Profile'), findsNothing);
+    // The dock (now hosting the profile menu) waits until choice is made.
+    final l10n = AppLocalizations.of(tester.element(bar()));
+    final profileMenu = find.byTooltip(l10n.homeProfileMenu);
+    expect(profileMenu.hitTestable(), findsNothing);
+    expect(find.text(l10n.settings), findsNothing);
     expect(
       find.byWidgetPredicate(
         (w) => w is IgnorePointer && w.ignoring && w.child is AnimatedOpacity,
       ),
       findsWidgets,
     );
+    await tester.tap(find.byTooltip(l10n.selectionClose));
+    await tester.pumpAndSettle();
+    expect(profileMenu.hitTestable(), findsOneWidget);
+    await tester.tap(profileMenu);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settings), findsOneWidget);
   });
 }
