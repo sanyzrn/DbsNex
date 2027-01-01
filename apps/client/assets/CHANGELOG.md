@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Mixed writing** — Both editors follow rendered line edges for mixed Persian and English, including wrapped text and selection handles. Undo now replays cuts at the original selection.
+
 - **Recap** — Refresh from Home or the Android widget. Both show the same result, and the widget shows progress while it updates.
 
 - **Code previews** — Long lines wrap by default. Switch to sideways scrolling or read Diff and Patch files with highlighted changes.

@@ -280,6 +280,19 @@ extension _NexParagraphEditorView on NexParagraphEditorState {
     }
     final editorBody = Listener(
       onPointerDown: (_) => _cancelCaretReveal(),
+      onPointerUp: (_) {
+        // The first tap can land exactly on the internal fallback caret.
+        // That changes no composer state, so its notifier never fires.
+        if (widget.controller.selection.isValid) return;
+        scheduleMicrotask(() {
+          if (mounted &&
+              widget.enabled &&
+              _focus.hasFocus &&
+              !widget.controller.selection.isValid) {
+            _onComposerChanged();
+          }
+        });
+      },
       onPointerPanZoomStart: (_) => _cancelCaretReveal(),
       onPointerSignal: (event) {
         if (event is PointerScrollEvent) _cancelCaretReveal();

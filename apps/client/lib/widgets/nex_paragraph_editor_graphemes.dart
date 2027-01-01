@@ -81,13 +81,20 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
           ? _snapDeleteContent(editor, request)
           : null,
       (editor, request) => request is DeleteSelectionRequest
-          ? _NexDeleteSelectionCommand(request.affinity)
+          ? _NexDeleteSelectionCommand(
+              editor.context.composer.selection,
+              request.affinity,
+            )
           : null,
       (editor, request) => request is DeleteUpstreamCharacterRequest
-          ? const _NexDeleteUpstreamCharacterCommand()
+          ? _NexDeleteUpstreamCharacterCommand(
+              editor.context.composer.selection,
+            )
           : null,
       (editor, request) => request is DeleteDownstreamCharacterRequest
-          ? const _NexDeleteDownstreamCharacterCommand()
+          ? _NexDeleteDownstreamCharacterCommand(
+              editor.context.composer.selection,
+            )
           : null,
       (editor, request) => request is InsertTextRequest
           ? _snapInsertText(editor, request)
@@ -96,7 +103,10 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
           ? _repairInsertAtCaret(editor, request)
           : null,
       (editor, request) => request is _NexReplaceSelectionRequest
-          ? _NexReplaceSelectionCommand(request.replacement)
+          ? _NexReplaceSelectionCommand(
+              editor.context.composer.selection,
+              request.replacement,
+            )
           : null,
       (editor, request) => request is InsertAttributedTextRequest
           ? _snapInsertAttributedText(editor, request)
@@ -438,6 +448,8 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
   }
 }
 
+// Controller changes can move the selection outside the undo log. Keep the
+// range at request time so replay acts on the same text after an undo/redo.
 /// `DeleteSelectionCommand` with the selection snapped first.
 ///
 /// The default command deletes whatever range the composer holds. An expanded
@@ -445,7 +457,9 @@ extension _NexParagraphGraphemes on NexParagraphEditorState {
 /// command moves both ends out to the cluster boundary and then runs the
 /// default deletion.
 class _NexDeleteSelectionCommand extends EditCommand {
-  const _NexDeleteSelectionCommand(this.affinity);
+  const _NexDeleteSelectionCommand(this.originalSelection, this.affinity);
+
+  final DocumentSelection? originalSelection;
 
   final TextAffinity affinity;
 
@@ -457,11 +471,10 @@ class _NexDeleteSelectionCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    final composer = context.composer;
-    final selection = composer.selection;
+    final selection = originalSelection;
     if (selection == null) return;
     final snapped = _snapDocumentSelection(context.document, selection);
-    if (snapped != selection) {
+    if (snapped != context.composer.selection) {
       executor.executeCommand(
         ChangeSelectionCommand(
           snapped,
@@ -487,7 +500,9 @@ class _NexReplaceSelectionRequest implements EditRequest {
 /// transaction: the controller and the app's `onChanged` see the final text,
 /// not the text with the old span removed and the new one not yet inserted.
 class _NexReplaceSelectionCommand extends EditCommand {
-  const _NexReplaceSelectionCommand(this.replacement);
+  const _NexReplaceSelectionCommand(this.originalSelection, this.replacement);
+
+  final DocumentSelection? originalSelection;
 
   final String replacement;
 
@@ -499,9 +514,18 @@ class _NexReplaceSelectionCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    final composer = context.composer;
-    final selection = composer.selection;
+    final selection = originalSelection;
     if (selection == null) return;
+    final composer = context.composer;
+    if (selection != composer.selection) {
+      executor.executeCommand(
+        ChangeSelectionCommand(
+          selection,
+          SelectionChangeType.placeCaret,
+          SelectionReason.contentChange,
+        ),
+      );
+    }
     // A replacement is a new edit, not the next step of the composition the
     // person was in the middle of. Leaving the old composing region behind
     // kept the IME replacing text that was no longer there.
@@ -527,7 +551,9 @@ class _NexReplaceSelectionCommand extends EditCommand {
 
 /// Backspace that removes the whole grapheme cluster at the caret.
 class _NexDeleteUpstreamCharacterCommand extends EditCommand {
-  const _NexDeleteUpstreamCharacterCommand();
+  const _NexDeleteUpstreamCharacterCommand(this.originalSelection);
+
+  final DocumentSelection? originalSelection;
 
   @override
   HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
@@ -537,8 +563,7 @@ class _NexDeleteUpstreamCharacterCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    final composer = context.composer;
-    final selection = composer.selection;
+    final selection = originalSelection;
     if (selection == null || !selection.isCollapsed) return;
     final node = context.document.getNodeById(selection.extent.nodeId);
     if (node is! TextNode) return;
@@ -567,7 +592,9 @@ class _NexDeleteUpstreamCharacterCommand extends EditCommand {
 
 /// Delete that removes the whole grapheme cluster after the caret.
 class _NexDeleteDownstreamCharacterCommand extends EditCommand {
-  const _NexDeleteDownstreamCharacterCommand();
+  const _NexDeleteDownstreamCharacterCommand(this.originalSelection);
+
+  final DocumentSelection? originalSelection;
 
   @override
   HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
@@ -577,8 +604,7 @@ class _NexDeleteDownstreamCharacterCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    final composer = context.composer;
-    final selection = composer.selection;
+    final selection = originalSelection;
     if (selection == null || !selection.isCollapsed) return;
     final node = context.document.getNodeById(selection.extent.nodeId);
     if (node is! TextNode) return;
