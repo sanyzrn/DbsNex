@@ -555,13 +555,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeMenuLayout.
   ///
   /// In en, this message translates to:
-  /// **'Control Center'**
+  /// **'Home View'**
   String get homeMenuLayout;
 
   /// No description provided for @layoutTitle.
   ///
   /// In en, this message translates to:
-  /// **'Control Center'**
+  /// **'Home View'**
   String get layoutTitle;
 
   /// No description provided for @controlCenterDisplay.
@@ -591,7 +591,7 @@ abstract class AppLocalizations {
   /// No description provided for @controlCenterEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No controls shown. Customize Control Center in Appearance settings.'**
+  /// **'No controls shown. Customize Home View in Appearance settings.'**
   String get controlCenterEmpty;
 
   /// No description provided for @layoutSubtitle.

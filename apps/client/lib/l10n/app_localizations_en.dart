@@ -315,10 +315,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureHint => 'What\'s on your mind?';
 
   @override
-  String get homeMenuLayout => 'Control Center';
+  String get homeMenuLayout => 'Home View';
 
   @override
-  String get layoutTitle => 'Control Center';
+  String get layoutTitle => 'Home View';
 
   @override
   String get controlCenterDisplay => 'Display and card size';
@@ -335,7 +335,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get controlCenterEmpty =>
-      'No controls shown. Customize Control Center in Appearance settings.';
+      'No controls shown. Customize Home View in Appearance settings.';
 
   @override
   String get layoutSubtitle => 'What sits above your notes.';

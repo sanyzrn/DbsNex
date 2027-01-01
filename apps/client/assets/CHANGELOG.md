@@ -4,7 +4,7 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
-- **Control Center** — The profile avatar now opens Settings, Private Vault and Control Center from the bottom dock. Switch Light, Dark and Night and preview Home layout changes live. In Appearance settings, show, hide and reorder the controls or restore their default arrangement.
+- **Home View** — The profile avatar now opens Settings, Private Vault and Home View from the bottom dock. Switch Light, Dark and Night and preview Home layout changes live. In Appearance settings, show, hide and reorder the controls or restore their default arrangement.
 
 ## v2.15.4
 

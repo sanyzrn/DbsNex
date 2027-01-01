@@ -312,10 +312,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get captureHint => 'چی تو ذهنته؟';
 
   @override
-  String get homeMenuLayout => 'کنترل‌سنتر';
+  String get homeMenuLayout => 'نمای خانه';
 
   @override
-  String get layoutTitle => 'کنترل‌سنتر';
+  String get layoutTitle => 'نمای خانه';
 
   @override
   String get controlCenterDisplay => 'نمایش و اندازه کارت';
@@ -331,7 +331,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get controlCenterEmpty =>
-      'کنترلی نمایش داده نمی‌شود. از تنظیمات ظاهر، کنترل‌سنتر را شخصی‌سازی کنید.';
+      'کنترلی نمایش داده نمی‌شود. از تنظیمات ظاهر، نمای خانه را شخصی‌سازی کنید.';
 
   @override
   String get layoutSubtitle => 'چه چیزهایی بالای یادداشت‌ها دیده شوند.';
