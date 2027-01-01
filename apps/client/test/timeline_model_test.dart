@@ -164,42 +164,45 @@ void main() {
     },
   );
 
-  test('filters layer: tags OR-ed, then the type, then reminders', () async {
-    final work = (await harness.services.captureText('work item'))!;
-    final home = (await harness.services.captureText('home item'))!;
-    await harness.services.captureText('untagged');
-    final list = (await harness.services.captureChecklist([
-      const ChecklistItem(text: 'milk', done: false),
-    ]))!;
-    final workTag = await harness.services.addTag(
-      noteId: work.id,
-      name: 'work',
-    );
-    final homeTag = await harness.services.addTag(
-      noteId: home.id,
-      name: 'home',
-    );
-    await harness.services.addTag(noteId: list.id, name: 'home');
-    await model.load();
-    expect(model.notes, hasLength(4));
+  test(
+    'filters layer: tags OR-ed, then union of content and reminders',
+    () async {
+      final work = (await harness.services.captureText('work item'))!;
+      final home = (await harness.services.captureText('home item'))!;
+      await harness.services.captureText('untagged');
+      final list = (await harness.services.captureChecklist([
+        const ChecklistItem(text: 'milk', done: false),
+      ]))!;
+      final workTag = await harness.services.addTag(
+        noteId: work.id,
+        name: 'work',
+      );
+      final homeTag = await harness.services.addTag(
+        noteId: home.id,
+        name: 'home',
+      );
+      await harness.services.addTag(noteId: list.id, name: 'home');
+      await model.load();
+      expect(model.notes, hasLength(4));
 
-    await model.selectTags({workTag.id, homeTag.id});
-    expect(
-      model.notes.map((n) => n.id),
-      unorderedEquals([work.id, home.id, list.id]),
-    );
-    expect(model.filtering, isTrue);
+      await model.selectTags({workTag.id, homeTag.id});
+      expect(
+        model.notes.map((n) => n.id),
+        unorderedEquals([work.id, home.id, list.id]),
+      );
+      expect(model.filtering, isTrue);
 
-    await model.selectType(NoteType.checklist);
-    expect(model.notes.map((n) => n.id), [list.id]);
+      await model.selectType(NoteType.checklist);
+      expect(model.notes.map((n) => n.id), [list.id]);
 
-    await model.selectOnlyReminders(true);
-    expect(model.notes, isEmpty);
+      await model.selectOnlyReminders(true);
+      expect(model.notes.single.id, list.id);
 
-    await model.clearFilters();
-    expect(model.notes, hasLength(4));
-    expect(model.filtering, isFalse);
-  });
+      await model.clearFilters();
+      expect(model.notes, hasLength(4));
+      expect(model.filtering, isFalse);
+    },
+  );
 
   test('folded groups are remembered across a restart', () async {
     model.setCollapsedGroups({'week', 'older'});

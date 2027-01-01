@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Home filters** — Combine content types live, including cards inside folders, or show folders alone.
+
 ## v2.15.3
 
 - **Recap and Daily Nudge** — Repeating reminders are read at their next ring (or today’s unanswered slip) everywhere, and answered one-offs stop waiting immediately. **Brief**, **Standard**, and **Full** now differ in time horizon, library coverage, topic balance, and analytical depth (not just length), with topic-diverse selection, preserved note titles and attachment counts, deduplicated lines, calendar-day overdue spans, clean silence handling instead of false refresh errors, and offline access to Recap settings. Daily Nudge now shares one urgency order with exact recurring-item times and hourly progress, pulls real recent thoughts for its optional idea line, skips paraphrased Recap lines, shortens useful long recap lines instead of dropping them, and adds a local **Preview today’s nudge** sheet in Settings.

@@ -10,6 +10,12 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get homeFoldersLabel => 'Folders';
+
+  @override
+  String get homeContentType => 'Content type';
+
+  @override
   String get homeFolderRemove => 'Remove from folder';
 
   @override

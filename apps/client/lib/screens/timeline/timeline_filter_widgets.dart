@@ -152,37 +152,6 @@ class _PinnedTagEdgePainter extends CustomPainter {
       oldDelegate.radius != radius;
 }
 
-/// What the filter sheet came back with.
-///
-/// Wrapped rather than returned bare so that "All" survives the trip back
-/// through `Navigator.pop`, which cannot distinguish a null result from a
-/// dismissal — and sealed because the sheet now answers on two axes, and a
-/// switch over it is what keeps a third from being forgotten at the call
-/// site.
-sealed class _FilterChoice {
-  const _FilterChoice();
-}
-
-class _TypeChoice extends _FilterChoice {
-  const _TypeChoice(this.type, {this.code = false});
-  final NoteType? type;
-  final bool code;
-}
-
-class _ReminderChoice extends _FilterChoice {
-  const _ReminderChoice({required this.only});
-  final bool only;
-}
-
-class _SavedViewChoice extends _FilterChoice {
-  const _SavedViewChoice(this.view);
-  final SavedFilterView view;
-}
-
-class _ClearFiltersChoice extends _FilterChoice {
-  const _ClearFiltersChoice();
-}
-
 /// The mockup's leading icon button on the filter row.
 ///
 /// Carries its selected state whenever anything in the sheet behind it is

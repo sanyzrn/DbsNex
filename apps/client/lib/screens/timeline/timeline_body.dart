@@ -22,148 +22,170 @@ extension _TimelineBody on TimelineScreenState {
   Future<void> _pickFilters() async {
     final l10n = AppLocalizations.of(context);
     final savedViews = widget.preferences.savedFilterViews;
-    final chosen = await nexShowSheet<_FilterChoice>(
+    final chosen = await nexShowSheet<SavedFilterView>(
       context: context,
-      // Scrollable, because the sheet's own body is `Flexible`: eight rows
-      // fit a phone at the default text size and stop fitting a few notches
-      // up, and a list that overflows is a list whose last row cannot be
-      // reached at all.
-      builder: (ctx) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListTile(
-              title: Text(
-                l10n.filters,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              trailing: _model.filtering
-                  ? TextButton(
-                      key: const ValueKey('home-filter-clear'),
-                      onPressed: () =>
-                          Navigator.pop(ctx, const _ClearFiltersChoice()),
-                      child: Text(l10n.clearFilters),
-                    )
-                  : null,
-            ),
-            for (final type in <NoteType?>[null, ...nexShelfTypeOrder])
+      builder: (ctx) => ListenableBuilder(
+        listenable: _model.filterChanges,
+        builder: (_, _) => SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               ListTile(
-                leading: Icon(
-                  nexNoteTypeIcon(
-                    type == NoteType.photo ? 'media' : type?.wireName,
-                  ),
-                ),
                 title: Text(
-                  type == null
-                      ? l10n.all
-                      : nexNoteTypeFilterLabel(l10n, type.wireName),
+                  l10n.filters,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                trailing: !_model.onlyCode && _model.selectedType == type
-                    ? const Icon(Icons.check)
+                trailing: _model.filtering
+                    ? TextButton(
+                        key: const ValueKey('home-filter-clear'),
+                        onPressed: _clearFilters,
+                        child: Text(l10n.clearFilters),
+                      )
                     : null,
-                selected: !_model.onlyCode && _model.selectedType == type,
-                // Wrapped, because popping a bare null cannot be told apart
-                // from the user dismissing the sheet.
-                onTap: () => Navigator.pop(ctx, _TypeChoice(type)),
               ),
-            ListTile(
-              leading: const Icon(Icons.code_rounded),
-              title: Text(l10n.code),
-              trailing: _model.onlyCode ? const Icon(Icons.check) : null,
-              selected: _model.onlyCode,
-              onTap: () => Navigator.pop(
-                ctx,
-                const _TypeChoice(NoteType.text, code: true),
-              ),
-            ),
-            // The rows above answer "which kind of thing is it", and each of
-            // them rules the others out. This one is not one of those: it is
-            // a fact about a note rather than a kind of note, and it layers
-            // on top of whichever kind is chosen. The line is what says so.
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.alarm),
-              title: Text(l10n.filterHasReminder),
-              trailing: _model.onlyReminders ? const Icon(Icons.check) : null,
-              selected: _model.onlyReminders,
-              // Tapping closes the sheet and applies, exactly like every row
-              // above it — a switch that stayed put while the rest dismissed
-              // would be two interaction models in one list.
-              onTap: () => Navigator.pop(
-                ctx,
-                _ReminderChoice(only: !_model.onlyReminders),
-              ),
-            ),
-            if (savedViews.isNotEmpty) ...[
-              const Divider(height: 1),
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  NexSpacing.md,
-                  NexSpacing.sm,
-                  NexSpacing.md,
-                  NexSpacing.xs,
-                ),
-                child: Text(
-                  l10n.savedViews,
-                  style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                padding: const EdgeInsets.symmetric(horizontal: NexSpacing.md),
+                child: _contentFilters(ctx, l10n),
+              ),
+              if (savedViews.isNotEmpty) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NexSpacing.md,
+                    NexSpacing.sm,
+                    NexSpacing.md,
+                    NexSpacing.xs,
+                  ),
+                  child: Text(
+                    l10n.savedViews,
+                    style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-              for (final view in savedViews)
-                Builder(
-                  builder: (tileCtx) {
-                    final summary = nexSavedViewSummary(
-                      tileCtx,
-                      view,
-                      _search.allTags,
-                    );
-                    final showSub =
-                        summary.isNotEmpty &&
-                        summary != view.name &&
-                        summary != '“${view.name}”';
-                    return ListTile(
-                      key: ValueKey('home-filter-saved-view-${view.id}'),
-                      leading: Icon(
-                        view.filterCount > 0
-                            ? Icons.bookmarks_outlined
-                            : Icons.bookmark_outline,
-                      ),
-                      title: Text(
-                        view.name,
-                        textDirection: nexDirectionOf(view.name),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: showSub
-                          ? Text(
-                              summary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            )
-                          : null,
-                      onTap: () => Navigator.pop(ctx, _SavedViewChoice(view)),
-                    );
-                  },
-                ),
+                for (final view in savedViews)
+                  Builder(
+                    builder: (tileCtx) {
+                      final summary = nexSavedViewSummary(
+                        tileCtx,
+                        view,
+                        _search.allTags,
+                      );
+                      final showSub =
+                          summary.isNotEmpty &&
+                          summary != view.name &&
+                          summary != '“${view.name}”';
+                      return ListTile(
+                        key: ValueKey('home-filter-saved-view-${view.id}'),
+                        leading: Icon(
+                          view.filterCount > 0
+                              ? Icons.bookmarks_outlined
+                              : Icons.bookmark_outline,
+                        ),
+                        title: Text(
+                          view.name,
+                          textDirection: nexDirectionOf(view.name),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: showSub
+                            ? Text(
+                                summary,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(ctx, view),
+                      );
+                    },
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
-    switch (chosen) {
-      case null:
-        return;
-      case _TypeChoice(:final type, :final code):
-        await _selectType(type, code: code);
-      case _ReminderChoice(:final only):
-        await _selectOnlyReminders(only);
-      case _SavedViewChoice(:final view):
-        await openSavedView(view);
-      case _ClearFiltersChoice():
-        await _clearFilters();
+    if (chosen != null && mounted) await openSavedView(chosen);
+  }
+
+  Widget _contentFilters(BuildContext context, AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget option(String key, String label, IconData icon) {
+      final picked = switch (key) {
+        'all' => !_model.hasContentFilter,
+        'folders' => _model.foldersOnly,
+        _ => _model.content.contains(key),
+      };
+      return NexFilterPill(
+        key: ValueKey('home-content-$key'),
+        label: label,
+        icon: icon,
+        picked: picked,
+        tint: nexNoteTypeTint(key, scheme),
+        compact: true,
+        onTap: () {
+          _tick();
+          unawaited(switch (key) {
+            'all' => _model.clearFilters(),
+            'folders' => _model.clearFilters(folders: true),
+            _ => _model.toggleContent(key),
+          });
+        },
+      );
     }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final two =
+            box.maxWidth >= 280 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 19;
+        Widget grid(List<Widget> items) => Wrap(
+          spacing: NexSpacing.sm,
+          runSpacing: NexSpacing.sm,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: two ? (box.maxWidth - NexSpacing.sm) / 2 : box.maxWidth,
+                child: item,
+              ),
+          ],
+        );
+        return Column(
+          children: [
+            grid([
+              option('all', l10n.all, Icons.all_inclusive),
+              option('folders', l10n.homeFoldersLabel, Icons.folder_outlined),
+            ]),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: NexSpacing.sm),
+              child: Row(
+                children: [
+                  Text(
+                    l10n.homeContentType,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(width: NexSpacing.sm),
+                  const Expanded(child: Divider(height: 1)),
+                ],
+              ),
+            ),
+            grid([
+              for (final type in nexShelfTypeOrder)
+                option(
+                  type.wireName,
+                  nexNoteTypeFilterLabel(l10n, type.wireName),
+                  nexNoteTypeIcon(
+                    type == NoteType.photo ? 'media' : type.wireName,
+                  ),
+                ),
+              option('code', l10n.code, Icons.code_rounded),
+              option('reminder', l10n.filterHasReminder, Icons.alarm),
+            ]),
+          ],
+        );
+      },
+    );
   }
 
   /// Everything above the search field: the greeting, the generated headline,
@@ -526,7 +548,7 @@ extension _TimelineBody on TimelineScreenState {
     // cleared without restarting the app.
     // Grouped by date or arranged on type/tag shelves (ADR-043).
     final desktop = NexDesktopScope.isDesktop(context);
-    final showFolders = !desktop && _model.groupedHome;
+    final showFolders = (!desktop || _model.foldersOnly) && _model.groupedHome;
     final groups = _rowsCache.assemble(
       context,
       notes: showFolders ? _model.homeNotes : _model.notes,

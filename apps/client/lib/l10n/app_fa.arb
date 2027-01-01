@@ -1,4 +1,6 @@
 {
+  "homeFoldersLabel": "فولدرها",
+  "homeContentType": "نوع محتوا",
   "homeFolderRemove": "خروج از پوشه",
   "homeFolderCreate": "ساخت پوشهٔ جدید",
   "homeFolderName": "نام پوشه",

@@ -111,7 +111,7 @@ class _MonthFiltersState extends State<_MonthFilters> {
       bool compact = false,
     }) {
       final picked = !_hidden.contains(id);
-      return _SourcePill(
+      return NexFilterPill(
         key: ValueKey('month-source-${id == _modulesOff ? "modules" : id}'),
         label: label,
         icon: icon,
@@ -160,7 +160,7 @@ class _MonthFiltersState extends State<_MonthFilters> {
               shrinkWrap: true,
               padding: const EdgeInsets.all(NexSpacing.md),
               children: [
-                _SourcePill(
+                NexFilterPill(
                   key: const ValueKey('month-sources-all'),
                   label: l.all,
                   icon: Icons.select_all_rounded,
@@ -240,82 +240,4 @@ class _MonthFiltersState extends State<_MonthFilters> {
     'security_tools',
     'smoke_free',
   };
-}
-
-class _SourcePill extends StatelessWidget {
-  const _SourcePill({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.picked,
-    required this.onTap,
-    this.master = false,
-    this.compact = false,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool picked, master, compact;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final ink = picked ? colors.primary : colors.onSurfaceVariant;
-    return Semantics(
-      checked: picked,
-      enabled: onTap != null,
-      child: Material(
-        color: picked
-            ? Color.alphaBlend(
-                colors.primary.withValues(alpha: .12),
-                colors.surface,
-              )
-            : colors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: picked ? ink : colors.outlineVariant),
-        ),
-        animationDuration: NexMotion.of(context, NexMotion.standard),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: nexMinTapTarget),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? NexSpacing.md : NexSpacing.lg,
-                vertical: NexSpacing.xs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (master) ...[
-                    Icon(
-                      picked
-                          ? Icons.check_circle_rounded
-                          : Icons.circle_outlined,
-                      size: 20,
-                      color: ink,
-                    ),
-                    const SizedBox(width: NexSpacing.sm),
-                  ],
-                  Icon(icon, size: compact ? 18 : 20, color: ink),
-                  const SizedBox(width: NexSpacing.sm),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: compact
-                          ? theme.textTheme.labelLarge
-                          : theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

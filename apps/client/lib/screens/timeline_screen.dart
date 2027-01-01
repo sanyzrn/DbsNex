@@ -1,9 +1,8 @@
+import '../widgets/filter_pill.dart';
 import '../platform/crash_reporter.dart';
 import '../widgets/home_folder_actions.dart';
-
 import 'package:nex_data/nex_data.dart'
     show HomeFolder, FolderChange, FolderAction;
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;

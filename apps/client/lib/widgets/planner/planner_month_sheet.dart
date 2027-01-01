@@ -1,3 +1,5 @@
+import '../filter_pill.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 

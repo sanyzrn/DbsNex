@@ -10,6 +10,12 @@ class AppLocalizationsFa extends AppLocalizations {
   AppLocalizationsFa([String locale = 'fa']) : super(locale);
 
   @override
+  String get homeFoldersLabel => 'فولدرها';
+
+  @override
+  String get homeContentType => 'نوع محتوا';
+
+  @override
   String get homeFolderRemove => 'خروج از پوشه';
 
   @override
