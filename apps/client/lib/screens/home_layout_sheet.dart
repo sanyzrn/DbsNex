@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/timeline_shelves.dart';
 import '../widgets/choice_cards.dart';
+import 'home_control_center_settings.dart';
 
 enum _LayoutKey { theme, sections, view, arrange, density }
 
@@ -196,12 +197,23 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: nexMinTapTarget),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(l.layoutTitle, style: theme.textTheme.titleLarge),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(l.layoutTitle, style: theme.textTheme.titleLarge),
+                ),
+                IconButton(
+                  key: const ValueKey('layout-manage-controls'),
+                  tooltip: l.controlCenterCustomizeHint,
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () => Navigator.of(context).push<void>(
+                    NexPageRoute<void>(
+                      builder: (_) =>
+                          HomeControlCenterSettings(preferences: preferences),
+                    ),
+                  ),
+                ),
+              ],
             ),
             if (visible.isEmpty)
               Padding(

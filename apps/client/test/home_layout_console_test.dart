@@ -267,16 +267,8 @@ void main() {
         tester.getTopLeft(_group('randomTheme')).dy,
         lessThan(tester.getTopLeft(_group('theme')).dy),
       );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await openHomeSettings(tester);
-      await _tap(tester, category);
-      await tester.scrollUntilVisible(
-        settings,
-        250,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await _tap(tester, settings);
+      await _tap(tester, find.byKey(const ValueKey('layout-manage-controls')));
+      expect(find.byType(HomeControlCenterSettings), findsOneWidget);
       await _tap(tester, find.byKey(const ValueKey('control-center-reset')));
       expect(
         p.homeControlCenter.map((entry) => entry.control),
@@ -285,6 +277,10 @@ void main() {
       expect(p.homeControlCenter.every((entry) => entry.visible), isTrue);
       expect(p.timelineGrid, isTrue);
       expect(p.cardDensity, NexCardDensity.readable);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeLayoutSheet), findsOneWidget);
+      expect(_group('view'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
