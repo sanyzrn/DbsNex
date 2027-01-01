@@ -24,6 +24,7 @@ extension _HomeFolders on TimelineScreenState {
       final undo = await nexShowNoteDepthSheet<FolderChange>(
         context: context,
         source: _noteDepth.currentState,
+        onRoute: (route) => _homeFolderRoute = route,
         customAccent:
             prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
         builder: (_) => _FolderPanel(
@@ -37,6 +38,8 @@ extension _HomeFolders on TimelineScreenState {
       _folderUndo(undo);
     } finally {
       _openingFolder = false;
+      _homeFolderRoute = null;
+      if (mounted) _nestedFolderScrim.value = null;
     }
   }
 
