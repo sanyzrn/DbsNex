@@ -9,6 +9,7 @@ import 'package:nex_client/widgets/commitments_sheet.dart';
 import 'package:nex_client/widgets/landscape/landscape.dart';
 
 import 'support/hidden_lab.dart';
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 Finder _report(String type) => find.byWidgetPredicate(
@@ -18,7 +19,7 @@ Finder _report(String type) => find.byWidgetPredicate(
 );
 
 Future<void> _launch(WidgetTester tester, String key) async {
-  await tester.tap(find.byIcon(Icons.settings_outlined));
+  await tapHomeSettings(tester);
   await tester.pumpAndSettle();
   await openHiddenSmoothnessLab(tester);
   final lab = find.byType(SmoothnessLabScreen);

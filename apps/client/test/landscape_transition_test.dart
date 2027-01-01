@@ -13,6 +13,7 @@ import 'package:nex_client/widgets/landscape/landscape.dart';
 import 'package:nex_client/widgets/nex_dialog.dart' show NexSheetHandle;
 import 'package:nex_ui/nex_ui.dart';
 
+import 'support/home_menu_flows.dart';
 import 'support/nex_harness.dart';
 
 void main() {
@@ -123,11 +124,11 @@ void main() {
 
         await replay('live');
 
-        await tester.tap(
-          settings
-              ? find.byIcon(Icons.settings_outlined)
-              : find.byType(NoteCard).first,
-        );
+        if (settings) {
+          await tapHomeSettings(tester);
+        } else {
+          await tester.tap(find.byType(NoteCard).first);
+        }
         await tester.pump();
         await tester.pump(const Duration(microseconds: 8333));
         final covered = bytes();

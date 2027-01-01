@@ -94,15 +94,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(avatar().ring!.width, 1.5);
           expect(avatar().size, 40);
-          final opacity = tester
-              .widget<Opacity>(
-                find.descendant(of: clip, matching: find.byType(Opacity)),
-              )
-              .opacity;
-          expect(
-            avatar().ring!.color,
-            Color.lerp(theme.colorScheme.surface, Colors.white, opacity),
-          );
+          // The avatar is on the dock, so scene opacity must not recolor it.
+          expect(avatar().ring!.color, theme.colorScheme.surface);
           final path = tester
               .widget<ClipPath>(clip)
               .clipper!
