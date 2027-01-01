@@ -33,8 +33,10 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  final now = DateTime.utc(2026, 10, 5, 12);
-  final later = DateTime.utc(2027, 1, 1, 9);
+  // Timeline visibility also reads the real clock. Keep test release dates
+  // in the future rather than expiring on a fixed calendar day.
+  final now = DateTime.now().toUtc();
+  final later = now.add(const Duration(days: 90));
 
   test('library badges match the visible collections', () {
     final waiting = capture.submitTextCapture('waiting note')!;
@@ -222,11 +224,11 @@ void main() {
     final a = capture.submitTextCapture('first')!;
     final b = capture.submitTextCapture('second')!;
     final c = capture.submitTextCapture('third')!;
-    scheduled.schedule(b.id, DateTime.utc(2026, 11, 2));
-    scheduled.schedule(a.id, DateTime.utc(2026, 11, 1));
-    scheduled.schedule(c.id, DateTime.utc(2027, 3, 1));
+    scheduled.schedule(b.id, now.add(const Duration(days: 2)));
+    scheduled.schedule(a.id, now.add(const Duration(days: 1)));
+    scheduled.schedule(c.id, now.add(const Duration(days: 180)));
 
-    final arrived = scheduled.releaseDue(DateTime.utc(2026, 12, 1));
+    final arrived = scheduled.releaseDue(now.add(const Duration(days: 30)));
     expect(arrived.map((n) => n.content), ['first', 'second']);
     expect(scheduled.pending().single.id, c.id);
   });
@@ -242,7 +244,7 @@ void main() {
     expect(scheduled.releaseNow(a.id, now)!.createdAt, now);
     expect(scheduled.releaseNow(a.id, now), isNull);
 
-    final sooner = DateTime.utc(2026, 10, 6);
+    final sooner = now.add(const Duration(days: 1));
     expect(scheduled.reschedule(b.id, sooner), isTrue);
     expect(scheduled.pending().first.releaseAt, sooner);
 
