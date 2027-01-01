@@ -343,9 +343,8 @@ class _ConsoleLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     label,
     textAlign: centered ? TextAlign.center : TextAlign.start,
-    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: DefaultTextStyle.of(context).style.color,
-    ),
+    style: Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: DefaultTextStyle.of(context).style.color),
   );
 }
 

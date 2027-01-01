@@ -5,9 +5,8 @@ import 'package:nex_client/screens/home_layout_menu.dart';
 import 'package:nex_client/screens/timeline_screen.dart';
 
 Finder homeProfileMenu(WidgetTester tester) => find.byTooltip(
-  AppLocalizations.of(
-    tester.element(find.byType(TimelineScreen)),
-  ).homeProfileMenu,
+  AppLocalizations.of(tester.element(find.byType(TimelineScreen)))
+      .homeProfileMenu,
 );
 
 Future<void> tapHomeSettings(WidgetTester tester) async {
