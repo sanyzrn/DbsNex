@@ -40,8 +40,27 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
   Widget _card(String title, List<Widget> children) =>
       NexSettingsGroup(title: title, children: children);
 
-  Widget _blurStrength(BuildContext context, NexSmoothnessLabConfig lab) {
+  SliderThemeData _effectSliderTheme(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    return SliderTheme.of(context).copyWith(
+      trackHeight: NexSpacing.sm,
+      trackShape: const NexCapsuleTrack(ramp: true),
+      activeTrackColor: scheme.primary,
+      inactiveTrackColor: Color.alphaBlend(
+        scheme.primary.withValues(alpha: .12),
+        scheme.surfaceContainerHighest,
+      ),
+      thumbColor: Colors.white,
+      thumbShape: NexCapsuleThumb(
+        outline: Color.lerp(Colors.white, scheme.outline, .36)!,
+        grip: nexReadableOn(scheme.onSurfaceVariant, Colors.white, ratio: 3),
+        shadow: scheme.shadow.withValues(alpha: .14),
+      ),
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+    );
+  }
+
+  Widget _blurStrength(BuildContext context, NexSmoothnessLabConfig lab) {
     final prefs = widget.preferences;
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     String formatted(double value) =>
@@ -51,26 +70,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
       icon: Icons.tune,
       label: '$label · ${formatted(lab.depthBlurSigma)}',
       child: SliderTheme(
-        data: SliderTheme.of(context).copyWith(
-          trackHeight: NexSpacing.sm,
-          trackShape: const NexCapsuleTrack(ramp: true),
-          activeTrackColor: scheme.primary,
-          inactiveTrackColor: Color.alphaBlend(
-            scheme.primary.withValues(alpha: .12),
-            scheme.surfaceContainerHighest,
-          ),
-          thumbColor: Colors.white,
-          thumbShape: NexCapsuleThumb(
-            outline: Color.lerp(Colors.white, scheme.outline, .36)!,
-            grip: nexReadableOn(
-              scheme.onSurfaceVariant,
-              Colors.white,
-              ratio: 3,
-            ),
-            shadow: scheme.shadow.withValues(alpha: .14),
-          ),
-          tickMarkShape: SliderTickMarkShape.noTickMark,
-        ),
+        data: _effectSliderTheme(context),
         child: Slider(
           key: const ValueKey('smoothness-blur-sigma-slider'),
           min: NexSmoothnessLabConfig.minBlurSigma,
@@ -88,6 +88,36 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
         ),
       ),
       note: nexLabel(context, 'Default: 2.5', 'پیش‌فرض: ۲٫۵'),
+    );
+  }
+
+  Widget _scrimStrength(BuildContext context, NexSmoothnessLabConfig lab) {
+    final persian = Localizations.localeOf(context).languageCode == 'fa';
+    String formatted(double value) =>
+        nexDigits('${value.round()}', persian: persian) + (persian ? '٪' : '%');
+    final label = nexLabel(context, 'Background dimming', 'تیرگی پس‌زمینه');
+    return NexSettingsField(
+      icon: Icons.brightness_4_outlined,
+      label: '$label · ${formatted(lab.scrimPercent.toDouble())}',
+      note: nexLabel(
+        context,
+        'Independent of blur. Default: 36%',
+        'مستقل از بلور؛ پیش‌فرض: ۳۶٪',
+      ),
+      child: SliderTheme(
+        data: _effectSliderTheme(context),
+        child: Slider(
+          key: const ValueKey('smoothness-scrim-slider'),
+          max: NexSmoothnessLabConfig.maxScrimPercent.toDouble(),
+          divisions: NexSmoothnessLabConfig.maxScrimPercent,
+          value: lab.scrimPercent.toDouble(),
+          label: formatted(lab.scrimPercent.toDouble()),
+          semanticFormatterCallback: formatted,
+          onChanged: (value) => unawaited(
+            widget.preferences.setSmoothnessScrimPercent(value.round()),
+          ),
+        ),
+      ),
     );
   }
 
@@ -342,6 +372,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                       ),
                     ),
                   ],
+                  _scrimStrength(context, lab),
                 ]),
                 _card(nexLabel(context, 'Timing', 'زمان‌بندی'), [
                   _durationSlider(

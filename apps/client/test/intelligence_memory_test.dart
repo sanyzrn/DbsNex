@@ -30,42 +30,39 @@ Widget app(Widget body, {String locale = 'en', bool dark = false}) =>
     );
 
 void main() {
-  test(
-    'legacy text is retained; absent Memory stays off and choices survive reload',
-    () async {
-      final h = await NexTestHarness.create(
-        preferences: {
-          'ai.userIntroduction': 'Existing introduction',
-          'ai.transcription': false,
-          'brief.instruction': 'My brief',
-        },
-      );
-      addTearDown(h.dispose);
-      final prefs = h.preferences;
-      expect(prefs.aiMemoryEnabled, isFalse);
-      expect(prefs.aiMemoryConsentSeen, isFalse);
-      await prefs.setAiEnabled(true);
-      expect(prefs.aiUserIntroduction, 'Existing introduction');
-      expect(prefs.effectiveAiMemory, isEmpty);
-      await prefs.setAiMemoryEnabled(true);
-      expect(prefs.effectiveAiMemory, 'Existing introduction');
-      await prefs.setAiEnabled(false);
-      expect(prefs.aiMemoryEnabled, isTrue);
-      expect(prefs.effectiveAiMemory, isEmpty);
-      await prefs.setAiEnabled(true);
-      final loaded = await NexPreferences.load();
-      addTearDown(loaded.dispose);
-      expect(loaded.aiMemoryEnabled, isTrue);
-      expect(loaded.effectiveAiMemory, 'Existing introduction');
-      expect(loaded.aiCapabilities.transcription, isFalse);
-      expect(loaded.briefInstruction, 'My brief');
-      await loaded.setAiMemoryEnabled(false);
-      await loaded.setAiEnabled(false);
-      await loaded.setAiEnabled(true);
-      expect(loaded.aiMemoryEnabled, isFalse);
-      expect(loaded.aiUserIntroduction, 'Existing introduction');
-    },
-  );
+  test('legacy text is retained; absent Memory stays off and choices survive reload', () async {
+    final h = await NexTestHarness.create(
+      preferences: {
+        'ai.userIntroduction': 'Existing introduction',
+        'ai.transcription': false,
+        'brief.instruction': 'My brief',
+      },
+    );
+    addTearDown(h.dispose);
+    final prefs = h.preferences;
+    expect(prefs.aiMemoryEnabled, isFalse);
+    expect(prefs.aiMemoryConsentSeen, isFalse);
+    await prefs.setAiEnabled(true);
+    expect(prefs.aiUserIntroduction, 'Existing introduction');
+    expect(prefs.effectiveAiMemory, isEmpty);
+    await prefs.setAiMemoryEnabled(true);
+    expect(prefs.effectiveAiMemory, 'Existing introduction');
+    await prefs.setAiEnabled(false);
+    expect(prefs.aiMemoryEnabled, isTrue);
+    expect(prefs.effectiveAiMemory, isEmpty);
+    await prefs.setAiEnabled(true);
+    final loaded = await NexPreferences.load();
+    addTearDown(loaded.dispose);
+    expect(loaded.aiMemoryEnabled, isTrue);
+    expect(loaded.effectiveAiMemory, 'Existing introduction');
+    expect(loaded.aiCapabilities.transcription, isFalse);
+    expect(loaded.briefInstruction, 'My brief');
+    await loaded.setAiMemoryEnabled(false);
+    await loaded.setAiEnabled(false);
+    await loaded.setAiEnabled(true);
+    expect(loaded.aiMemoryEnabled, isFalse);
+    expect(loaded.aiUserIntroduction, 'Existing introduction');
+  });
 
   for (final locale in ['en', 'fa']) {
     testWidgets(

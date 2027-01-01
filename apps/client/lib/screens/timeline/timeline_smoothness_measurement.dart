@@ -159,7 +159,8 @@ extension _TimelineSmoothnessMeasurement on TimelineScreenState {
           'curve ${base.curve.wireName}; load ${base.loadMode.wireName}; '
           'blur engine ${base.liveDepthBlur ? 'live' : 'optimized'}, '
           'sigma ${base.depthBlurSigma.toStringAsFixed(1)}, '
-          '${base.gradualDepthBlur ? 'gradual' : 'instant'}',
+          '${base.gradualDepthBlur ? 'gradual' : 'instant'}; '
+          'scrim ${base.scrimPercent}%',
         )
         ..writeln(
           'Selected case first. One first pass + 4 warm repeats per case. '

@@ -651,19 +651,19 @@ abstract class AppLocalizations {
   /// No description provided for @assistantReachGroup.
   ///
   /// In en, this message translates to:
-  /// **'What it can see'**
+  /// **'Access'**
   String get assistantReachGroup;
 
   /// Says that the assistant's name and introduction reach the AI provider
   ///
   /// In en, this message translates to:
-  /// **'This name is sent with assistant requests so it can address you. Your separate profile name stays on this device. A short introduction can be enabled separately in Intelligence → Memory.'**
+  /// **'This name is sent with assistant requests. Your separate profile name stays on this device.'**
   String get assistantAboutYouNote;
 
   /// No description provided for @assistantAboutYouGroup.
   ///
   /// In en, this message translates to:
-  /// **'About you'**
+  /// **'Personalization'**
   String get assistantAboutYouGroup;
 
   /// No description provided for @assistantProfileIntro.

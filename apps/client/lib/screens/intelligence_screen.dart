@@ -555,9 +555,8 @@ class _LinkRow extends StatelessWidget {
                 const SizedBox(height: NexSpacing.xs),
                 Text(
                   note!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: scheme.primary),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.primary),
                 ),
               ],
             ),

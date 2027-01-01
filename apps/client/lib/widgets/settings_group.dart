@@ -248,9 +248,9 @@ class NexSettingsPicker<T> extends StatelessWidget {
                         trailing: option.value == selected
                             ? Icon(
                                 Icons.check_circle,
-                                color: Theme.of(
-                                  dialogContext,
-                                ).colorScheme.primary,
+                                color: Theme.of(dialogContext)
+                                    .colorScheme
+                                    .primary,
                               )
                             : null,
                         selected: option.value == selected,

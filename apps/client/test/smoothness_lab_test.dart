@@ -130,6 +130,7 @@ void main() {
       await h.preferences.setSmoothnessLiveDepthBlur(true);
       await h.preferences.setSmoothnessGradualDepthBlur(false);
       await h.preferences.setSmoothnessDepthBlurSigma(4.0);
+      await h.preferences.setSmoothnessScrimPercent(40);
       await h.services.captureText('Live blur route');
       await h.services.refreshTimeline();
       await tester.pumpWidget(h.app());
@@ -138,9 +139,28 @@ void main() {
       await boundedSettle(tester);
       expect(tester.widget(blur), isA<BackdropFilter>());
       expect(sourceScale(tester), 1.0);
+      expect(
+        ModalRoute.of(
+          tester.element(find.byType(NoteDetailSheet)),
+        )!.barrierColor?.a,
+        closeTo(.4, .005),
+      );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
       await boundedSettle(tester);
       expect(blur, findsNothing);
+      await h.preferences.setSmoothnessDepthBlurEnabled(false);
+      await h.preferences.setSmoothnessScrimPercent(0);
+      await tester.tap(find.byType(NoteCard).first);
+      await boundedSettle(tester);
+      expect(blur, findsNothing);
+      expect(
+        ModalRoute.of(
+          tester.element(find.byType(NoteDetailSheet)),
+        )!.barrierColor?.a,
+        0.0,
+      );
+      Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
+      await boundedSettle(tester);
       expect(tester.takeException(), isNull);
     });
 

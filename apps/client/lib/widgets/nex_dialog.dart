@@ -213,9 +213,9 @@ Future<T?> nexShowPanel<T>({
                   borderRadius: const BorderRadius.all(
                     Radius.circular(NexRadius.lg),
                   ),
-                  fallbackColor: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerLowest,
+                  fallbackColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerLowest,
                   child: Material(
                     type: MaterialType.transparency,
                     child: Column(
@@ -411,11 +411,15 @@ Future<T?> nexShowNoteDepthSheet<T>({
   _depthSheetRequests++;
   final lab = config ?? NexSmoothnessLabScope.of(context);
   final behind =
-      (!lab.depthEnabled && !lab.depthBlurEnabled) ||
+      (!lab.depthEnabled && !lab.depthBlurEnabled && !localScrim) ||
           NexDesktopScope.isDesktop(context)
       ? null
       : source ?? NexNoteDepthSurfaceState.maybeOf(context);
-  const navy = Color(0x5C051730);
+  final percent = lab.scrimPercent.clamp(
+    0,
+    NexSmoothnessLabConfig.maxScrimPercent,
+  );
+  final navy = const Color(0xFF051730).withAlpha((percent * 255 / 100).round());
   final tone = HSLColor.fromColor(navy);
   final accent = HSLColor.fromColor(Theme.of(context).colorScheme.primary);
   final scrim = customAccent
@@ -443,11 +447,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
 
   return _nexShowSheet<T>(
     context: context,
-    barrierColor: localScrim
-        ? Colors.transparent
-        : behind == null && config == null
-        ? null
-        : scrim,
+    barrierColor: localScrim && behind != null ? Colors.transparent : scrim,
     animationStyle: lab.sheetAnimationStyle,
     builder: (sheetContext) {
       final child = builder(sheetContext);

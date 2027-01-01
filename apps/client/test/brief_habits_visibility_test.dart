@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_ai/cloud.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/screens/brief_screen.dart';
+
 import 'support/nex_harness.dart';
 
 void main() {

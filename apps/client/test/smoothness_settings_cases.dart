@@ -10,6 +10,7 @@ void _smoothnessSettings() {
       expect(defaults.liveDepthBlur, isFalse);
       expect(defaults.gradualDepthBlur, isTrue);
       expect(defaults.depthBlurSigma, 2.5);
+      expect(defaults.scrimPercent, 36);
       expect(defaults.openDurationMs, 260);
       expect(defaults.closeDurationMs, 180);
       expect(defaults.curve, NexSmoothnessCurve.current);
@@ -33,6 +34,7 @@ void _smoothnessSettings() {
       await prefs.setSmoothnessLiveDepthBlur(true);
       await prefs.setSmoothnessGradualDepthBlur(false);
       await prefs.setSmoothnessDepthBlurSigma(4.0);
+      await prefs.setSmoothnessScrimPercent(20);
       await prefs.setSmoothnessOpenDurationMs(170);
       await prefs.setSmoothnessCloseDurationMs(410);
       await prefs.setSmoothnessCurve(NexSmoothnessCurve.softerEnd);
@@ -56,6 +58,7 @@ void _smoothnessSettings() {
       expect(lab.liveDepthBlur, isTrue);
       expect(lab.gradualDepthBlur, isFalse);
       expect(lab.depthBlurSigma, 4.0);
+      expect(lab.scrimPercent, 20);
       final otherCase = lab.copyWith(
         depthEnabled: false,
         depthBlurEnabled: true,
@@ -63,6 +66,7 @@ void _smoothnessSettings() {
       expect(otherCase.liveDepthBlur, isTrue);
       expect(otherCase.gradualDepthBlur, isFalse);
       expect(otherCase.depthBlurSigma, 4.0);
+      expect(otherCase.scrimPercent, 20);
       expect(lab.openDurationMs, 170);
       expect(lab.closeDurationMs, 410);
       expect(lab.curve, NexSmoothnessCurve.softerEnd);
@@ -72,6 +76,8 @@ void _smoothnessSettings() {
       expect(reloaded.smoothnessLab.depthBlurSigma, 8.0);
       await reloaded.setSmoothnessDepthBlurSigma(double.nan);
       expect(reloaded.smoothnessLab.depthBlurSigma, 2.5);
+      await reloaded.setSmoothnessScrimPercent(100);
+      expect(reloaded.smoothnessLab.scrimPercent, 60);
       await reloaded.resetSmoothnessLab();
       expect(reloaded.smoothnessLab.isDefault, isTrue);
       expect(reloaded.smoothnessLab.openDurationMs, 260);
@@ -96,19 +102,34 @@ void _smoothnessSettings() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Live'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('smoothness-blur-engine')),
+        matching: find.text('Live'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(h.preferences.smoothnessLab.liveDepthBlur, isTrue);
     final slider = find.byKey(const ValueKey('smoothness-blur-sigma-slider'));
     tester.widget<Slider>(slider).onChanged!(4);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Instant'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('smoothness-blur-transition')),
+        matching: find.text('Instant'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(h.preferences.smoothnessLab.depthBlurSigma, 4.0);
     expect(h.preferences.smoothnessLab.gradualDepthBlur, isFalse);
     await tester.tap(find.byKey(const ValueKey('smoothness-blur-switch')));
     await tester.pumpAndSettle();
     expect(slider, findsNothing);
+    final scrimSlider = find.byKey(const ValueKey('smoothness-scrim-slider'));
+    expect(scrimSlider, findsOneWidget);
+    tester.widget<Slider>(scrimSlider).onChanged!(20);
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.scrimPercent, 20);
     expect(h.preferences.smoothnessLab.liveDepthBlur, isTrue);
     expect(h.preferences.smoothnessLab.depthBlurSigma, 4.0);
     await h.preferences.resetSmoothnessLab();
@@ -141,9 +162,8 @@ void _smoothnessSettings() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(1.35)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.35)),
               child: child!,
             ),
             home: Scaffold(

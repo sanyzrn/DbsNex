@@ -6,6 +6,7 @@ const _kSmoothnessDepthBlurEnabled = '${_kSmoothnessPrefix}depth_blur_enabled';
 const _kSmoothnessLiveBlur = '${_kSmoothnessPrefix}live_blur';
 const _kSmoothnessGradualBlur = '${_kSmoothnessPrefix}gradual_blur';
 const _kSmoothnessBlurSigma = '${_kSmoothnessPrefix}blur_sigma';
+const _kSmoothnessScrimPercent = '${_kSmoothnessPrefix}scrim_percent';
 const _kSmoothnessOpenDurationMs = '${_kSmoothnessPrefix}open_duration_ms';
 const _kSmoothnessCloseDurationMs = '${_kSmoothnessPrefix}close_duration_ms';
 const _kSmoothnessCurve = '${_kSmoothnessPrefix}curve';
@@ -25,6 +26,10 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
       _prefs.getDouble(_kSmoothnessBlurSigma) ??
           NexSmoothnessLabConfig.defaultBlurSigma,
     ),
+    scrimPercent:
+        (_prefs.getInt(_kSmoothnessScrimPercent) ??
+                NexSmoothnessLabConfig.defaultScrimPercent)
+            .clamp(0, NexSmoothnessLabConfig.maxScrimPercent),
     openDurationMs:
         (_prefs.getInt(_kSmoothnessOpenDurationMs) ??
                 NexSmoothnessLabConfig.defaultOpenDurationMs)
@@ -61,6 +66,13 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     final clamped = NexSmoothnessLabConfig.normalizeBlurSigma(value);
     if (_prefs.getDouble(_kSmoothnessBlurSigma) == clamped) return;
     await _prefs.setDouble(_kSmoothnessBlurSigma, clamped);
+    _notifyNow();
+  }
+
+  Future<void> setSmoothnessScrimPercent(int value) async {
+    final clamped = value.clamp(0, NexSmoothnessLabConfig.maxScrimPercent);
+    if (_prefs.getInt(_kSmoothnessScrimPercent) == clamped) return;
+    await _prefs.setInt(_kSmoothnessScrimPercent, clamped);
     _notifyNow();
   }
 
@@ -170,6 +182,7 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
       _prefs.remove(_kSmoothnessLiveBlur),
       _prefs.remove(_kSmoothnessGradualBlur),
       _prefs.remove(_kSmoothnessBlurSigma),
+      _prefs.remove(_kSmoothnessScrimPercent),
       _prefs.remove(_kSmoothnessOpenDurationMs),
       _prefs.remove(_kSmoothnessCloseDurationMs),
       _prefs.remove(_kSmoothnessCurve),

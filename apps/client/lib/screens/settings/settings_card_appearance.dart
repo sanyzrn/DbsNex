@@ -338,9 +338,8 @@ class _CardSurfacePreview extends StatelessWidget {
             const SizedBox(height: NexSpacing.sm),
             Text(
               label,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: wash.primaryInk),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: wash.primaryInk),
             ),
           ],
         ),
