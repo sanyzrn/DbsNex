@@ -98,14 +98,16 @@ void main() {
         find.byKey(const ValueKey('layout-console-density')),
         findsNothing,
       );
-      final display = find.byKey(const ValueKey('layout-console-view'));
-      final readout = tester.widget<Tooltip>(
-        find.descendant(of: display, matching: find.byType(Tooltip)),
+      final compactChoice = find.byKey(
+        const ValueKey('layout-density-compact'),
       );
-      expect(
-        readout.message,
-        contains(AppLocalizations.of(tester.element(sheet)).cardDensityCompact),
+      expect(compactChoice, findsOneWidget);
+      final semantics = tester.widget<Semantics>(
+        find
+            .descendant(of: compactChoice, matching: find.byType(Semantics))
+            .first,
       );
+      expect(semantics.properties.selected, isTrue);
     },
   );
 }

@@ -101,14 +101,13 @@ void main() {
     bool settle = true,
   }) async {
     final choice = find.byKey(ValueKey('layout-$key'));
-    if (choice.evaluate().isNotEmpty) return;
-    final group = key.startsWith('density-') ? 'view' : key.split('-').first;
-    await tester.tap(find.byKey(ValueKey('layout-console-$group')));
-    if (settle) {
-      await tester.pumpAndSettle();
-    } else {
-      await tester.pump();
-      await tester.pump(NexMotion.standard);
+    if (choice.hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(choice);
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+      }
     }
     expect(choice.hitTestable(), findsOneWidget);
   }

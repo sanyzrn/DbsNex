@@ -122,7 +122,7 @@ void main() {
     final home = tester.state<TimelineScreenState>(find.byType(TimelineScreen));
     final passes = home.debugBriefPasses;
     await openFullHomeLayout(tester);
-    await tester.tap(find.byKey(const ValueKey('layout-console-sections')));
+    await tester.ensureVisible(find.byKey(const ValueKey('layout-summary')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('layout-summary')));
     await tester.pumpAndSettle();
