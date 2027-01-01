@@ -49,8 +49,9 @@ class NexMenuEntryContent extends StatelessWidget {
           children: [
             Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: color),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: color),
             ),
             if (subtitle case final detail?)
               Text(
@@ -80,6 +81,8 @@ const nexMenuScrim = Color(0x1A000000);
 
 /// The note's hold menu isolates its source card as well as the menu.
 const nexHoldMenuScrim = Color(0x33000000);
+const nexHoldMenuEnter = Duration(milliseconds: 220);
+const nexHoldMenuExit = Duration(milliseconds: 150);
 
 /// The shadow a floating menu casts. Soft and low-opacity, so the edge reads
 /// as lifted rather than outlined.
@@ -147,8 +150,9 @@ class NexMenuPanel extends StatelessWidget {
         side: glass
             ? BorderSide.none
             : BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant
-                    .withValues(alpha: 0.5),
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.5),
                 width: 0.5,
               ),
       ),
@@ -213,8 +217,9 @@ PopupMenuItem<T> nexMenuItem<T>({
       return icon == null
           ? Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: tint),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: tint),
             )
           : NexMenuEntryContent(icon: icon, label: label, color: tint);
     },
@@ -326,14 +331,22 @@ class NexMenuRevealClipper extends CustomClipper<Rect> {
 Future<T?> nexShowMenuAbove<T>({
   required BuildContext context,
   required List<PopupMenuEntry<T>> items,
-}) => _showDirectionalMenu(context, items, above: true);
+  Widget? liftedAnchor,
+}) => _showDirectionalMenu(
+  context,
+  items,
+  above: true,
+  liftedAnchor: liftedAnchor,
+);
 
 Future<T?> _showDirectionalMenu<T>(
   BuildContext context,
   List<PopupMenuEntry<T>> items, {
   required bool above,
   bool? requestFocus,
+  Widget? liftedAnchor,
 }) {
+  final holdEffect = liftedAnchor != null;
   final navigator = Navigator.of(context);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final anchor = context.findRenderObject()! as RenderBox;
@@ -346,10 +359,16 @@ Future<T?> _showDirectionalMenu<T>(
   return navigator.push(
     _NexDirectionalMenuRoute<T>(
       anchorPoint: anchorPoint,
-      barrierColor: nexMenuScrim,
+      barrierColor: holdEffect ? Colors.transparent : nexMenuScrim,
       barrierLabel: localizations.modalBarrierDismissLabel,
-      transitionDuration: NexMotion.of(context, NexMotion.enter),
-      reverseTransitionDuration: NexMotion.of(context, NexMotion.standard),
+      transitionDuration: NexMotion.of(
+        context,
+        holdEffect ? nexHoldMenuEnter : NexMotion.enter,
+      ),
+      reverseTransitionDuration: NexMotion.of(
+        context,
+        holdEffect ? nexHoldMenuExit : NexMotion.standard,
+      ),
       requestFocus: requestFocus,
       transitionBuilder: (_, _, _, child) => child,
       pageBuilder: (dialogContext, animation, _) {
@@ -387,8 +406,9 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
+                anchorGap: holdEffect ? NexSpacing.md : NexSpacing.xs,
               );
-              return CustomSingleChildLayout(
+              final menu = CustomSingleChildLayout(
                 delegate: layout,
                 child: AnimatedBuilder(
                   animation: animation,
@@ -412,6 +432,31 @@ Future<T?> _showDirectionalMenu<T>(
                     child: NexMenuPanel(children: items),
                   ),
                 ),
+              );
+              if (liftedAnchor == null) return menu;
+              // Paint the sharp trigger after the shared hold-menu backdrop.
+              // The transparent route barrier still handles outside taps.
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: animation,
+                      builder: (_, _) => NexHoldMenuBackdrop(
+                        strength: NexMotion.curve.transform(animation.value),
+                      ),
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: currentAnchor.shift(-region.topLeft),
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: Center(child: liftedAnchor),
+                      ),
+                    ),
+                  ),
+                  menu,
+                ],
               );
             },
           ),
@@ -450,9 +495,10 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required Rect anchor,
     required Rect safe,
     required TextDirection direction,
+    double anchorGap = NexSpacing.xs,
   }) {
-    final top = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
-    final bottom = (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
+    final top = (anchor.top - anchorGap).clamp(safe.top, safe.bottom);
+    final bottom = (anchor.bottom + anchorGap).clamp(safe.top, safe.bottom);
     final above = Rect.fromLTRB(safe.left, safe.top, safe.right, top);
     final below = Rect.fromLTRB(safe.left, bottom, safe.right, safe.bottom);
     final preferred = preferredAbove ? above : below;
@@ -733,8 +779,9 @@ class _GlassMenuGroupState<T> extends State<_GlassMenuGroup<T>> {
               Semantics(
                 selected: true,
                 child: ColoredBox(
-                  color: Theme.of(context).colorScheme.primary
-                      .withValues(alpha: 0.12),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: 0.12),
                   child: entry,
                 ),
               )

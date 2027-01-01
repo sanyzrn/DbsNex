@@ -176,12 +176,9 @@ extension _TimelineHomeChrome on TimelineScreenState {
   Widget _profileMenu(AppLocalizations l10n) {
     final prefs = widget.preferences;
     return Builder(
-      builder: (context) => NexDockAction(
-        key: _profileAnchor,
-        icon: Icons.person_outline,
-        tooltip: l10n.homeProfileMenu,
-        badge: _updateDot(l10n),
-        face: ProfileAvatar(
+      builder: (context) {
+        final badge = _updateDot(l10n);
+        final avatar = ProfileAvatar(
           photo: resolveProfilePhoto(
             widget.services.mediaDir,
             prefs.profilePhotoPath,
@@ -192,37 +189,53 @@ extension _TimelineHomeChrome on TimelineScreenState {
             color: Theme.of(context).colorScheme.surface,
             width: 1.5,
           ),
-        ),
-        onPressed: () async {
-          if (_claimedByOverlay()) return;
-          _tick();
-          final action = await nexShowMenuAbove<HomeMenuAction>(
-            context: context,
-            items: [
-              nexMenuItem(
-                value: HomeMenuAction.settings,
-                icon: Icons.settings_outlined,
-                label: l10n.settings,
+        );
+        return NexDockAction(
+          key: _profileAnchor,
+          icon: Icons.person_outline,
+          tooltip: l10n.homeProfileMenu,
+          badge: badge,
+          face: avatar,
+          onPressed: () async {
+            if (_claimedByOverlay()) return;
+            _tick();
+            final action = await nexShowMenuAbove<HomeMenuAction>(
+              context: context,
+              liftedAnchor: Stack(
+                key: const ValueKey('profile-menu-foreground'),
+                clipBehavior: Clip.none,
+                children: [
+                  avatar,
+                  if (badge != null)
+                    PositionedDirectional(top: -3, end: -3, child: badge),
+                ],
               ),
-              homeMenuDivider(),
-              nexMenuItem(
-                value: HomeMenuAction.vault,
-                icon: Icons.lock_outline,
-                label: l10n.toolsTitle,
-              ),
-              homeMenuDivider(),
-              nexMenuItem(
-                value: HomeMenuAction.layout,
-                icon: Icons.dashboard_customize_outlined,
-                label: l10n.homeMenuLayout,
-              ),
-            ],
-          );
-          if (action != null && mounted) {
-            await _openHomeMenuAction(action);
-          }
-        },
-      ),
+              items: [
+                nexMenuItem(
+                  value: HomeMenuAction.settings,
+                  icon: Icons.settings_outlined,
+                  label: l10n.settings,
+                ),
+                homeMenuDivider(),
+                nexMenuItem(
+                  value: HomeMenuAction.vault,
+                  icon: Icons.lock_outline,
+                  label: l10n.toolsTitle,
+                ),
+                homeMenuDivider(),
+                nexMenuItem(
+                  value: HomeMenuAction.layout,
+                  icon: Icons.dashboard_customize_outlined,
+                  label: l10n.homeMenuLayout,
+                ),
+              ],
+            );
+            if (action != null && mounted) {
+              await _openHomeMenuAction(action);
+            }
+          },
+        );
+      },
     );
   }
 

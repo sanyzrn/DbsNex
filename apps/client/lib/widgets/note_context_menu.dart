@@ -81,8 +81,6 @@ class _NoteContextMenuState extends State<NoteContextMenu>
   // This menu responds to a hold, not a navigation gesture. Its quicker
   // choreography is deliberately local; sheets and other menus keep their
   // shared motion tokens and the long-press recognition is unchanged.
-  static const _enter = Duration(milliseconds: 220);
-  static const _exit = Duration(milliseconds: 150);
   static const _emojiExpand = Duration(milliseconds: 190);
 
   final _portal = OverlayPortalController();
@@ -127,8 +125,8 @@ class _NoteContextMenuState extends State<NoteContextMenu>
     _active = null;
     _guard?.open(this, close: () => _dismiss(null));
     final motion = _motion ??= AnimationController(vsync: this);
-    motion.duration = NexMotion.of(context, _enter);
-    motion.reverseDuration = NexMotion.of(context, _exit);
+    motion.duration = NexMotion.of(context, nexHoldMenuEnter);
+    motion.reverseDuration = NexMotion.of(context, nexHoldMenuExit);
     setState(_portal.show);
     motion.forward(from: 0);
   }
@@ -381,8 +379,9 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                   NexHoldMenuBackdrop(strength: progress),
                   ModalBarrier(
                     onDismiss: _close,
-                    semanticsLabel: MaterialLocalizations.of(context)
-                        .modalBarrierDismissLabel,
+                    semanticsLabel: MaterialLocalizations.of(
+                      context,
+                    ).modalBarrierDismissLabel,
                   ),
                   CustomMultiChildLayout(
                     delegate: _NoteMenuLayout(

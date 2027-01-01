@@ -110,8 +110,32 @@ void main() {
         findsOneWidget,
       );
       final profileAnchor = tester.getRect(homeProfileMenu(tester));
+      final avatar = find.descendant(
+        of: dock,
+        matching: find.byType(ProfileAvatar),
+      );
       await tester.tap(homeProfileMenu(tester));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final backdrop = find.byType(NexHoldMenuBackdrop);
+      expect(
+        tester.widget<NexHoldMenuBackdrop>(backdrop).strength,
+        language == 'fa'
+            ? equals(1.0)
+            : closeTo(NexMotion.curve.transform(80 / 220), 0.02),
+      );
       await tester.pumpAndSettle();
+      final foreground = find.byKey(const ValueKey('profile-menu-foreground'));
+      expect(foreground, findsOneWidget);
+      expect(tester.getCenter(foreground), tester.getCenter(avatar));
+      expect(
+        find.descendant(of: backdrop, matching: find.byType(BackdropFilter)),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(of: foreground, matching: find.byType(BackdropFilter)),
+        findsNothing,
+      );
 
       final actions = find.byType(PopupMenuItem<HomeMenuAction>);
       expect(actions, findsNWidgets(3));
@@ -119,7 +143,7 @@ void main() {
       final order = [l.settings, l.toolsTitle, l.homeMenuLayout];
       expect(
         tester.getBottomLeft(actions.last).dy,
-        lessThanOrEqualTo(profileAnchor.top),
+        lessThanOrEqualTo(profileAnchor.top - NexSpacing.md),
       );
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -134,8 +158,12 @@ void main() {
       expect(find.byType(HomeLayoutSheet), findsNothing);
 
       await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(nexHoldMenuExit);
       await tester.pumpAndSettle();
       expect(actions, findsNothing);
+      expect(backdrop, findsNothing);
+      expect(foreground, findsNothing);
       await openFullHomeLayout(tester);
       expect(actions, findsNothing);
       expect(find.byType(HomeLayoutSheet), findsOneWidget);
