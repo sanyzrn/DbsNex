@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
@@ -6,6 +8,7 @@ import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/screens/home_control_center_settings.dart';
 import 'package:nex_client/screens/home_layout_sheet.dart';
+import 'package:nex_client/widgets/nex_sheet_outline.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import 'support/home_menu_flows.dart';
@@ -23,6 +26,39 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('Control Center outline paints only top and rounded corners', (
+    tester,
+  ) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const painter = NexSheetTopOutlinePainter(
+      side: BorderSide(color: Color(0x59FF0000)),
+      radius: 20,
+    );
+    painter.paint(canvas, const Size(100, 80));
+    final picture = recorder.endRecording();
+    try {
+      final pixels = await tester.runAsync(() async {
+        final image = await picture.toImage(100, 80);
+        try {
+          return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        } finally {
+          image.dispose();
+        }
+      });
+      int alpha(int x, int y) => pixels!.getUint8((y * 100 + x) * 4 + 3);
+      expect(alpha(50, 0), greaterThan(0));
+      expect(alpha(6, 6), greaterThan(0));
+      expect(alpha(93, 6), greaterThan(0));
+      expect(alpha(0, 40), 0);
+      expect(alpha(99, 40), 0);
+      expect(alpha(50, 79), 0);
+      expect(alpha(50, 2), 0);
+    } finally {
+      picture.dispose();
+    }
+  });
+
   for (final locale in ['fa', 'en']) {
     testWidgets('Control Center changes Home and appearance live in $locale', (
       tester,
@@ -136,22 +172,14 @@ void main() {
       final outline = find.byKey(const ValueKey('nex-picked-sheet-outline'));
       expect(outline, findsOneWidget);
       final edge =
-          (tester.widget<DecoratedBox>(outline).decoration as ShapeDecoration)
-                  .shape
-              as RoundedRectangleBorder;
+          tester.widget<CustomPaint>(outline).foregroundPainter!
+              as NexSheetTopOutlinePainter;
       final outlineContext = tester.element(outline);
       final scheme = Theme.of(outlineContext).colorScheme;
-      expect(
-        edge.side,
-        nexNoteCardEdge(
-          scheme,
-          scheme.primary,
-          NexCardAppearance.of(outlineContext),
-          picked: true,
-          highContrast: MediaQuery.highContrastOf(outlineContext),
-          ground: scheme.surfaceContainerLowest,
-        ),
-      );
+      expect(edge.side, nexLastViewedEdge(scheme));
+      expect(edge.side.width, 1);
+      expect(edge.side.color.a, closeTo(.35, .001));
+      expect(edge.radius, NexRadius.xl);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);

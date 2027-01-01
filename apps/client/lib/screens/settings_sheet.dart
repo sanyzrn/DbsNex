@@ -558,8 +558,7 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.auto_awesome_outlined,
           title: l10n.intelligenceOpen,
-          keywords:
-              'AI provider API key model offline transcription OCR هوش مصنوعی ارائه‌دهنده کلید مدل آفلاین رونویسی',
+          keywords: 'AI provider API key model offline transcription OCR هوش مصنوعی ارائه‌دهنده کلید مدل آفلاین رونویسی',
           value: preferences.aiEnabled
               ? nexProviderName(l10n, preferences.aiProvider.provider)
               : l10n.intelligenceOff,
@@ -582,8 +581,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.chat_bubble_outline,
           title: l10n.assistant,
           enabled: preferences.aiEnabled,
-          keywords:
-              'chat tone answer length stay in my notes دستیار گفتگو لحن حافظه معرفی کوتاه memory introduction',
+          keywords: 'chat tone answer length stay in my notes دستیار گفتگو لحن حافظه معرفی کوتاه memory introduction',
           value: l10n.assistantSubtitle,
           onTap: () => Navigator.push(
             context,
@@ -652,8 +650,7 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.cloud_upload_outlined,
           title: l10n.disclosuresTitle,
-          keywords:
-              'privacy sent provider log disclosure data left device حریم خصوصی ارسال فرستاده خارج شد',
+          keywords: 'privacy sent provider log disclosure data left device حریم خصوصی ارسال فرستاده خارج شد',
           value: l10n.disclosuresRow,
           onTap: () => Navigator.push(
             context,
@@ -665,8 +662,7 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.speed_outlined,
           title: l10n.metricsTitle,
-          keywords:
-              'speed performance metrics measure startup reliability crash سرعت کارایی اندازه‌گیری پایداری',
+          keywords: 'speed performance metrics measure startup reliability crash سرعت کارایی اندازه‌گیری پایداری',
           value: preferences.metricsEnabled
               ? l10n.metricsRowOn
               : l10n.metricsRowOff,
