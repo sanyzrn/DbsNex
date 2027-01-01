@@ -229,31 +229,74 @@ class _ThemeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: NexSpacing.md),
-              _CardAppearancePanel(preferences: preferences),
-              if (NexAppIcons.supported) ...[
-                const SizedBox(height: NexSpacing.md),
-                _SettingsCard(
-                  children: [
-                    _Row(
-                      key: const ValueKey('appearance-app-icon'),
-                      icon: Icons.apps_outlined,
-                      title: nexLabel(context, 'App icon', 'آیکون برنامه'),
-                      onTap: () => Navigator.push(
-                        context,
-                        NexPageRoute<void>(
-                          builder: (_) => const _AppIconScreen(),
-                        ),
+              _SettingsCard(
+                children: [
+                  _Row(
+                    key: const ValueKey('appearance-advanced'),
+                    icon: Icons.tune,
+                    title: nexLabel(context, 'Advanced', 'پیشرفته'),
+                    onTap: () => Navigator.push(
+                      context,
+                      NexPageRoute<void>(
+                        builder: (_) =>
+                            _AdvancedAppearanceScreen(preferences: preferences),
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Advanced visual customization, away from the everyday appearance settings.
+class _AdvancedAppearanceScreen extends StatelessWidget {
+  const _AdvancedAppearanceScreen({required this.preferences});
+
+  final NexPreferences preferences;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: NexAppBar(title: Text(nexLabel(context, 'Advanced', 'پیشرفته'))),
+    body: ListenableBuilder(
+      listenable: preferences,
+      builder: (context, _) => NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.lg + nexBottomInset(context),
+          ),
+          children: [
+            _CardAppearancePanel(preferences: preferences),
+            if (NexAppIcons.supported) ...[
+              const SizedBox(height: NexSpacing.md),
+              _SettingsCard(
+                children: [
+                  _Row(
+                    key: const ValueKey('appearance-app-icon'),
+                    icon: Icons.apps_outlined,
+                    title: nexLabel(context, 'App icon', 'آیکون برنامه'),
+                    onTap: () => Navigator.push(
+                      context,
+                      NexPageRoute<void>(
+                        builder: (_) => const _AppIconScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Keep three palette shortcuts, with the active palette always represented.

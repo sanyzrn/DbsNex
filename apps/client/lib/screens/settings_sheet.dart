@@ -222,7 +222,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.palette_outlined,
           title: l10n.theme,
           keywords:
-              'dark light mode accent colour color palette text size font card size density compact app icon ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون',
+              'dark light mode accent colour color palette text size font card size density compact advanced app icon ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون پیشرفته',
           value: nexThemePresetLabel(context, preferences.effectiveThemePreset),
           onTap: () => Navigator.push(
             context,
