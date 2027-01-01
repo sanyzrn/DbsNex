@@ -137,9 +137,7 @@ void main() {
   testWidgets('the filter can narrow to notes with a reminder ahead', (
     tester,
   ) async {
-    // A state, not a type — which is why it sits under a line in that sheet
-    // rather than in the run of note kinds above it, and why it layers on
-    // whichever kind is chosen instead of replacing it.
+    // Reminder state is a live content filter in the multi-select panel.
     await services.captureText('call the dentist');
     await services.captureText('a passing thought');
     final dentist = (await services.worker.timeline()).firstWhere(
@@ -159,7 +157,9 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Has a reminder'));
+    final reminder = find.byKey(const ValueKey('home-content-reminder'));
+    await tester.ensureVisible(reminder);
+    await tester.tap(reminder);
     await tester.pumpAndSettle();
 
     // The inline reminder placeholder is part of the RichText span tree.
@@ -170,10 +170,9 @@ void main() {
     );
     expect(find.text('a passing thought'), findsNothing);
 
-    // And off again from the same row, which is the whole of its state.
-    await tester.tap(find.byIcon(Icons.tune));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Has a reminder'));
+    // The panel stays open; tapping the same capsule clears the filter.
+    expect(reminder, findsOneWidget);
+    await tester.tap(reminder);
     await tester.pumpAndSettle();
 
     expect(find.text('a passing thought'), findsOneWidget);
