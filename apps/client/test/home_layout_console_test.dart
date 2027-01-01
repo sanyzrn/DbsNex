@@ -202,7 +202,14 @@ void main() {
       await tester.ensureVisible(grip);
       await tester.pumpAndSettle();
       final offset = tester.getCenter(first) - tester.getCenter(grip);
-      await tester.drag(grip, Offset(0, offset.dy - 20));
+      // ReorderableListView needs intermediate frames to move the gap as a
+      // real finger drags across the rows, rather than one unpainted jump.
+      final drag = await tester.startGesture(tester.getCenter(grip));
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(Offset(0, (offset.dy - 20) / 10));
+        await tester.pump(const Duration(milliseconds: 32));
+      }
+      await drag.up();
       await tester.pumpAndSettle();
       expect(p.homeControlCenter.first.control, NexHomeControl.randomTheme);
       await _tap(

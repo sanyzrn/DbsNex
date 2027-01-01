@@ -86,6 +86,15 @@ void main() {
         }
 
         final live = bytes();
+        if (settings) {
+          // The dock now opens a menu first. Sample just before the Settings
+          // route starts rather than including time spent opening that menu.
+          await tester.tap(homeProfileMenu(tester));
+          await tester.pumpAndSettle();
+          updates = 0;
+          homeBuilds = 0;
+          sceneBuilds = 0;
+        }
         Future<Uint8List?> pixels() => tester.runAsync(() async {
           final image = await layer.toImage(
             pixelRatio: tester.view.devicePixelRatio,
@@ -125,7 +134,7 @@ void main() {
         await replay('live');
 
         if (settings) {
-          await tapHomeSettings(tester);
+          await tester.tap(find.byIcon(Icons.settings_outlined).hitTestable());
         } else {
           await tester.tap(find.byType(NoteCard).first);
         }
