@@ -38,7 +38,7 @@ dependencies:
   # them in its closure already — see the note in that file about why the
   # reader is not in packages/core with the other readers.
   archive: ^4.7.1
-  xml: ^7.4.0
+  xml: ^7.1.0
   file_selector: ^1.0.3
   # The in-app updater: one GET to the GitHub releases API when the user
   # asks, plus the streamed download of the installer.
