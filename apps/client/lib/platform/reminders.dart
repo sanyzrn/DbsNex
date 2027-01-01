@@ -569,57 +569,13 @@ class NexReminders {
 
   /// The first firing of a repeating reminder that is still ahead.
   ///
-  /// A repeat's stored time is when the series *started*, which is in the past
-  /// for every repeat that has fired even once — so scheduling it verbatim
-  /// would be scheduling a time that has gone, and the alarm would never be
-  /// taken. This moves it forward by whole periods, keeping the clock face it
-  /// was set at.
-  ///
-  /// Local time throughout, then back to UTC: "every day at nine" means nine
-  /// on the wall, and adding 24 hours across a daylight-saving boundary
-  /// silently makes it eight or ten.
-  ///
-  /// The gap is closed by *arithmetic*, not a walk: a daily series started
-  /// three years ago is ~1,100 steps behind, and the old one-day-at-a-time
-  /// walk hit its 800-step guard at about twenty-six months — after which it
-  /// returned the still-past start, [schedule] refused to schedule it, and a
-  /// reminder someone still wanted retired itself silently on the next
-  /// launch. The short bounded walk that remains only cleans up sub-period
-  /// rounding (a DST-shifted wall clock, a `now` that lands between steps).
+  /// Delegates to [nexNextOccurrence] in `nex_core` so the alarm scheduler,
+  /// Recap, facts, ledger, plain report, and Daily Nudge share one rule.
   static DateTime computeNextOccurrence(
     DateTime start,
     NoteRepeat repeat,
     DateTime now,
-  ) {
-    var at = start.toLocal();
-    final step = switch (repeat) {
-      NoteRepeat.once => 0,
-      NoteRepeat.daily => 1,
-      NoteRepeat.weekly => 7,
-    };
-    if (step == 0) return start;
-    final localNow = now.toLocal();
-    if (!at.isAfter(localNow)) {
-      final daysBehind = localNow.difference(at).inDays;
-      final periodsBehind = daysBehind ~/ step;
-      // One more period than the whole ones that have passed — the first
-      // firing that is still ahead. Wall-clock fields are rebuilt by hand so
-      // a period is a period on the clock face, not 24 elapsed hours.
-      at = DateTime(
-        at.year,
-        at.month,
-        at.day + step * (periodsBehind + 1),
-        at.hour,
-        at.minute,
-      );
-    }
-    // Bounded for the same reason as ever: a corrupt date that arithmetic
-    // somehow cannot get past costs a skipped reminder, not a hung isolate.
-    for (var guard = 0; guard < 800 && !at.isAfter(localNow); guard++) {
-      at = DateTime(at.year, at.month, at.day + step, at.hour, at.minute);
-    }
-    return at.toUtc();
-  }
+  ) => nexNextOccurrence(start, repeat, now);
 
   /// Confirms the OS actually took the alarm, and says so when it did not.
   ///

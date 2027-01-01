@@ -32,6 +32,7 @@ class NexBriefEntry {
     required this.title,
     this.dueAt,
     this.recurring = false,
+    this.repeat = NoteRepeat.once,
     this.remaining,
     this.total,
     this.noteId,
@@ -50,6 +51,11 @@ class NexBriefEntry {
   /// note. Worth keeping apart because they are said differently: "the rent
   /// is due on Friday", not "you have a monthly commitment".
   final bool recurring;
+
+  /// A note's own reminder repeat cadence, when it repeats.
+  final NoteRepeat repeat;
+
+  bool get repeats => repeat != NoteRepeat.once;
 
   /// Unticked items, and how many there were, for a checklist.
   final int? remaining;
@@ -124,6 +130,7 @@ NexBriefFacts nexBriefFactsFromAttention(NexAttention attention) {
     title: item.title,
     dueAt: item.dueAt,
     recurring: item.recurring,
+    repeat: item.repeat,
     remaining: item.remaining,
     total: item.total,
     noteId: item.noteId,

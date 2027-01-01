@@ -133,7 +133,7 @@ void main() {
     );
 
     testWidgets(
-      '$locale Intelligence gates its three options; Security keeps disclosures',
+      '$locale AI options are gated; Recap and disclosures stay available',
       (tester) async {
         final h = await NexTestHarness.create();
         addTearDown(h.dispose);
@@ -163,22 +163,23 @@ void main() {
         await tester.ensureVisible(memory);
         await tester.pumpAndSettle();
         final l10n = AppLocalizations.of(tester.element(memory));
+        // A Recap style can have the same text as the Assistant row title.
+        // Match only the ListTile title, not its subtitle.
         ListTile row(String title) => tester.widget<ListTile>(
-          find
-              .ancestor(
-                of: find.text(title).last,
-                matching: find.byType(ListTile),
-              )
-              .first,
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is ListTile &&
+                widget.title is Text &&
+                (widget.title as Text).data == title,
+          ),
         );
-        for (final title in [
-          l10n.assistant,
-          l10n.briefTitle,
-          l10n.memoryTitle,
-        ]) {
+        for (final title in [l10n.assistant, l10n.memoryTitle]) {
           expect(row(title).enabled, isFalse);
           expect(row(title).onTap, isNull);
         }
+        // Recap can generate a local report without an AI provider.
+        expect(row(l10n.briefTitle).enabled, isTrue);
+        expect(row(l10n.briefTitle).onTap, isNotNull);
         await h.preferences.setAiEnabled(true);
         await tester.pumpAndSettle();
         for (final title in [

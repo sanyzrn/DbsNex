@@ -2,7 +2,7 @@ import 'package:nex_core/nex_core.dart';
 
 import 'dart:isolate';
 
-import 'reminders.dart';
+import 'reminders.dart' show NexChannelText;
 
 /// Builds dated, local-only notification text. Native delivery chooses the
 /// matching date and never repeats a dated factual message indefinitely.
@@ -60,20 +60,21 @@ abstract final class NexDailyNudgeContent {
     NexNudgeSnapshot source,
     DateTime at, {
     required bool persian,
+    bool includeMissedToday = true,
+    DateTime? missedBefore,
     Map<String, List<ChecklistItem>>? itemsById,
   }) {
     final facts = <_Fact>[];
-    // One reading of the library, shared with the daily brief — see
-    // `nex_core`'s `attention.dart`. The nudge then applies its own policy to
-    // it: a four-line medium, a two-day horizon, and a repeating reminder
-    // read at its next occurrence rather than at the anchor it was set for.
-    // That last part is the nudge's own rule; the *classification* is the
-    // engine's, so both surfaces call the same afternoon the same thing.
+    // Shared reading without subject grouping (clusters are prompt-only and
+    // skipped here for ~7x speedup across the 32-day plan).
     final attention = nexAttention(
       source.notes,
       commitments: source.commitments,
       now: at,
       horizon: const Duration(days: 2),
+      groupSubjects: false,
+      includeMissedToday: includeMissedToday,
+      missedBefore: missedBefore,
     );
     final notesById = {for (final note in source.notes) note.id: note};
     final commitmentsById = {
@@ -113,12 +114,44 @@ abstract final class NexDailyNudgeContent {
         final local = at.isUtc
             ? commitment.dueAt.toUtc()
             : commitment.dueAt.toLocal();
-        final sameDay =
-            local.year == at.year &&
-            local.month == at.month &&
-            local.day == at.day;
+        final day = DateTime.utc(
+          local.year,
+          local.month,
+          local.day,
+        ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
+        final sameDay = day == 0;
+        final clock = nexDigits(
+          '${local.hour.toString().padLeft(2, '0')}:'
+          '${local.minute.toString().padLeft(2, '0')}',
+          persian: persian,
+        );
+        final hasClock = local.hour != 0 || local.minute != 0;
+        final tally = commitment.timesPerDay;
+        final label = gap.isNegative
+            ? (persian
+                  ? 'عقب‌افتاده: ${quoted(commitment.title)}'
+                  : 'Overdue: ${quoted(commitment.title)}')
+            : sameDay
+            ? (tally != null && tally > 1
+                  ? (persian
+                        ? 'امروز ساعت $clock: ${quoted(commitment.title)} (${nexDigits('${commitment.metOn(at)}', persian: true)} از ${nexDigits('$tally', persian: true)})'
+                        : 'Today at $clock: ${quoted(commitment.title)} (${commitment.metOn(at)}/$tally)')
+                  : hasClock
+                  ? (persian
+                        ? 'امروز ساعت $clock: ${quoted(commitment.title)}'
+                        : 'Today at $clock: ${quoted(commitment.title)}')
+                  : (persian
+                        ? 'امروز: ${quoted(commitment.title)}'
+                        : 'Today: ${quoted(commitment.title)}'))
+            : day == 1
+            ? (persian
+                  ? 'فردا: ${quoted(commitment.title)}'
+                  : 'Tomorrow: ${quoted(commitment.title)}')
+            : (persian
+                  ? 'در راه: ${quoted(commitment.title)}'
+                  : 'Coming up: ${quoted(commitment.title)}');
         add(
-          gap.isNegative ? 1 : 3,
+          gap.isNegative ? 1 : (sameDay ? 2 : 3),
           gap.isNegative
               ? _Kind.overdue
               : sameDay
@@ -126,9 +159,7 @@ abstract final class NexDailyNudgeContent {
               : _Kind.soon,
           commitment.dueAt,
           'commitment:${commitment.id}',
-          persian
-              ? '${gap.isNegative ? 'عقب‌افتاده' : 'پیش رو'}: ${quoted(commitment.title)}'
-              : '${gap.isNegative ? 'Overdue' : 'Coming up'}: ${quoted(commitment.title)}',
+          label,
         );
         continue;
       }
@@ -160,21 +191,11 @@ abstract final class NexDailyNudgeContent {
                 ? note.displayText!
                 : note.originalFilename ?? '');
       final title = quoted(titled.trim().isEmpty ? typeLabel : titled);
-      // **Done** answers this day's occurrence, not the reminder. [dueAt]
-      // stays on the note, so a repeating reminder comes back at its own time
-      // and every later planned day still carries it; only the line for the
-      // day it was answered is left out.
-      if (note.dueAt case final stored? when !note.reminderAnsweredOn(at)) {
-        final due = NexReminders.computeNextOccurrence(
-          stored,
-          note.dueRepeat,
-          at,
-        );
-        final kind = nexAttentionKindFor(
-          due,
-          now: at,
-          horizon: const Duration(days: 2),
-        );
+      // Read from the shared attention engine (`NoteReminderDue`): repeats at
+      // their next ring (or today's unanswered slip when live), and answered
+      // one-offs as null on every day.
+      if (item.dueAt case final due? when !note.reminderAnsweredOn(at)) {
+        final kind = item.kind;
         final gap = due.difference(at);
         if (kind == NexAttentionKind.overdue &&
             gap >= const Duration(days: -7)) {
@@ -188,11 +209,11 @@ abstract final class NexDailyNudgeContent {
         } else if (kind == NexAttentionKind.today ||
             (kind == NexAttentionKind.soon && gap <= const Duration(days: 2))) {
           final local = at.isUtc ? due.toUtc() : due.toLocal();
-          final day = DateTime(
+          final day = DateTime.utc(
             local.year,
             local.month,
             local.day,
-          ).difference(DateTime(at.year, at.month, at.day)).inDays;
+          ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
           final word = persian
               ? ['امروز', 'فردا', 'پس‌فردا'][day.clamp(0, 2)]
               : ['Today', 'Tomorrow', 'Day after tomorrow'][day.clamp(0, 2)];
@@ -201,7 +222,7 @@ abstract final class NexDailyNudgeContent {
             persian: persian,
           );
           add(
-            2,
+            day == 0 ? 2 : 3,
             day == 0 ? _Kind.today : _Kind.soon,
             due,
             note.id,
@@ -234,6 +255,12 @@ abstract final class NexDailyNudgeContent {
         if (item.score <= 0 || item.noteId == null) continue;
         final note = notesById[item.noteId];
         if (note == null) continue;
+        final items = itemsById?[note.id] ?? note.checklistItems;
+        if (note.dueAt != null ||
+            (note.type == NoteType.checklist &&
+                items.every((entry) => entry.done))) {
+          continue;
+        }
         final text = item.title.trim();
         if (text.runes.length < 16) continue;
         add(
@@ -267,9 +294,16 @@ abstract final class NexDailyNudgeContent {
     DateTime at, {
     required bool persian,
     bool solarCalendar = false,
+    bool includeMissedToday = true,
     Map<String, List<ChecklistItem>>? itemsById,
   }) => _localFromFacts(
-    _facts(source, at, persian: persian, itemsById: itemsById),
+    _facts(
+      source,
+      at,
+      persian: persian,
+      includeMissedToday: includeMissedToday,
+      itemsById: itemsById,
+    ),
     source,
     at,
     persian: persian,
@@ -320,9 +354,16 @@ abstract final class NexDailyNudgeContent {
     NexNudgeSnapshot source,
     DateTime at, {
     required bool persian,
+    bool includeMissedToday = true,
     Map<String, List<ChecklistItem>>? itemsById,
   }) => _headline(
-    _facts(source, at, persian: persian, itemsById: itemsById),
+    _facts(
+      source,
+      at,
+      persian: persian,
+      includeMissedToday: includeMissedToday,
+      itemsById: itemsById,
+    ),
     persian: persian,
   );
 
@@ -342,13 +383,13 @@ abstract final class NexDailyNudgeContent {
         ? [
             if (overdue > 0) '${n(overdue)} عقب‌افتاده',
             if (today > 0) '${n(today)} برای امروز',
-            if (soon > 0 && today == 0) '${n(soon)} در راه',
+            if (soon > 0) '${n(soon)} در راه',
             if (unfinished > 0) '${n(unfinished)} فهرست ناتمام',
           ]
         : [
             if (overdue > 0) '${n(overdue)} overdue',
             if (today > 0) '${n(today)} today',
-            if (soon > 0 && today == 0) '${n(soon)} coming up',
+            if (soon > 0) '${n(soon)} coming up',
             if (unfinished > 0)
               '${n(unfinished)} unfinished ${unfinished == 1 ? 'list' : 'lists'}',
           ];
@@ -430,13 +471,21 @@ abstract final class NexDailyNudgeContent {
   // styles. Drop repeated facts and obvious all-clear filler, not the whole
   // recap: an actionable sentence can follow a quiet opening on the same day.
   static final _recapBreak = RegExp(r'(?<=[.!?؟])\s+|\n+|\s*—\s*');
-  static final _copyMarks = RegExp(r'[\u200e\u200f\u2066-\u2069]');
-  static final _copyPunctuation = RegExp(r'[.,،:؛;!?؟·«»“”"()\-–—]+');
+  static final _copyMarks = RegExp(
+    r'[\u200e\u200f\u2066-\u2069\ufe0e\ufe0f\u200d]',
+  );
+  static final _copyPunctuation = RegExp(
+    r'[^\p{L}\p{N}\p{M}\u200c]+',
+    unicode: true,
+  );
   static final _copySpaces = RegExp(r'\s+');
   static final _quotedFact = RegExp(r'[«“]\u2068(.+?)\u2069[»”]');
   static final _quietRecap = RegExp(
     r"^(?:good morning|good evening|your (?:day|schedule) (?:looks|is) (?:clear|quiet|open)(?: today)?|"
     r"nothing (?:is )?(?:due|overdue|scheduled|pending)(?: today| right now)?|"
+    r"nothing urgent(?: today| right now)?|all clear(?: today)?|"
+    r"(?:you(?:'re|’re| re| are) )?all caught up(?: today)?|"
+    r"everything(?:'s|’s| s| is) (?:done|finished)(?: today)?|"
     r"no (?:urgent notes|reminders|tasks|items|deadlines)(?: or (?:urgent notes|reminders|tasks|items|deadlines))?"
     r"(?: (?:are )?(?:due|waiting|scheduled|pending|overdue))?(?: today| right now)?|"
     r'صبح بخیر|عصر بخیر|امروز (?:کاری|کار فوری|یادآوری|یادآور|موعدی|کار عقب افتاده‌ای) نداری(?:د)?|'
@@ -455,17 +504,24 @@ abstract final class NexDailyNudgeContent {
 
   static String? _recapLine(String summary, List<_Fact> facts) {
     final repeats = <String>{};
+    final factTokens = <String>{};
     for (final fact in facts) {
       repeats.add(_copyKey(fact.text));
+      factTokens.addAll(nexAttentionTokens(fact.text));
       final subject = _quotedFact.firstMatch(fact.text)?.group(1);
       if (subject != null) {
         repeats.add(_copyKey(subject));
+        factTokens.addAll(nexAttentionTokens(subject));
       }
     }
     for (final part in summary.split(_recapBreak)) {
       final line = short(part, 211);
       final key = _copyKey(line);
-      if (key.isEmpty || _quietRecap.hasMatch(key)) continue;
+      if (key.isEmpty ||
+          nexBriefSaysNothing(line) ||
+          _quietRecap.hasMatch(key)) {
+        continue;
+      }
       if (repeats.any(
         (fact) =>
             fact.isNotEmpty &&
@@ -474,9 +530,15 @@ abstract final class NexDailyNudgeContent {
       )) {
         continue;
       }
+      if (factTokens.isNotEmpty) {
+        final tokens = nexAttentionTokens(line);
+        if (tokens.isNotEmpty) {
+          final covered = tokens.where(factTokens.contains).length;
+          if (covered / tokens.length >= 0.7) continue;
+        }
+      }
       final limit = facts.isEmpty ? 210 : 120;
-      if (line.runes.length <= limit) return line;
-      if (facts.isEmpty) return short(line, limit);
+      return short(line, limit);
     }
     return null;
   }
@@ -519,7 +581,14 @@ abstract final class NexDailyNudgeContent {
         text: summary,
         validUntil: summaryValidUntil,
       );
-      final facts = _facts(source, at, persian: persian, itemsById: parsed);
+      final facts = _facts(
+        source,
+        at,
+        persian: persian,
+        includeMissedToday: true,
+        missedBefore: now,
+        itemsById: parsed,
+      );
       final alternatives = _localFromFacts(
         facts,
         source,

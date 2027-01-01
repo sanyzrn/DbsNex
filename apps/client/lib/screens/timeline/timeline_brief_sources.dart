@@ -1,7 +1,16 @@
 part of '../timeline_screen.dart';
 
+final _briefSemanticPairsByState = Expando<List<({String a, String b})>>(
+  'briefSemanticPairs',
+);
+
 /// Source selection, settings signature, and fingerprinting for Smart Summary.
 extension _TimelineBriefSources on TimelineScreenState {
+  List<({String a, String b})> get _briefSemanticPairs =>
+      _briefSemanticPairsByState[this] ?? const [];
+  set _briefSemanticPairs(List<({String a, String b})> value) =>
+      _briefSemanticPairsByState[this] = value;
+
   String _briefSettingsSignature() {
     final prefs = widget.preferences;
     final config = prefs.aiProvider;
@@ -50,31 +59,64 @@ extension _TimelineBriefSources on TimelineScreenState {
   /// [_briefFingerprint] because the arming pass needs the same source to
   /// answer "is there anything to describe at all" — and building it twice
   /// meant walking the library twice on a path that runs after every pass.
-  String _briefFingerprintSource() =>
-      '${_aiRecapSource(forFingerprint: true, notes: _briefLibrary())}\n'
+  String _briefFingerprintSource({DateTime? now}) =>
+      '${_aiRecapSource(forFingerprint: true, notes: _briefLibrary(), now: now)}\n'
       '${widget.preferences.briefHabitsAllowed ? _habitBriefSource : ''}';
 
-  /// The signature the fingerprint hashes: settings, provider, and the
-  /// facts the report would state, laid over [stableSource]. Named so
-  /// [_briefFingerprint] and the arming pass cannot drift apart — they used
-  /// to be one method, and the arming pass rebuilt the whole thing only to
-  /// throw the facts half of it away.
-  String _briefSignatureBody(String stableSource) {
+  /// The signature the fingerprint hashes: settings, provider, the exact
+  /// facts and recent notes the report would state, and the status ledger
+  /// sent to the model, laid over [stableSource].
+  String _briefSignatureBody(
+    String stableSource, {
+    NexAttention? attention,
+    String? statusLedger,
+    DateTime? now,
+  }) {
     final prefs = widget.preferences;
     final config = prefs.aiProvider;
+    final depth = nexRecapDepthFor(prefs.briefLength);
+    final at = now ?? DateTime.now();
     final budget = nexBriefLines(
       '\n'.allMatches(stableSource).length + 1,
       ceiling: prefs.briefLength.lines,
     );
-    final facts = prefs.briefStyle.statesFacts
-        ? nexBriefFactsSignature(
-            nexBriefFacts(_briefLibrary(), commitments: _model.commitments),
-            maxLines: (budget - 1).clamp(1, budget),
+    final writtenBudget = prefs.briefStyle.usesModel
+        ? (budget - 1).clamp(1, budget)
+        : budget;
+    final needsAttention =
+        prefs.briefStyle.statesFacts || prefs.briefStyle.usesModel;
+    final resolvedAttention = needsAttention
+        ? (attention ??
+              nexAttention(
+                _briefLibrary(),
+                commitments: _model.commitments,
+                now: at,
+                horizon: depth.horizon,
+                semanticPairs: _briefSemanticPairs,
+                includeIdeas: prefs.briefStyle.usesModel,
+                groupSubjects: prefs.briefStyle.usesModel,
+              ))
+        : null;
+    final facts = prefs.briefStyle.statesFacts && resolvedAttention != null
+        ? nexBriefReportSignature(
+            nexBriefFactsFromAttention(resolvedAttention),
+            notes: _briefLibrary(),
+            maxLines: writtenBudget,
+            depth: depth,
+            now: at,
           )
+        : '';
+    final ledger = prefs.briefStyle.usesModel && resolvedAttention != null
+        ? (statusLedger ??
+              nexAttentionLedger(
+                resolvedAttention,
+                budget: depth.ledgerBudget,
+                includeSubjects: depth == NexRecapDepth.long,
+              ))
         : '';
     return nexBriefSignature(
       source:
-          'brief-2.5.2|$stableSource\n$facts\n'
+          'brief-2.5.3|$stableSource\n$facts\n$ledger\n'
           '${config.provider.wireName}|${config.resolvedBaseUrl}|${config.resolvedModel}|'
           '${prefs.aiSummaryUnlimited}|${prefs.briefStyle.statesFacts ? Localizations.localeOf(context) : ''}',
       style: prefs.briefStyle,
@@ -84,7 +126,16 @@ extension _TimelineBriefSources on TimelineScreenState {
     );
   }
 
-  String _briefFingerprint() => TimelineScreenState.recapFingerprint(
-    _briefSignatureBody(_briefFingerprintSource()),
+  String _briefFingerprint({
+    NexAttention? attention,
+    String? statusLedger,
+    DateTime? now,
+  }) => TimelineScreenState.recapFingerprint(
+    _briefSignatureBody(
+      _briefFingerprintSource(now: now),
+      attention: attention,
+      statusLedger: statusLedger,
+      now: now,
+    ),
   );
 }

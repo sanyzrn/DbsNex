@@ -194,6 +194,33 @@ mixin _BriefPreferences on _PreferencesStore {
     await _prefs.remove('ai.daySummary.failedAt');
   }
 
+  /// Files a clean model silence (`NexBriefRefresh.silence`): clears stale
+  /// text while stamping the moment and source so it rests for the normal hour
+  /// cooldown without raising a failure.
+  Future<void> setAiDaySummarySilence({
+    required String dateKey,
+    required DateTime at,
+    required String source,
+    DateTime? validUntil,
+  }) async {
+    await _prefs.setString('ai.daySummary.notesOnly', '');
+    await _prefs.setBool('ai.daySummary.habits', false);
+    await _prefs.setString('ai.daySummary.text', '');
+    await _prefs.setString('ai.daySummary.date', dateKey);
+    await _prefs.setInt('ai.daySummary.at', at.millisecondsSinceEpoch);
+    await _prefs.setString('ai.daySummary.source', source);
+    if (validUntil == null) {
+      await _prefs.remove('ai.daySummary.validUntil');
+    } else {
+      await _prefs.setInt(
+        'ai.daySummary.validUntil',
+        validUntil.millisecondsSinceEpoch,
+      );
+    }
+    await _prefs.setInt('ai.daySummary.revision', _summaryRevision);
+    await _prefs.remove('ai.daySummary.failedAt');
+  }
+
   /// The most recent recap there is, whatever day it was written for.
   ///
   /// This used to be `todaysRecap`, gated on the summary having been written

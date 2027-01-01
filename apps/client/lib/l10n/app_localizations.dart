@@ -14567,6 +14567,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{undone} of {total} changes were undone. Some items changed since.'**
   String assistantUndoPartial(int undone, int total);
+
+  /// No description provided for @briefHabitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use habits in the recap'**
+  String get briefHabitsTitle;
+
+  /// No description provided for @briefHabitsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Include relevant goals, progress and short statistics. Habit reminders stay separate. No notes or raw history are sent.'**
+  String get briefHabitsSubtitle;
+
+  /// No description provided for @briefUnlimitedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No token limit'**
+  String get briefUnlimitedTitle;
+
+  /// No description provided for @briefUnlimitedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For models that think before answering and come back empty under the usual limit. The recap refreshes many times a day, so token use can rise a lot.'**
+  String get briefUnlimitedSubtitle;
+
+  /// No description provided for @briefUnlimitedDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the token limit?'**
+  String get briefUnlimitedDialogTitle;
+
+  /// No description provided for @briefUnlimitedDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each refresh of the recap and the greeting may then use as many tokens as your model allows. They refresh several times a day, so with a paid provider your costs can grow quickly. Turn this on only if your model returns an empty recap under the normal limit.'**
+  String get briefUnlimitedDialogBody;
+
+  /// No description provided for @briefUnlimitedDialogConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the limit'**
+  String get briefUnlimitedDialogConfirm;
+
+  /// No description provided for @briefLengthShortAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant triage: up to 2 short lines, 3-day horizon, lowest token use.'**
+  String get briefLengthShortAbout;
+
+  /// No description provided for @briefLengthMediumAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced overview: up to 4 lines, 7-day horizon, active topics and one insight.'**
+  String get briefLengthMediumAbout;
+
+  /// No description provided for @briefLengthLongAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep briefing: up to 8 detailed lines, 14-day horizon, themes, connections and next steps.'**
+  String get briefLengthLongAbout;
+
+  /// No description provided for @nudgePreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview today’s nudge'**
+  String get nudgePreviewTitle;
+
+  /// No description provided for @nudgePreviewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See what would be sent on this device right now'**
+  String get nudgePreviewSubtitle;
+
+  /// No description provided for @nudgePreviewHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Today’s Daily Nudge'**
+  String get nudgePreviewHeading;
+
+  /// No description provided for @nudgePreviewQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet today — nothing is waiting and no memory matched, so no notification would be sent.'**
+  String get nudgePreviewQuiet;
+
+  /// No description provided for @nudgePreviewLockNote.
+  ///
+  /// In en, this message translates to:
+  /// **'App Lock is on, so lock-screen notifications hide personal details.'**
+  String get nudgePreviewLockNote;
+
+  /// No description provided for @nudgePreviewScheduledAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled daily at {time} · local preview (no AI request)'**
+  String nudgePreviewScheduledAt(String time);
 }
 
 class _AppLocalizationsDelegate

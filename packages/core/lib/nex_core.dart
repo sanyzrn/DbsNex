@@ -29,6 +29,7 @@ export 'models/note_card_cover.dart';
 export 'models/nudge_snapshot.dart';
 export 'models/note_attachment.dart';
 export 'models/note_embedding.dart';
+export 'models/note_repeat.dart';
 export 'models/note_thread.dart';
 export 'models/scheduled_note.dart';
 export 'search/fused_ranking.dart';

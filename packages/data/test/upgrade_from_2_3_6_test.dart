@@ -51,10 +51,23 @@ void main() {
       NoteType.photo,
       NoteType.file,
     });
-    // Deleted stays deleted; set aside stays aside.
+    // Preserve the actual fixture's aside timestamps. Once its return time
+    // has passed, the note must be visible again, not hidden indefinitely.
     expect(byContent.keys, isNot(contains('deleted one')));
-    expect(byContent.keys, isNot(contains('set aside note')));
-    expect(repo.listSetAside().map((n) => n.content), ['set aside note']);
+    final aside = repo.getById('01a1ea69-d291-741a-aa8d-4ec2080d6ea7')!;
+    final returnAt = DateTime.utc(2027);
+    expect(aside.content, 'set aside note');
+    expect(aside.setAsideAt, DateTime.parse('2026-11-17T16:49:26.161938Z'));
+    expect(aside.setAsideUntil, returnAt);
+    final stillAside = DateTime.now().toUtc().isBefore(returnAt);
+    expect(
+      byContent.keys,
+      stillAside ? isNot(contains(aside.content)) : contains(aside.content),
+    );
+    expect(
+      repo.listSetAside().map((n) => n.content),
+      stillAside ? ['set aside note'] : <String>[],
+    );
 
     final check = timeline.firstWhere((n) => n.type == NoteType.checklist);
     expect(check.content, '- [x] شیر\n- [ ] نان\n- [ ] Eggs');

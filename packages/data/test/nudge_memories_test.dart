@@ -135,6 +135,7 @@ void main() {
         .select('EXPLAIN QUERY PLAN ${SqliteNoteRepository.nudgeMemoriesSql}', [
           '2024-01-01T00:00:00.000Z',
           '2024-01-02T00:00:00.000Z',
+          '2025-01-01T00:00:00.000Z',
         ])
         .map((row) => row['detail'] as String)
         .join('\n');

@@ -768,10 +768,17 @@ void main() {
     testWidgets(
       'service, range and name filters combine, with a visible reset',
       (tester) async {
-        await putVisit('k1', 'keratin', 'Sara', '2026-11-01');
-        await putVisit('k2', 'keratin', 'Sara', '2026-12-01');
-        await putVisit('f1', 'facial', 'Sara', '2026-12-05', service: 'Hydra');
-        await putVisit('n1', 'nails', 'Maryam', '2026-12-06');
+        // The range picker opens in the current month. Seed the visits
+        // relative to it instead of relying on the month CI happens to run.
+        final now = DateTime.now();
+        final previousMonth = notebookDateText(
+          DateTime(now.year, now.month - 1),
+        );
+        final currentMonth = notebookDateText(DateTime(now.year, now.month));
+        await putVisit('k1', 'keratin', 'Sara', previousMonth);
+        await putVisit('k2', 'keratin', 'Sara', currentMonth);
+        await putVisit('f1', 'facial', 'Sara', currentMonth, service: 'Hydra');
+        await putVisit('n1', 'nails', 'Maryam', currentMonth);
         await openHistory(tester);
         final saraTile = find.byKey(
           ValueKey('notebook-client-tile-${notebookClientId('Sara')}'),
@@ -804,7 +811,7 @@ void main() {
           findsOneWidget,
         );
 
-        // Range on top: December only.
+        // Range on top: the current month only.
         await tester.tap(find.byKey(const ValueKey('notebook-clients-date')));
         await settleNotebook(tester);
         await tester.tap(find.byKey(const ValueKey('notebook-range-from')));

@@ -9360,4 +9360,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
     return '$undoneString of $totalString changes were undone. Some items changed since.';
   }
+
+  @override
+  String get briefHabitsTitle => 'Use habits in the recap';
+
+  @override
+  String get briefHabitsSubtitle =>
+      'Include relevant goals, progress and short statistics. Habit reminders stay separate. No notes or raw history are sent.';
+
+  @override
+  String get briefUnlimitedTitle => 'No token limit';
+
+  @override
+  String get briefUnlimitedSubtitle =>
+      'For models that think before answering and come back empty under the usual limit. The recap refreshes many times a day, so token use can rise a lot.';
+
+  @override
+  String get briefUnlimitedDialogTitle => 'Remove the token limit?';
+
+  @override
+  String get briefUnlimitedDialogBody =>
+      'Each refresh of the recap and the greeting may then use as many tokens as your model allows. They refresh several times a day, so with a paid provider your costs can grow quickly. Turn this on only if your model returns an empty recap under the normal limit.';
+
+  @override
+  String get briefUnlimitedDialogConfirm => 'Remove the limit';
+
+  @override
+  String get briefLengthShortAbout =>
+      'Instant triage: up to 2 short lines, 3-day horizon, lowest token use.';
+
+  @override
+  String get briefLengthMediumAbout =>
+      'Balanced overview: up to 4 lines, 7-day horizon, active topics and one insight.';
+
+  @override
+  String get briefLengthLongAbout =>
+      'Deep briefing: up to 8 detailed lines, 14-day horizon, themes, connections and next steps.';
+
+  @override
+  String get nudgePreviewTitle => 'Preview today’s nudge';
+
+  @override
+  String get nudgePreviewSubtitle =>
+      'See what would be sent on this device right now';
+
+  @override
+  String get nudgePreviewHeading => 'Today’s Daily Nudge';
+
+  @override
+  String get nudgePreviewQuiet =>
+      'Quiet today — nothing is waiting and no memory matched, so no notification would be sent.';
+
+  @override
+  String get nudgePreviewLockNote =>
+      'App Lock is on, so lock-screen notifications hide personal details.';
+
+  @override
+  String nudgePreviewScheduledAt(String time) {
+    return 'Scheduled daily at $time · local preview (no AI request)';
+  }
 }

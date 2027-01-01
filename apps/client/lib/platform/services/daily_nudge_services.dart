@@ -11,7 +11,7 @@ extension NexDailyNudgeServices on NexServices {
     final p = _preferences;
     final signature =
         '${p.dailyNudge}|${p.dailyNudgeMinutes}|${p.locale}|${p.shortDisplayName}|'
-        '${p.aiEnabled}|${p.showDaySummary}|${p.aiDaySummaryAt}|'
+        '${p.aiEnabled}|${p.showDaySummary}|${p.briefStyle.wireName}|${p.aiDaySummaryAt}|'
         '${p.briefHabitsAllowed}|${p.appLockEnabled}|'
         '${p.dailyNudgeMemories}|${p.solarCalendar}';
     if (_nudgePreferences == signature) return;
@@ -95,6 +95,7 @@ extension NexDailyNudgeServices on NexServices {
             if (freshlyGeneratedSummary &&
                 _preferences.aiEnabled &&
                 _preferences.showDaySummary &&
+                _preferences.briefStyle.usesModel &&
                 summaryAt != null) {
               await store.setString('dailyNudge.summarySource', key);
               await store.setInt(
@@ -160,7 +161,9 @@ extension NexDailyNudgeServices on NexServices {
                 persian: localeKey == 'fa',
               ),
               aiEnabled: _preferences.aiEnabled,
-              summaryEnabled: _preferences.showDaySummary,
+              summaryEnabled:
+                  _preferences.showDaySummary &&
+                  _preferences.briefStyle.usesModel,
               sourceMatches: summaryMatches,
               summary: _preferences.aiDaySummaryText,
               summaryAt: summaryAt,
@@ -233,12 +236,14 @@ String _nudgeSourceKey(NexNudgeSnapshot source) => sha256
             for (final n in source.notes)
               [
                 n.id,
+                n.title,
                 n.content,
                 n.caption,
                 n.updatedAt.toIso8601String(),
                 n.dueAt?.toIso8601String(),
                 n.dueRepeat.name,
                 n.reminderAckedAt?.toIso8601String(),
+                n.setAsideAt?.toIso8601String(),
                 n.setAsideUntil?.toIso8601String(),
               ],
           ],

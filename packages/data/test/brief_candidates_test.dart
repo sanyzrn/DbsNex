@@ -60,11 +60,22 @@ void main() {
   test('nudge candidates are independent of every card mark', () {
     final dated = capture('dated', 'appointment');
     repo.setDueAt(dated.id, DateTime.now().add(const Duration(days: 1)));
+    // Recent undated note enters the idea pool equally under every card mark;
+    // stale undated notes stay excluded equally under every card mark.
     capture('marked', 'read later', at: DateTime.now());
+    capture(
+      'stale',
+      'old note',
+      at: DateTime.now().subtract(const Duration(days: 8)),
+    );
     for (final mark in NoteEmoji.all) {
       repo.setNoteEmoji('marked', mark);
+      repo.setNoteEmoji('stale', mark);
       repo.setNoteEmoji(dated.id, mark);
-      expect(repo.nudgeSnapshot(const []).notes.map((n) => n.id), [dated.id]);
+      expect(repo.nudgeSnapshot(const []).notes.map((n) => n.id).toSet(), {
+        dated.id,
+        'marked',
+      });
     }
   });
 
@@ -113,9 +124,10 @@ void main() {
     },
   );
 
-  test('timestamp ties keep the same 200 rows and final ID order', () {
-    // All old enough that only the newest pool can contain them. Insert in
-    // reverse ID order to distinguish selection order from delivery order.
+  test('timestamp ties keep the same 200 rows and pinned notes survive', () {
+    // All old enough that only the newest pool (or pinned category) can
+    // contain them. Insert in reverse ID order to distinguish selection order
+    // from delivery order.
     final at = DateTime.utc(2020);
     for (var i = 205; i >= 1; i--) {
       capture('note$i', 'same date', at: at);
@@ -123,7 +135,8 @@ void main() {
     db.db.execute(
       "UPDATE notes SET pinned_at = updated_at WHERE id = 'note205'",
     );
-    final expected = [for (var i = 204; i >= 5; i--) 'note$i']..sort();
+    final expected = ['note205', for (var i = 204; i >= 5; i--) 'note$i']
+      ..sort();
     expect(repo.listBriefCandidates().map((n) => n.id), expected);
   });
 
