@@ -171,7 +171,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           # Pinned in .fvmrc so a stable bump cannot silently change
           # the compiler, AGP defaults or the Android embedding mid-release.
@@ -180,7 +180,7 @@ jobs:
           cache: true
           pub-cache: false
 
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       # Same pub-cache key as ci.yml: the resolution is identical, so a release
       # build should not pay for it again from an empty cache.
@@ -472,7 +472,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version-file: .fvmrc
           channel: stable
@@ -599,7 +599,7 @@ jobs:
           test -s SHA256SUMS
 
       - name: Create primary release draft
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           name: ${{ needs.version.outputs.tag }}
@@ -612,7 +612,7 @@ jobs:
 
       - name: Create legacy updater bridge draft
         if: needs.version.outputs.version == '2.8.11'
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           repository: ${{ env.LEGACY_RELEASES_REPO }}
           token: ${{ secrets.RELEASES_REPO_TOKEN }}
