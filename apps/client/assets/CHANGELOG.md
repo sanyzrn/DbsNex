@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Assistant settings** — Rapid changes to separate capabilities are retained. The name field supports mixed-direction editing and the creativity control fits narrow screens at large text sizes.
+
 - **Mixed writing** — Both editors follow rendered line edges for mixed Persian and English, including wrapped text and selection handles. Undo now replays cuts at the original selection.
 
 - **Recap** — Refresh from Home or the Android widget. Both show the same result, and the widget shows progress while it updates.

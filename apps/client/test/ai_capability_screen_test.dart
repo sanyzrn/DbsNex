@@ -405,6 +405,19 @@ void main() {
       expect(find.text(l10n.aiCanAbsentSearch('Anthropic')), findsWidgets);
       expect(find.text(l10n.intelligenceUnchecked), findsOneWidget);
       expect(find.text(l10n.intelligenceStateOn('Anthropic')), findsOneWidget);
+      // Two callbacks can run before the first platform write completes.
+      NexSwitchTile tile(String title) => tester.widget<NexSwitchTile>(
+        find.ancestor(
+          of: find.text(title),
+          matching: find.byType(NexSwitchTile),
+        ),
+      );
+      tile(l10n.summarization).onChanged!(false);
+      tile(l10n.tagSuggestions).onChanged!(false);
+      await tester.pumpAndSettle();
+      expect(h.preferences.aiCapabilities.summarization, isFalse);
+      expect(h.preferences.aiCapabilities.tagSuggestions, isFalse);
+      expect(h.preferences.aiCapabilities.ocr, isTrue);
       expect(tester.takeException(), isNull);
     });
   });

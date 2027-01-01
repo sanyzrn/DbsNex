@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
@@ -83,21 +82,16 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                 icon: Icons.badge_outlined,
                 label: l10n.assistantCallMe,
                 note: l10n.assistantAboutYouNote,
-                child: NexAutoDirection(
+                child: NexTextField(
                   controller: _name,
-                  builder: (context, direction) => TextField(
-                    controller: _name,
-                    selectionWidthStyle: BoxWidthStyle.tight,
-                    contextMenuBuilder: nexReadingMenu,
-                    onChanged: _saveName,
-                    maxLength: NexPreferences.aiUserNameMaxLength,
-                    textDirection: direction,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      hintText: l10n.assistantCallMeHint,
-                      isDense: true,
-                      counterText: '',
-                    ),
+                  maxLines: 1,
+                  onChanged: _saveName,
+                  maxLength: NexPreferences.aiUserNameMaxLength,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    hintText: l10n.assistantCallMeHint,
+                    isDense: true,
+                    counterText: '',
                   ),
                 ),
               ),
@@ -289,20 +283,22 @@ class _CreativitySlider extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(NexRadius.sm),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: NexSpacing.md,
-                        vertical: NexSpacing.xs,
+                  Flexible(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(NexRadius.sm),
                       ),
-                      child: Text(
-                        labels[current],
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.onPrimaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NexSpacing.md,
+                          vertical: NexSpacing.xs,
+                        ),
+                        child: Text(
+                          labels[current],
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                          ),
                         ),
                       ),
                     ),

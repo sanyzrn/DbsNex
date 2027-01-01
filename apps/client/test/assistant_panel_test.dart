@@ -141,4 +141,43 @@ void main() {
     expect(preferences.aiCreativity, AiCreativity.inventive);
     expect(tester.takeException(), isNull);
   });
+
+  for (final lang in ['en', 'fa']) {
+    testWidgets('compact choices at large type on narrow phones ($lang)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(lang),
+          theme: nexLightTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2.5)),
+            child: Scaffold(
+              body: AssistantSettingsBody(preferences: preferences),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(AssistantSettingsBody)),
+      );
+      final slider = find.byKey(const ValueKey('assistant-creativity-slider'));
+      tester.widget<Slider>(slider).onChanged!(2);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Slider>(slider).label,
+        l10n.assistantCreativityInventive,
+      );
+      await tester.tap(find.byTooltip(l10n.cropReset));
+      await tester.pumpAndSettle();
+      expect(preferences.aiCreativity, AiCreativity.balanced);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
