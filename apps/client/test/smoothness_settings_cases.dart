@@ -7,10 +7,10 @@ void _smoothnessSettings() {
       expect(defaults.isDefault, isTrue);
       expect(defaults.depthEnabled, isFalse);
       expect(defaults.depthBlurEnabled, isTrue);
-      expect(defaults.liveDepthBlur, isFalse);
+      expect(defaults.liveDepthBlur, isTrue);
       expect(defaults.gradualDepthBlur, isTrue);
-      expect(defaults.depthBlurSigma, 2.5);
-      expect(defaults.scrimPercent, 36);
+      expect(defaults.depthBlurSigma, 3.5);
+      expect(defaults.scrimPercent, 45);
       expect(defaults.openDurationMs, 260);
       expect(defaults.closeDurationMs, 180);
       expect(defaults.curve, NexSmoothnessCurve.current);
@@ -31,7 +31,7 @@ void _smoothnessSettings() {
       expect(prefs.smoothnessLab.depthEnabled, isFalse);
       await prefs.setSmoothnessDepthEnabled(true);
       await prefs.setSmoothnessDepthBlurEnabled(false);
-      await prefs.setSmoothnessLiveDepthBlur(true);
+      await prefs.setSmoothnessLiveDepthBlur(false);
       await prefs.setSmoothnessGradualDepthBlur(false);
       await prefs.setSmoothnessDepthBlurSigma(4.0);
       await prefs.setSmoothnessScrimPercent(20);
@@ -55,7 +55,7 @@ void _smoothnessSettings() {
       expect(lab.isDefault, isFalse);
       expect(lab.depthEnabled, isTrue);
       expect(lab.depthBlurEnabled, isFalse);
-      expect(lab.liveDepthBlur, isTrue);
+      expect(lab.liveDepthBlur, isFalse);
       expect(lab.gradualDepthBlur, isFalse);
       expect(lab.depthBlurSigma, 4.0);
       expect(lab.scrimPercent, 20);
@@ -63,7 +63,7 @@ void _smoothnessSettings() {
         depthEnabled: false,
         depthBlurEnabled: true,
       );
-      expect(otherCase.liveDepthBlur, isTrue);
+      expect(otherCase.liveDepthBlur, isFalse);
       expect(otherCase.gradualDepthBlur, isFalse);
       expect(otherCase.depthBlurSigma, 4.0);
       expect(otherCase.scrimPercent, 20);
@@ -75,7 +75,7 @@ void _smoothnessSettings() {
       await reloaded.setSmoothnessDepthBlurSigma(100);
       expect(reloaded.smoothnessLab.depthBlurSigma, 8.0);
       await reloaded.setSmoothnessDepthBlurSigma(double.nan);
-      expect(reloaded.smoothnessLab.depthBlurSigma, 2.5);
+      expect(reloaded.smoothnessLab.depthBlurSigma, 3.5);
       await reloaded.setSmoothnessScrimPercent(100);
       expect(reloaded.smoothnessLab.scrimPercent, 60);
       await reloaded.resetSmoothnessLab();
@@ -132,6 +132,23 @@ void _smoothnessSettings() {
     expect(h.preferences.smoothnessLab.scrimPercent, 20);
     expect(h.preferences.smoothnessLab.liveDepthBlur, isTrue);
     expect(h.preferences.smoothnessLab.depthBlurSigma, 4.0);
+    final scrimReset = find.byKey(const ValueKey('smoothness-scrim-reset'));
+    await tester.ensureVisible(scrimReset);
+    await tester.tap(scrimReset);
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.scrimPercent, 45);
+    expect(h.preferences.smoothnessLab.depthBlurSigma, 4.0);
+    expect(tester.widget<IconButton>(scrimReset).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('smoothness-blur-switch')));
+    await tester.pumpAndSettle();
+    final blurReset = find.byKey(const ValueKey('smoothness-blur-sigma-reset'));
+    await tester.ensureVisible(blurReset);
+    await tester.tap(blurReset);
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.depthBlurSigma, 3.5);
+    expect(h.preferences.smoothnessLab.scrimPercent, 45);
+    expect(h.preferences.smoothnessLab.gradualDepthBlur, isFalse);
+    expect(tester.widget<IconButton>(blurReset).onPressed, isNull);
     await h.preferences.resetSmoothnessLab();
     await tester.pumpAndSettle();
     expect(h.preferences.smoothnessLab.isDefault, isTrue);
@@ -162,8 +179,9 @@ void _smoothnessSettings() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: const TextScaler.linear(1.35)),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.35)),
               child: child!,
             ),
             home: Scaffold(

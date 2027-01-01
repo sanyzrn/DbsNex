@@ -8403,7 +8403,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smoothnessLabScrimStrength => 'Background dimming';
 
   @override
-  String get smoothnessLabScrimHint => 'Independent of blur. Default: 36%';
+  String get smoothnessLabScrimHint => 'Independent of blur. Default: 45%';
 
   @override
   String get smoothnessLabEffects => 'Effects';

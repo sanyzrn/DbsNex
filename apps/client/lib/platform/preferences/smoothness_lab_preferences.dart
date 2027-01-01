@@ -20,7 +20,9 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
         _prefs.getBool(_kSmoothnessDepthEnabled) ??
         NexSmoothnessLabConfig.defaultDepthEnabled,
     depthBlurEnabled: _prefs.getBool(_kSmoothnessDepthBlurEnabled) ?? true,
-    liveDepthBlur: _prefs.getBool(_kSmoothnessLiveBlur) ?? false,
+    liveDepthBlur:
+        _prefs.getBool(_kSmoothnessLiveBlur) ??
+        NexSmoothnessLabConfig.defaultLiveBlur,
     gradualDepthBlur: _prefs.getBool(_kSmoothnessGradualBlur) ?? true,
     depthBlurSigma: NexSmoothnessLabConfig.normalizeBlurSigma(
       _prefs.getDouble(_kSmoothnessBlurSigma) ??
@@ -69,10 +71,20 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     _notifyNow();
   }
 
+  Future<void> resetSmoothnessDepthBlurSigma() async {
+    await _prefs.remove(_kSmoothnessBlurSigma);
+    _notifyNow();
+  }
+
   Future<void> setSmoothnessScrimPercent(int value) async {
     final clamped = value.clamp(0, NexSmoothnessLabConfig.maxScrimPercent);
     if (_prefs.getInt(_kSmoothnessScrimPercent) == clamped) return;
     await _prefs.setInt(_kSmoothnessScrimPercent, clamped);
+    _notifyNow();
+  }
+
+  Future<void> resetSmoothnessScrimPercent() async {
+    await _prefs.remove(_kSmoothnessScrimPercent);
     _notifyNow();
   }
 

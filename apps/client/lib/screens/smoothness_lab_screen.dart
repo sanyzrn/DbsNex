@@ -59,6 +59,23 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
     );
   }
 
+  Widget _effectSliderWithReset({
+    required Widget slider,
+    required Key resetKey,
+    required String tooltip,
+    required VoidCallback? onReset,
+  }) => Row(
+    children: [
+      Expanded(child: slider),
+      IconButton(
+        key: resetKey,
+        tooltip: tooltip,
+        icon: const Icon(Icons.restart_alt_rounded),
+        onPressed: onReset,
+      ),
+    ],
+  );
+
   Widget _blurStrength(BuildContext context, NexSmoothnessLabConfig lab) {
     final prefs = widget.preferences;
     final l10n = AppLocalizations.of(context);
@@ -69,23 +86,32 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
     return NexSettingsField(
       icon: Icons.tune,
       label: '$label · ${formatted(lab.depthBlurSigma)}',
-      note: l10n.smoothnessLabDefaultValue(formatted(2.5)),
-      child: SliderTheme(
-        data: _effectSliderTheme(context),
-        child: Slider(
-          key: const ValueKey('smoothness-blur-sigma-slider'),
-          min: NexSmoothnessLabConfig.minBlurSigma,
-          max: NexSmoothnessLabConfig.maxBlurSigma,
-          divisions:
-              ((NexSmoothnessLabConfig.maxBlurSigma -
-                          NexSmoothnessLabConfig.minBlurSigma) *
-                      2)
-                  .round(),
-          value: lab.depthBlurSigma,
-          label: formatted(lab.depthBlurSigma),
-          semanticFormatterCallback: formatted,
-          onChanged: (value) =>
-              unawaited(prefs.setSmoothnessDepthBlurSigma(value)),
+      note: l10n.smoothnessLabDefaultValue(
+        formatted(NexSmoothnessLabConfig.defaultBlurSigma),
+      ),
+      child: _effectSliderWithReset(
+        resetKey: const ValueKey('smoothness-blur-sigma-reset'),
+        tooltip: l10n.controlCenterReset,
+        onReset: lab.depthBlurSigma == NexSmoothnessLabConfig.defaultBlurSigma
+            ? null
+            : () => unawaited(prefs.resetSmoothnessDepthBlurSigma()),
+        slider: SliderTheme(
+          data: _effectSliderTheme(context),
+          child: Slider(
+            key: const ValueKey('smoothness-blur-sigma-slider'),
+            min: NexSmoothnessLabConfig.minBlurSigma,
+            max: NexSmoothnessLabConfig.maxBlurSigma,
+            divisions:
+                ((NexSmoothnessLabConfig.maxBlurSigma -
+                            NexSmoothnessLabConfig.minBlurSigma) *
+                        2)
+                    .round(),
+            value: lab.depthBlurSigma,
+            label: formatted(lab.depthBlurSigma),
+            semanticFormatterCallback: formatted,
+            onChanged: (value) =>
+                unawaited(prefs.setSmoothnessDepthBlurSigma(value)),
+          ),
         ),
       ),
     );
@@ -101,17 +127,24 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
       icon: Icons.brightness_4_outlined,
       label: '$label · ${formatted(lab.scrimPercent.toDouble())}',
       note: l10n.smoothnessLabScrimHint,
-      child: SliderTheme(
-        data: _effectSliderTheme(context),
-        child: Slider(
-          key: const ValueKey('smoothness-scrim-slider'),
-          max: NexSmoothnessLabConfig.maxScrimPercent.toDouble(),
-          divisions: NexSmoothnessLabConfig.maxScrimPercent,
-          value: lab.scrimPercent.toDouble(),
-          label: formatted(lab.scrimPercent.toDouble()),
-          semanticFormatterCallback: formatted,
-          onChanged: (value) => unawaited(
-            widget.preferences.setSmoothnessScrimPercent(value.round()),
+      child: _effectSliderWithReset(
+        resetKey: const ValueKey('smoothness-scrim-reset'),
+        tooltip: l10n.controlCenterReset,
+        onReset: lab.scrimPercent == NexSmoothnessLabConfig.defaultScrimPercent
+            ? null
+            : () => unawaited(widget.preferences.resetSmoothnessScrimPercent()),
+        slider: SliderTheme(
+          data: _effectSliderTheme(context),
+          child: Slider(
+            key: const ValueKey('smoothness-scrim-slider'),
+            max: NexSmoothnessLabConfig.maxScrimPercent.toDouble(),
+            divisions: NexSmoothnessLabConfig.maxScrimPercent,
+            value: lab.scrimPercent.toDouble(),
+            label: formatted(lab.scrimPercent.toDouble()),
+            semanticFormatterCallback: formatted,
+            onChanged: (value) => unawaited(
+              widget.preferences.setSmoothnessScrimPercent(value.round()),
+            ),
           ),
         ),
       ),

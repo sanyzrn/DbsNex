@@ -2752,7 +2752,7 @@
   "captureShowInTimeline": "نمایش",
   "smoothnessLabBlurStrength": "شدت بلور",
   "smoothnessLabScrimStrength": "تیرگی پس‌زمینه",
-  "smoothnessLabScrimHint": "مستقل از بلور؛ پیش‌فرض: ۳۶٪",
+  "smoothnessLabScrimHint": "مستقل از بلور؛ پیش‌فرض: ۴۵٪",
   "smoothnessLabEffects": "افکت‌ها",
   "smoothnessLabBlurEngine": "نوع بلور",
   "smoothnessLabLiveBlurHint": "تاری واقعی در هر فریم.",

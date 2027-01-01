@@ -8280,7 +8280,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get smoothnessLabScrimStrength => 'تیرگی پس‌زمینه';
 
   @override
-  String get smoothnessLabScrimHint => 'مستقل از بلور؛ پیش‌فرض: ۳۶٪';
+  String get smoothnessLabScrimHint => 'مستقل از بلور؛ پیش‌فرض: ۴۵٪';
 
   @override
   String get smoothnessLabEffects => 'افکت‌ها';

@@ -13035,7 +13035,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabScrimHint.
   ///
   /// In en, this message translates to:
-  /// **'Independent of blur. Default: 36%'**
+  /// **'Independent of blur. Default: 45%'**
   String get smoothnessLabScrimHint;
 
   /// No description provided for @smoothnessLabEffects.

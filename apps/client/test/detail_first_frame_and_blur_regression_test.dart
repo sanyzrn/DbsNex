@@ -248,6 +248,10 @@ void main() {
                     builder: (context) => GestureDetector(
                       onTap: () => nexShowNoteDepthSheet<void>(
                         context: context,
+                        config: const NexSmoothnessLabConfig(
+                          liveDepthBlur: false,
+                          depthBlurSigma: 2.5,
+                        ),
                         builder: (_) => const SizedBox(
                           width: double.infinity,
                           height: 420,
@@ -334,7 +338,11 @@ void main() {
         addTearDown(tester.view.reset);
 
         final h = await NexTestHarness.create(
-          preferences: {'appearance.damavand': false},
+          preferences: {
+            'appearance.damavand': false,
+            'lab.smoothness.live_blur': false,
+            'lab.smoothness.blur_sigma': 2.5,
+          },
         );
         addTearDown(h.dispose);
         for (var i = 0; i < 6; i++) {
@@ -402,6 +410,10 @@ void main() {
                       builder: (context) => GestureDetector(
                         onTap: () => nexShowNoteDepthSheet<void>(
                           context: context,
+                          config: const NexSmoothnessLabConfig(
+                            liveDepthBlur: false,
+                            depthBlurSigma: 2.5,
+                          ),
                           builder: (_) => const SizedBox(
                             width: double.infinity,
                             height: 320,
@@ -499,6 +511,10 @@ void main() {
                         builder: (context) => GestureDetector(
                           onTap: () => nexShowNoteDepthSheet<void>(
                             context: context,
+                            config: const NexSmoothnessLabConfig(
+                              liveDepthBlur: false,
+                              depthBlurSigma: 2.5,
+                            ),
                             builder: (_) => const SizedBox(
                               width: double.infinity,
                               height: 300,
@@ -664,6 +680,10 @@ void main() {
           unawaited(
             nexShowNoteDepthSheet<void>(
               context: ctx,
+              config: const NexSmoothnessLabConfig(
+                liveDepthBlur: false,
+                depthBlurSigma: 2.5,
+              ),
               customAccent: preset == 'paper',
               builder: (_) => const SizedBox(
                 width: double.infinity,
@@ -681,9 +701,9 @@ void main() {
                     as RenderRepaintBoundary;
             final img = await boundary.toImage(pixelRatio: 2.75);
             try {
-              return (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!
-                  .buffer
-                  .asUint8List();
+              return (await img.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              ))!.buffer.asUint8List();
             } finally {
               img.dispose();
             }
@@ -701,9 +721,9 @@ void main() {
                     as RenderRepaintBoundary;
             final img = await boundary.toImage(pixelRatio: 2.75);
             try {
-              return (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!
-                  .buffer
-                  .asUint8List();
+              return (await img.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              ))!.buffer.asUint8List();
             } finally {
               img.dispose();
             }

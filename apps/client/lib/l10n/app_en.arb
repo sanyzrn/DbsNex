@@ -4225,7 +4225,7 @@
   "captureShowInTimeline": "Show",
   "smoothnessLabBlurStrength": "Blur strength",
   "smoothnessLabScrimStrength": "Background dimming",
-  "smoothnessLabScrimHint": "Independent of blur. Default: 36%",
+  "smoothnessLabScrimHint": "Independent of blur. Default: 45%",
   "smoothnessLabEffects": "Effects",
   "smoothnessLabBlurEngine": "Blur engine",
   "smoothnessLabLiveBlurHint": "Live blur on each frame.",

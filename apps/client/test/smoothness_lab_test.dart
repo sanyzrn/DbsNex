@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -104,12 +105,26 @@ void main() {
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
       await boundedSettle(tester);
 
-      // 4. Blur only: blur is visible and the source never retreats.
+      // 4. Blur only: production defaults use live 3.5 blur + 45% dimming.
       await harness.preferences.setSmoothnessDepthEnabled(false);
       await tester.tap(find.byType(NoteCard).first);
       await boundedSettle(tester);
       expect(sourceScale(tester), 1.0);
       expect(blur, findsOneWidget);
+      expect(
+        tester.widget<BackdropFilter>(blur).filter.toString(),
+        ui.ImageFilter.blur(
+          sigmaX: 3.5,
+          sigmaY: 3.5,
+          tileMode: ui.TileMode.clamp,
+        ).toString(),
+      );
+      expect(
+        ModalRoute.of(
+          tester.element(find.byType(NoteDetailSheet)),
+        )!.barrierColor?.a,
+        closeTo(.45, .005),
+      );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
       await boundedSettle(tester);
       expect(sourceScale(tester), 1.0);
@@ -140,9 +155,9 @@ void main() {
       expect(tester.widget(blur), isA<BackdropFilter>());
       expect(sourceScale(tester), 1.0);
       expect(
-        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
-            .barrierColor
-            ?.a,
+        ModalRoute.of(
+          tester.element(find.byType(NoteDetailSheet)),
+        )!.barrierColor?.a,
         closeTo(.4, .005),
       );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
@@ -154,9 +169,9 @@ void main() {
       await boundedSettle(tester);
       expect(blur, findsNothing);
       expect(
-        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
-            .barrierColor
-            ?.a,
+        ModalRoute.of(
+          tester.element(find.byType(NoteDetailSheet)),
+        )!.barrierColor?.a,
         0.0,
       );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
