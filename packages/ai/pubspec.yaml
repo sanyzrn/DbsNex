@@ -24,7 +24,7 @@ dependencies:
     sdk: flutter
   # The cloud provider layer (lib/cloud.dart, ADR-035): talking to the
   # providers, and the on-device record of every request (ADR-033).
-  http: ^1.2.2
+  http: ^1.7.0
   meta: ^1.19.0
   nex_core:
     path: ../core
