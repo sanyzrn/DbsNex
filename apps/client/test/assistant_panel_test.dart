@@ -127,11 +127,17 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.byType(AssistantSettingsBody)),
     );
-    await tester.tap(find.text(l10n.assistantResponseStyle));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.assistantStyleCustom));
+    final custom = find.widgetWithText(ChoiceChip, l10n.assistantStyleCustom);
+    expect(custom, findsOneWidget);
+    expect(
+      find.widgetWithText(ChoiceChip, l10n.assistantStyleNatural),
+      findsOneWidget,
+    );
+    await tester.tap(custom);
     await tester.pumpAndSettle();
     expect(preferences.aiResponseStyle, AiResponseStyle.custom);
+    expect(tester.widget<ChoiceChip>(custom).selected, isTrue);
+    expect(find.text(l10n.assistantInstructionSubtitle), findsOneWidget);
     await tester.tap(find.text(l10n.assistantLengthFull));
     await tester.pumpAndSettle();
     expect(preferences.aiAnswerLength, AiAnswerLength.full);

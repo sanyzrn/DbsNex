@@ -49,9 +49,8 @@ class NexMenuEntryContent extends StatelessWidget {
           children: [
             Text(
               label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: color),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: color),
             ),
             if (subtitle case final detail?)
               Text(
@@ -150,9 +149,8 @@ class NexMenuPanel extends StatelessWidget {
         side: glass
             ? BorderSide.none
             : BorderSide(
-                color: Theme.of(
-                  context,
-                ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.outlineVariant
+                    .withValues(alpha: 0.5),
                 width: 0.5,
               ),
       ),
@@ -217,9 +215,8 @@ PopupMenuItem<T> nexMenuItem<T>({
       return icon == null
           ? Text(
               label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: tint),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: tint),
             )
           : NexMenuEntryContent(icon: icon, label: label, color: tint);
     },
@@ -779,9 +776,8 @@ class _GlassMenuGroupState<T> extends State<_GlassMenuGroup<T>> {
               Semantics(
                 selected: true,
                 child: ColoredBox(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: 0.12),
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.12),
                   child: entry,
                 ),
               )

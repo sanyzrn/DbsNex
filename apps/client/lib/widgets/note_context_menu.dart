@@ -78,9 +78,7 @@ class NoteContextMenu extends StatefulWidget {
 
 class _NoteContextMenuState extends State<NoteContextMenu>
     with SingleTickerProviderStateMixin {
-  // This menu responds to a hold, not a navigation gesture. Its quicker
-  // choreography is deliberately local; sheets and other menus keep their
-  // shared motion tokens and the long-press recognition is unchanged.
+  // Hold and profile menus share quick motion; emoji expansion stays local.
   static const _emojiExpand = Duration(milliseconds: 190);
 
   final _portal = OverlayPortalController();
@@ -379,9 +377,8 @@ class _NoteContextMenuState extends State<NoteContextMenu>
                   NexHoldMenuBackdrop(strength: progress),
                   ModalBarrier(
                     onDismiss: _close,
-                    semanticsLabel: MaterialLocalizations.of(
-                      context,
-                    ).modalBarrierDismissLabel,
+                    semanticsLabel: MaterialLocalizations.of(context)
+                        .modalBarrierDismissLabel,
                   ),
                   CustomMultiChildLayout(
                     delegate: _NoteMenuLayout(
