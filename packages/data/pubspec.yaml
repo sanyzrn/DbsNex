@@ -22,7 +22,7 @@ hooks:
 dependencies:
   archive: ^4.7.1
   crypto: ^3.0.6
-  http: ^1.2.2
+  http: ^1.7.0
   # The arrow is inverted: data now depends on core, not the reverse. Core owns
   # the models and the port interfaces; this package implements them.
   nex_core:
@@ -33,4 +33,4 @@ dependencies:
 dev_dependencies:
   lints: ^6.1.0
   # Shared toolchain: .fvmrc and all pure-Dart CI jobs pin Dart 3.13.7.
-  test: ^1.33.0
+  test: ^1.34.0

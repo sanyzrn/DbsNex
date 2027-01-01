@@ -42,7 +42,7 @@ dependencies:
   file_selector: ^1.0.3
   # The in-app updater: one GET to the GitHub releases API when the user
   # asks, plus the streamed download of the installer.
-  http: ^1.2.2
+  http: ^1.7.0
   # The note editor's engine: one document IME over per-paragraph text
   # components, each laid out in its own text direction and against its own
   # side (see docs/development/nex-2.9.5-per-paragraph-editing.md). MIT licensed. Pinned
@@ -65,7 +65,7 @@ dependencies:
   image_picker_android: ^0.8.13+17
   # ImagePickerPlatform.instance is the public way to reach that class.
   image_picker_platform_interface: ^2.11.2
-  local_auth: ^3.0.2
+  local_auth: ^3.0.4
   # Crop UI right after a capture. Pure Dart — no native platform code — so
   # it works uniformly on every target this app builds for, unlike
   # image_cropper, which has no Windows implementation at all.
@@ -88,7 +88,7 @@ dependencies:
   audio_session: ^0.2.4
   # Endorses the Windows implementation. Without it every playback call throws
   # MissingPluginException on a first-class v1 target.
-  just_audio_windows: ^0.2.2
+  just_audio_windows: ^0.2.4
   # The AI layer (ADR-035). The app imports package:nex_ai/cloud.dart, the
   # provider layer, wherever it needs it; package:nex_ai/nex_ai.dart, the
   # on-device runtime, only from lib/main_ai.dart, the "ai" Android flavor's
@@ -114,7 +114,7 @@ dependencies:
   # implementation is ShellExecute, which is also the right way to launch the
   # update installer: it is what raises the UAC prompt.
   url_launcher: ^6.3.3
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   record: ^7.2.0
   # The platform share sheet for file, photo and voice notes.
   share_plus: ^13.3.1
@@ -126,8 +126,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   # Direct on purpose: this app owns the sqlite3 native build-hook settings.
   sqlite3: ^3.9.2
-  uuid: ^4.5.1
-  flutter_local_notifications: ^23.0.4
+  uuid: ^4.7.0
+  flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
   # Answers what `tz.local` should be. Without it the timezone database is
   # loaded and never pointed at a zone, so `tz.local` stays UTC — which makes
