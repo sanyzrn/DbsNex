@@ -13038,10 +13038,22 @@ abstract class AppLocalizations {
   /// **'Independent of blur. Default: 45%'**
   String get smoothnessLabScrimHint;
 
+  /// No description provided for @motionAppearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion & effects'**
+  String get motionAppearanceTitle;
+
+  /// No description provided for @motionAppearanceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust how note cards open and close, their speed and background effects.'**
+  String get motionAppearanceSubtitle;
+
   /// No description provided for @smoothnessLabEffects.
   ///
   /// In en, this message translates to:
-  /// **'Effects'**
+  /// **'Background effects'**
   String get smoothnessLabEffects;
 
   /// No description provided for @smoothnessLabBlurEngine.
@@ -13053,13 +13065,13 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabLiveBlurHint.
   ///
   /// In en, this message translates to:
-  /// **'Live blur on each frame.'**
+  /// **'Blurs the live background on each frame; may be heavier on slower devices.'**
   String get smoothnessLabLiveBlurHint;
 
   /// No description provided for @smoothnessLabOptimizedBlurHint.
   ///
   /// In en, this message translates to:
-  /// **'Reuse a pre-blurred image.'**
+  /// **'Reuses a blurred image to reduce rendering work.'**
   String get smoothnessLabOptimizedBlurHint;
 
   /// No description provided for @smoothnessLabOptimizedBlur.
@@ -13095,7 +13107,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabTiming.
   ///
   /// In en, this message translates to:
-  /// **'Timing'**
+  /// **'Card opening and closing'**
   String get smoothnessLabTiming;
 
   /// No description provided for @smoothnessLabDetailLoading.
@@ -13137,7 +13149,7 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Local developer experiments for note-detail motion, scrolling and page transitions. Changes apply immediately and can be reset independently.'**
+  /// **'Developer tools for testing detail rendering, scrolling and page transitions.'**
   String get smoothnessLabInfo;
 
   /// No description provided for @smoothnessLabDepthTitle.
@@ -13167,13 +13179,13 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabOpenDuration.
   ///
   /// In en, this message translates to:
-  /// **'Open duration'**
+  /// **'Opening duration'**
   String get smoothnessLabOpenDuration;
 
   /// No description provided for @smoothnessLabCloseDuration.
   ///
   /// In en, this message translates to:
-  /// **'Close duration'**
+  /// **'Closing duration'**
   String get smoothnessLabCloseDuration;
 
   /// No description provided for @smoothnessLabDurationMs.
@@ -13191,13 +13203,13 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabCurveTitle.
   ///
   /// In en, this message translates to:
-  /// **'Animation curve'**
+  /// **'Animation style'**
   String get smoothnessLabCurveTitle;
 
   /// No description provided for @smoothnessLabCurveCurrent.
   ///
   /// In en, this message translates to:
-  /// **'Current'**
+  /// **'Default'**
   String get smoothnessLabCurveCurrent;
 
   /// No description provided for @smoothnessLabCurveFasterStart.
@@ -13215,19 +13227,19 @@ abstract class AppLocalizations {
   /// No description provided for @smoothnessLabCurveCurrentDesc.
   ///
   /// In en, this message translates to:
-  /// **'Current curve (easeOutCubic) for open, system decelerate for close.'**
+  /// **'A balanced motion that slows naturally at the end.'**
   String get smoothnessLabCurveCurrentDesc;
 
   /// No description provided for @smoothnessLabCurveFasterStartDesc.
   ///
   /// In en, this message translates to:
-  /// **'Emphasized decelerate: quicker launch right after tapping a card.'**
+  /// **'The card starts moving faster as soon as you tap it.'**
   String get smoothnessLabCurveFasterStartDesc;
 
   /// No description provided for @smoothnessLabCurveSofterEndDesc.
   ///
   /// In en, this message translates to:
-  /// **'easeOutQuint: longer, gentler settling near the end of the motion.'**
+  /// **'The card settles more gently near the end.'**
   String get smoothnessLabCurveSofterEndDesc;
 
   /// No description provided for @smoothnessLabLoadTitle.

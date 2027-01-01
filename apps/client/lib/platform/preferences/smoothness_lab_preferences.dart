@@ -187,7 +187,7 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
     _notifyNow();
   }
 
-  Future<void> resetSmoothnessLab() async {
+  Future<void> resetMotionAppearance() async {
     await Future.wait([
       _prefs.remove(_kSmoothnessDepthEnabled),
       _prefs.remove(_kSmoothnessDepthBlurEnabled),
@@ -198,8 +198,12 @@ mixin _SmoothnessLabPreferences on _PreferencesStore {
       _prefs.remove(_kSmoothnessOpenDurationMs),
       _prefs.remove(_kSmoothnessCloseDurationMs),
       _prefs.remove(_kSmoothnessCurve),
-      _prefs.remove(_kSmoothnessLoadMode),
     ]);
     _notifyNow();
+  }
+
+  Future<void> resetSmoothnessLab() async {
+    await _prefs.remove(_kSmoothnessLoadMode);
+    await resetMotionAppearance();
   }
 }

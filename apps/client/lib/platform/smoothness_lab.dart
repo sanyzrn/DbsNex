@@ -42,7 +42,7 @@ enum NexDetailLoadMode {
   };
 }
 
-/// Developer diagnostic settings for note-detail open/close smoothness.
+/// Note-detail motion preferences and developer-only loading diagnostics.
 ///
 /// Defaults match production behavior exactly.
 @immutable
@@ -82,6 +82,9 @@ class NexSmoothnessLabConfig {
   final NexDetailLoadMode loadMode;
 
   bool get isDefault =>
+      isMotionAppearanceDefault && loadMode == NexDetailLoadMode.immediate;
+
+  bool get isMotionAppearanceDefault =>
       depthEnabled == defaultDepthEnabled &&
       depthBlurEnabled &&
       liveDepthBlur == defaultLiveBlur &&
@@ -90,8 +93,7 @@ class NexSmoothnessLabConfig {
       scrimPercent == defaultScrimPercent &&
       openDurationMs == defaultOpenDurationMs &&
       closeDurationMs == defaultCloseDurationMs &&
-      curve == NexSmoothnessCurve.current &&
-      loadMode == NexDetailLoadMode.immediate;
+      curve == NexSmoothnessCurve.current;
 
   bool get effectiveDepthBlur => depthBlurEnabled;
 

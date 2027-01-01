@@ -701,9 +701,9 @@ void main() {
                     as RenderRepaintBoundary;
             final img = await boundary.toImage(pixelRatio: 2.75);
             try {
-              return (await img.toByteData(
-                format: ui.ImageByteFormat.rawRgba,
-              ))!.buffer.asUint8List();
+              return (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!
+                  .buffer
+                  .asUint8List();
             } finally {
               img.dispose();
             }
@@ -721,9 +721,9 @@ void main() {
                     as RenderRepaintBoundary;
             final img = await boundary.toImage(pixelRatio: 2.75);
             try {
-              return (await img.toByteData(
-                format: ui.ImageByteFormat.rawRgba,
-              ))!.buffer.asUint8List();
+              return (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!
+                  .buffer
+                  .asUint8List();
             } finally {
               img.dispose();
             }

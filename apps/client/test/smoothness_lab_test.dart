@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/l10n/app_localizations.dart';
 import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/screens/motion_appearance_screen.dart';
 import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/screens/settings_sheet.dart';
 import 'package:nex_client/screens/smoothness_lab_screen.dart';
@@ -120,9 +121,9 @@ void main() {
         ).toString(),
       );
       expect(
-        ModalRoute.of(
-          tester.element(find.byType(NoteDetailSheet)),
-        )!.barrierColor?.a,
+        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
+            .barrierColor
+            ?.a,
         closeTo(.45, .005),
       );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
@@ -155,9 +156,9 @@ void main() {
       expect(tester.widget(blur), isA<BackdropFilter>());
       expect(sourceScale(tester), 1.0);
       expect(
-        ModalRoute.of(
-          tester.element(find.byType(NoteDetailSheet)),
-        )!.barrierColor?.a,
+        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
+            .barrierColor
+            ?.a,
         closeTo(.4, .005),
       );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
@@ -169,9 +170,9 @@ void main() {
       await boundedSettle(tester);
       expect(blur, findsNothing);
       expect(
-        ModalRoute.of(
-          tester.element(find.byType(NoteDetailSheet)),
-        )!.barrierColor?.a,
+        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
+            .barrierColor
+            ?.a,
         0.0,
       );
       Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();

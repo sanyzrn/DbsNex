@@ -54,6 +54,7 @@ import 'backup_screen.dart';
 import 'text_sync_screen.dart';
 import 'guide_screen.dart';
 import 'home_control_center_settings.dart';
+import 'motion_appearance_screen.dart';
 import 'assistant_screen.dart';
 import 'brief_screen.dart';
 import 'disclosures_screen.dart';
@@ -222,7 +223,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.palette_outlined,
           title: l10n.theme,
           keywords:
-              'dark light mode accent colour color palette text size font card size density compact advanced app icon ${l10n.homeMenuLayout} ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون پیشرفته',
+              'dark light mode accent colour color palette text size font card size density compact advanced app icon ${l10n.homeMenuLayout} ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} ${l10n.motionAppearanceTitle} ${l10n.motionAppearanceSubtitle} blur animation depth blur intensity بلور انیمیشن عمق سرعت تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون پیشرفته',
           value: nexThemePresetLabel(context, preferences.effectiveThemePreset),
           onTap: () => Navigator.push(
             context,
@@ -557,7 +558,8 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.auto_awesome_outlined,
           title: l10n.intelligenceOpen,
-          keywords: 'AI provider API key model offline transcription OCR هوش مصنوعی ارائه‌دهنده کلید مدل آفلاین رونویسی',
+          keywords:
+              'AI provider API key model offline transcription OCR هوش مصنوعی ارائه‌دهنده کلید مدل آفلاین رونویسی',
           value: preferences.aiEnabled
               ? nexProviderName(l10n, preferences.aiProvider.provider)
               : l10n.intelligenceOff,
@@ -580,7 +582,8 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.chat_bubble_outline,
           title: l10n.assistant,
           enabled: preferences.aiEnabled,
-          keywords: 'chat tone answer length stay in my notes دستیار گفتگو لحن حافظه معرفی کوتاه memory introduction',
+          keywords:
+              'chat tone answer length stay in my notes دستیار گفتگو لحن حافظه معرفی کوتاه memory introduction',
           value: l10n.assistantSubtitle,
           onTap: () => Navigator.push(
             context,
@@ -649,7 +652,8 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.cloud_upload_outlined,
           title: l10n.disclosuresTitle,
-          keywords: 'privacy sent provider log disclosure data left device حریم خصوصی ارسال فرستاده خارج شد',
+          keywords:
+              'privacy sent provider log disclosure data left device حریم خصوصی ارسال فرستاده خارج شد',
           value: l10n.disclosuresRow,
           onTap: () => Navigator.push(
             context,
@@ -661,7 +665,8 @@ class SettingsSheet extends StatelessWidget {
         _Row(
           icon: Icons.speed_outlined,
           title: l10n.metricsTitle,
-          keywords: 'speed performance metrics measure startup reliability crash سرعت کارایی اندازه‌گیری پایداری',
+          keywords:
+              'speed performance metrics measure startup reliability crash سرعت کارایی اندازه‌گیری پایداری',
           value: preferences.metricsEnabled
               ? l10n.metricsRowOn
               : l10n.metricsRowOff,

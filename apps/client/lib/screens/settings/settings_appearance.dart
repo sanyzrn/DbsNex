@@ -290,6 +290,24 @@ class _AdvancedAppearanceScreen extends StatelessWidget {
             NexSpacing.lg + nexBottomInset(context),
           ),
           children: [
+            _SettingsCard(
+              children: [
+                _Row(
+                  key: const ValueKey('appearance-motion'),
+                  icon: Icons.animation,
+                  title: AppLocalizations.of(context).motionAppearanceTitle,
+                  value: AppLocalizations.of(context).motionAppearanceSubtitle,
+                  onTap: () => Navigator.push(
+                    context,
+                    NexPageRoute<void>(
+                      builder: (_) =>
+                          MotionAppearanceScreen(preferences: preferences),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: NexSpacing.md),
             _CardAppearancePanel(preferences: preferences),
             if (NexAppIcons.supported) ...[
               const SizedBox(height: NexSpacing.md),

@@ -8406,16 +8406,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smoothnessLabScrimHint => 'Independent of blur. Default: 45%';
 
   @override
-  String get smoothnessLabEffects => 'Effects';
+  String get motionAppearanceTitle => 'Motion & effects';
+
+  @override
+  String get motionAppearanceSubtitle =>
+      'Adjust how note cards open and close, their speed and background effects.';
+
+  @override
+  String get smoothnessLabEffects => 'Background effects';
 
   @override
   String get smoothnessLabBlurEngine => 'Blur engine';
 
   @override
-  String get smoothnessLabLiveBlurHint => 'Live blur on each frame.';
+  String get smoothnessLabLiveBlurHint =>
+      'Blurs the live background on each frame; may be heavier on slower devices.';
 
   @override
-  String get smoothnessLabOptimizedBlurHint => 'Reuse a pre-blurred image.';
+  String get smoothnessLabOptimizedBlurHint =>
+      'Reuses a blurred image to reduce rendering work.';
 
   @override
   String get smoothnessLabOptimizedBlur => 'Optimized';
@@ -8433,7 +8442,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smoothnessLabInstantBlur => 'Instant';
 
   @override
-  String get smoothnessLabTiming => 'Timing';
+  String get smoothnessLabTiming => 'Card opening and closing';
 
   @override
   String get smoothnessLabDetailLoading => 'Detail loading';
@@ -8455,7 +8464,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'Local developer experiments for note-detail motion, scrolling and page transitions. Changes apply immediately and can be reset independently.';
+      'Developer tools for testing detail rendering, scrolling and page transitions.';
 
   @override
   String get smoothnessLabDepthTitle => 'Background depth effect';
@@ -8472,10 +8481,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Blur the visible area above the panel';
 
   @override
-  String get smoothnessLabOpenDuration => 'Open duration';
+  String get smoothnessLabOpenDuration => 'Opening duration';
 
   @override
-  String get smoothnessLabCloseDuration => 'Close duration';
+  String get smoothnessLabCloseDuration => 'Closing duration';
 
   @override
   String smoothnessLabDurationMs(String ms) {
@@ -8488,10 +8497,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get smoothnessLabCurveTitle => 'Animation curve';
+  String get smoothnessLabCurveTitle => 'Animation style';
 
   @override
-  String get smoothnessLabCurveCurrent => 'Current';
+  String get smoothnessLabCurveCurrent => 'Default';
 
   @override
   String get smoothnessLabCurveFasterStart => 'Faster start';
@@ -8501,15 +8510,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothnessLabCurveCurrentDesc =>
-      'Current curve (easeOutCubic) for open, system decelerate for close.';
+      'A balanced motion that slows naturally at the end.';
 
   @override
   String get smoothnessLabCurveFasterStartDesc =>
-      'Emphasized decelerate: quicker launch right after tapping a card.';
+      'The card starts moving faster as soon as you tap it.';
 
   @override
   String get smoothnessLabCurveSofterEndDesc =>
-      'easeOutQuint: longer, gentler settling near the end of the motion.';
+      'The card settles more gently near the end.';
 
   @override
   String get smoothnessLabLoadTitle => 'Detail loading';

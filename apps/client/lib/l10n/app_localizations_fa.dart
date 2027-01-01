@@ -8283,16 +8283,25 @@ class AppLocalizationsFa extends AppLocalizations {
   String get smoothnessLabScrimHint => 'مستقل از بلور؛ پیش‌فرض: ۴۵٪';
 
   @override
-  String get smoothnessLabEffects => 'افکت‌ها';
+  String get motionAppearanceTitle => 'حرکت و افکت‌ها';
+
+  @override
+  String get motionAppearanceSubtitle =>
+      'نحوه و سرعت باز و بسته‌شدن کارت‌ها و افکت‌های پس‌زمینه را تنظیم کنید.';
+
+  @override
+  String get smoothnessLabEffects => 'افکت‌های پس‌زمینه';
 
   @override
   String get smoothnessLabBlurEngine => 'نوع بلور';
 
   @override
-  String get smoothnessLabLiveBlurHint => 'تاری واقعی در هر فریم.';
+  String get smoothnessLabLiveBlurHint =>
+      'پس‌زمینه را در هر فریم محو می‌کند؛ ممکن است روی دستگاه‌های ضعیف سنگین‌تر باشد.';
 
   @override
-  String get smoothnessLabOptimizedBlurHint => 'استفاده از تصویر ازقبل‌تارشده.';
+  String get smoothnessLabOptimizedBlurHint =>
+      'برای کاهش فشار پردازش، از تصویر محوشده استفاده می‌کند.';
 
   @override
   String get smoothnessLabOptimizedBlur => 'بهینه';
@@ -8310,7 +8319,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get smoothnessLabInstantBlur => 'فوری';
 
   @override
-  String get smoothnessLabTiming => 'زمان‌بندی';
+  String get smoothnessLabTiming => 'باز و بسته‌شدن کارت‌ها';
 
   @override
   String get smoothnessLabDetailLoading => 'بارگذاری جزئیات';
@@ -8332,7 +8341,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabInfo =>
-      'ابزارهای آزمایشی محلی برای حرکت پنل جزئیات، اسکرول و انتقال صفحات. تغییرات فوراً اعمال می‌شوند و هر بخش جداگانه قابل بازنشانی است.';
+      'ابزارهای توسعه برای آزمایش نمایش جزئیات، اسکرول و انتقال صفحات.';
 
   @override
   String get smoothnessLabDepthTitle => 'افکت عمق صفحهٔ زیرین';
@@ -8348,10 +8357,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get smoothnessLabBlurSubtitle => 'محوکردن بخش قابل‌مشاهدهٔ بالای پنل';
 
   @override
-  String get smoothnessLabOpenDuration => 'مدت بازشدن';
+  String get smoothnessLabOpenDuration => 'مدت بازشدن کارت';
 
   @override
-  String get smoothnessLabCloseDuration => 'مدت بسته‌شدن';
+  String get smoothnessLabCloseDuration => 'مدت بسته‌شدن کارت';
 
   @override
   String smoothnessLabDurationMs(String ms) {
@@ -8364,10 +8373,10 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get smoothnessLabCurveTitle => 'منحنی انیمیشن';
+  String get smoothnessLabCurveTitle => 'نحوه حرکت کارت';
 
   @override
-  String get smoothnessLabCurveCurrent => 'فعلی';
+  String get smoothnessLabCurveCurrent => 'پیش‌فرض';
 
   @override
   String get smoothnessLabCurveFasterStart => 'سریع‌تر در شروع';
@@ -8377,15 +8386,15 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get smoothnessLabCurveCurrentDesc =>
-      'منحنی فعلی (easeOutCubic) برای بازشدن و منحنی پیش‌فرض برای بسته‌شدن.';
+      'حرکت متعادل که در انتها به‌آرامی متوقف می‌شود.';
 
   @override
   String get smoothnessLabCurveFasterStartDesc =>
-      'شروع سریع‌تر: حرکت تندتر بلافاصله پس از لمس کارت.';
+      'کارت بلافاصله پس از لمس، سریع‌تر شروع به حرکت می‌کند.';
 
   @override
   String get smoothnessLabCurveSofterEndDesc =>
-      'پایان نرم‌تر: توقف تدریجی‌تر و آرام‌تر در انتهای حرکت.';
+      'کارت در انتهای حرکت نرم‌تر و آرام‌تر متوقف می‌شود.';
 
   @override
   String get smoothnessLabLoadTitle => 'بارگذاری جزئیات';
