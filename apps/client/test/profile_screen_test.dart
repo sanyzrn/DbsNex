@@ -144,6 +144,8 @@ void main() {
 
     testWidgets('the header shows the name while it is typed', (tester) async {
       await show(tester);
+      final save = find.byKey(const ValueKey('profile-save'));
+      expect(save, findsNothing);
       expect(
         find.descendant(
           of: find.byType(ProfileHeader),
@@ -162,6 +164,27 @@ void main() {
       );
       // No picture: the initials stand in for one.
       expect(find.text('S‌R'), findsOneWidget);
+      expect(save, findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '');
+      await tester.pumpAndSettle();
+      expect(save, findsNothing);
+    });
+
+    testWidgets('a birthday-only change exposes Save', (tester) async {
+      await harness.preferences.setProfileBirthday(DateTime(1995, 5, 3));
+      await show(tester);
+      final save = find.byKey(const ValueKey('profile-save'));
+      expect(save, findsNothing);
+      final clear = find.descendant(
+        of: find.byKey(const ValueKey('profile-birthday')),
+        matching: find.byIcon(Icons.close),
+      );
+      await tester.ensureVisible(clear);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(save, findsOneWidget);
+      expect(find.byType(ProfileBirthdayBadge), findsNothing);
+      expect(harness.preferences.profileBirthday, DateTime(1995, 5, 3));
     });
 
     testWidgets('gallery photo is framed before replacing the local avatar', (

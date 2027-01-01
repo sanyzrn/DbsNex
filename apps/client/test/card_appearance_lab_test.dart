@@ -146,6 +146,16 @@ void main() {
         find.text(locale == 'fa' ? 'پیشرفته' : 'Advanced'),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('card-appearance-panel')), findsNothing);
+      final options = find.byKey(const ValueKey('appearance-card-options'));
+      await tester.ensureVisible(options);
+      await tester.pumpAndSettle();
+      await tester.tap(options);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('card-appearance-panel')),
+        findsOneWidget,
+      );
       final scroll = find.byType(Scrollable).last;
       Future<void> tap(String id) async {
         final finder = find.byKey(ValueKey(id));

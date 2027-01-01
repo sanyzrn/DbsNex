@@ -308,7 +308,23 @@ class _AdvancedAppearanceScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: NexSpacing.md),
-            _CardAppearancePanel(preferences: preferences),
+            _SettingsCard(
+              children: [
+                _Row(
+                  key: const ValueKey('appearance-card-options'),
+                  icon: Icons.style_outlined,
+                  title: AppLocalizations.of(context).cardLabTitle,
+                  value: AppLocalizations.of(context).cardLabDescription,
+                  onTap: () => Navigator.push(
+                    context,
+                    NexPageRoute<void>(
+                      builder: (_) =>
+                          _CardAppearanceScreen(preferences: preferences),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             if (NexAppIcons.supported) ...[
               const SizedBox(height: NexSpacing.md),
               _SettingsCard(
