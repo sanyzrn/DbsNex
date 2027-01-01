@@ -69,7 +69,6 @@ class _HomeLandscapePreviewState extends State<HomeLandscapePreview> {
                     child: Builder(
                       builder: (context) {
                         final ink = _LandscapeInk.of(context);
-                        final scheme = Theme.of(context).colorScheme;
                         return Column(
                           children: [
                             SizedBox(
@@ -79,7 +78,7 @@ class _HomeLandscapePreviewState extends State<HomeLandscapePreview> {
                                 child: Padding(
                                   padding: const EdgeInsetsDirectional.only(
                                     start: NexSpacing.md,
-                                    end: NexSpacing.sm,
+                                    end: NexSpacing.md,
                                   ),
                                   child: Row(
                                     children: [
@@ -97,20 +96,6 @@ class _HomeLandscapePreviewState extends State<HomeLandscapePreview> {
                                             onClear: () {},
                                             landscapeInk: ink.colors?.toolbar,
                                             landscapeAmount: ink.amount,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: NexSpacing.md),
-                                      SizedBox.square(
-                                        dimension: nexMinTapTarget,
-                                        child: Center(
-                                          child: ProfileAvatar(
-                                            photo: null,
-                                            name: '',
-                                            size: 40,
-                                            ring: ink.profileRing(
-                                              scheme.surface,
-                                            ),
                                           ),
                                         ),
                                       ),

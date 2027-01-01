@@ -129,7 +129,6 @@ import '../desktop/desktop_note_card.dart';
 import 'home_layout_sheet.dart';
 import 'home_layout_menu.dart';
 import 'modules_screen.dart';
-import 'profile_screen.dart';
 import 'profile/profile_header.dart';
 import '../platform/profile_photo.dart';
 import 'camera_sheet.dart';

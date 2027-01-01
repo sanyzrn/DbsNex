@@ -57,14 +57,11 @@ extension _TimelineHomeChrome on TimelineScreenState {
               availableWidth:
                   MediaQuery.sizeOf(context).width -
                   2 * NexSpacing.md -
-                  (_searching
-                      ? 0
-                      : nexMinTapTarget +
-                            NexSpacing.sm +
-                            (widget.preferences.appLockEnabled &&
-                                    widget.onLock != null
-                                ? nexMinTapTarget
-                                : 0)),
+                  (!_searching &&
+                          widget.preferences.appLockEnabled &&
+                          widget.onLock != null
+                      ? nexMinTapTarget
+                      : 0),
               onTap: _scrollToTop,
               searching: _searching,
               search: !searchInBar
@@ -163,77 +160,68 @@ extension _TimelineHomeChrome on TimelineScreenState {
               unawaited(_pickFilters());
             },
           ),
-        if (!_searching)
-          if (desktop)
-            IconButton(
-              tooltip: l10n.layoutTitle,
-              icon: Icon(
-                Icons.dashboard_customize_outlined,
-                shadows: ink.shadows,
-              ),
-              onPressed: _selecting ? null : () => unawaited(_openHomeLayout()),
-            )
-          else
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: NexSpacing.sm),
-              child: _profileMenu(l10n, ink),
+        if (!_searching && desktop)
+          IconButton(
+            tooltip: l10n.layoutTitle,
+            icon: Icon(
+              Icons.dashboard_customize_outlined,
+              shadows: ink.shadows,
             ),
+            onPressed: _selecting ? null : () => unawaited(_openHomeLayout()),
+          ),
       ],
     );
   }
 
-  Widget _profileMenu(AppLocalizations l10n, _LandscapeInk ink) {
+  Widget _profileMenu(AppLocalizations l10n) {
     final prefs = widget.preferences;
-    return NexTapGuarded(
-      controller: _guard,
-      child: NexPopupMenuButton<HomeMenuAction>(
+    return Builder(
+      builder: (context) => NexDockAction(
         key: _profileAnchor,
+        icon: Icons.person_outline,
         tooltip: l10n.homeProfileMenu,
-        enabled: !_selecting,
-        revealBelow: true,
-        borderRadius: BorderRadius.circular(NexRadius.pill),
-        onOpened: _tick,
-        onSelected: (action) => unawaited(_openHomeMenuAction(action)),
-        itemBuilder: (context) => [
-          nexMenuItem(
-            value: HomeMenuAction.profile,
-            icon: Icons.person_outline,
-            label: l10n.profileTitle,
+        badge: _updateDot(l10n),
+        face: ProfileAvatar(
+          photo: resolveProfilePhoto(
+            widget.services.mediaDir,
+            prefs.profilePhotoPath,
           ),
-          homeMenuDivider(),
-          nexMenuItem(
-            value: HomeMenuAction.vault,
-            icon: Icons.lock_outline,
-            label: l10n.toolsTitle,
-          ),
-          homeMenuDivider(),
-          nexMenuItem(
-            value: HomeMenuAction.layout,
-            icon: Icons.dashboard_customize_outlined,
-            label: l10n.homeMenuLayout,
-          ),
-          homeMenuDivider(),
-          NexMenuControls<HomeMenuAction>(
-            height: HomeLayoutShortcuts.height,
-            child: HomeLayoutShortcuts(preferences: prefs),
-          ),
-        ],
-        child: SizedBox.square(
-          dimension: nexMinTapTarget,
-          child: Center(
-            child: ExcludeSemantics(
-              child: ProfileAvatar(
-                photo: resolveProfilePhoto(
-                  widget.services.mediaDir,
-                  prefs.profilePhotoPath,
-                ),
-                name: prefs.displayName?.trim() ?? '',
-                size: 40,
-                ring: ink.profileRing(Theme.of(context).colorScheme.surface),
-              ),
-            ),
+          name: prefs.displayName?.trim() ?? '',
+          size: 40,
+          ring: BorderSide(
+            color: Theme.of(context).colorScheme.surface,
+            width: 1.5,
           ),
         ),
+        onPressed: () async {
+          if (_claimedByOverlay()) return;
+          _tick();
+          final action = await nexShowMenuAbove<HomeMenuAction>(
+            context: context,
+            items: [
+              nexMenuItem(
+                value: HomeMenuAction.settings,
+                icon: Icons.settings_outlined,
+                label: l10n.settings,
+              ),
+              homeMenuDivider(),
+              nexMenuItem(
+                value: HomeMenuAction.vault,
+                icon: Icons.lock_outline,
+                label: l10n.toolsTitle,
+              ),
+              homeMenuDivider(),
+              nexMenuItem(
+                value: HomeMenuAction.layout,
+                icon: Icons.dashboard_customize_outlined,
+                label: l10n.homeMenuLayout,
+              ),
+            ],
+          );
+          if (action != null && mounted) {
+            await _openHomeMenuAction(action);
+          }
+        },
       ),
     );
   }
@@ -245,10 +233,6 @@ extension _TimelineHomeChrome on TimelineScreenState {
     var measureSmoothness = false;
     NexMotionDiagnostic? measureMotion;
     final page = switch (action) {
-      HomeMenuAction.profile => ProfileScreen(
-        services: widget.services,
-        preferences: widget.preferences,
-      ),
       HomeMenuAction.vault => ToolsScreen(preferences: widget.preferences),
       HomeMenuAction.settings => SettingsSheet(
         services: widget.services,
@@ -293,18 +277,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
   }
 
   List<Widget> _settingsAndLibrary(AppLocalizations l10n) => [
-    NexDockAction(
-      icon: Icons.settings_outlined,
-      tooltip: l10n.settings,
-      badge: _updateDot(l10n),
-      onPressed: () {
-        if (_claimedByOverlay()) {
-          return;
-        }
-        _tick();
-        unawaited(_openHomeMenuAction(HomeMenuAction.settings));
-      },
-    ),
+    _searching ? const SizedBox.shrink() : _profileMenu(l10n),
     NexDockAction(
       key: _libraryAnchor,
       icon: Icons.inventory_2_outlined,
