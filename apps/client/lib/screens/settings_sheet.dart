@@ -53,6 +53,7 @@ import '../platform/theme_presets.dart';
 import 'backup_screen.dart';
 import 'text_sync_screen.dart';
 import 'guide_screen.dart';
+import 'home_control_center_settings.dart';
 import 'assistant_screen.dart';
 import 'brief_screen.dart';
 import 'disclosures_screen.dart';
@@ -222,7 +223,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.palette_outlined,
           title: l10n.theme,
           keywords:
-              'dark light mode accent colour color palette text size font card size density compact advanced app icon ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون پیشرفته',
+              'dark light mode accent colour color palette text size font card size density compact advanced app icon ${l10n.homeMenuLayout} ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون پیشرفته',
           value: nexThemePresetLabel(context, preferences.effectiveThemePreset),
           onTap: () => Navigator.push(
             context,

@@ -232,6 +232,23 @@ class _ThemeScreen extends StatelessWidget {
               _SettingsCard(
                 children: [
                   _Row(
+                    key: const ValueKey('appearance-control-center'),
+                    icon: Icons.dashboard_customize_outlined,
+                    title: l10n.homeMenuLayout,
+                    onTap: () => Navigator.push(
+                      context,
+                      NexPageRoute<void>(
+                        builder: (_) =>
+                            HomeControlCenterSettings(preferences: preferences),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: NexSpacing.md),
+              _SettingsCard(
+                children: [
+                  _Row(
                     key: const ValueKey('appearance-advanced'),
                     icon: Icons.tune,
                     title: nexLabel(context, 'Advanced', 'پیشرفته'),

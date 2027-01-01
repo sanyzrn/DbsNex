@@ -312,10 +312,26 @@ class AppLocalizationsFa extends AppLocalizations {
   String get captureHint => 'چی تو ذهنته؟';
 
   @override
-  String get homeMenuLayout => 'چیدمان صفحه';
+  String get homeMenuLayout => 'کنترل‌سنتر';
 
   @override
-  String get layoutTitle => 'چیدمان خانه';
+  String get layoutTitle => 'کنترل‌سنتر';
+
+  @override
+  String get controlCenterDisplay => 'نمایش و اندازه کارت';
+
+  @override
+  String get controlCenterSections => 'بخش‌های خانه';
+
+  @override
+  String get controlCenterCustomizeHint => 'کنترل‌ها را مرتب یا پنهان کنید.';
+
+  @override
+  String get controlCenterReset => 'بازگردانی پیش‌فرض';
+
+  @override
+  String get controlCenterEmpty =>
+      'کنترلی نمایش داده نمی‌شود. از تنظیمات ظاهر، کنترل‌سنتر را شخصی‌سازی کنید.';
 
   @override
   String get layoutSubtitle => 'چه چیزهایی بالای یادداشت‌ها دیده شوند.';

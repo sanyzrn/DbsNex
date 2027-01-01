@@ -315,10 +315,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureHint => 'What\'s on your mind?';
 
   @override
-  String get homeMenuLayout => 'Screen layout';
+  String get homeMenuLayout => 'Control Center';
 
   @override
-  String get layoutTitle => 'Home layout';
+  String get layoutTitle => 'Control Center';
+
+  @override
+  String get controlCenterDisplay => 'Display and card size';
+
+  @override
+  String get controlCenterSections => 'Home sections';
+
+  @override
+  String get controlCenterCustomizeHint =>
+      'Drag to reorder controls or hide the ones you do not use.';
+
+  @override
+  String get controlCenterReset => 'Reset to default';
+
+  @override
+  String get controlCenterEmpty =>
+      'No controls shown. Customize Control Center in Appearance settings.';
 
   @override
   String get layoutSubtitle => 'What sits above your notes.';

@@ -555,14 +555,44 @@ abstract class AppLocalizations {
   /// No description provided for @homeMenuLayout.
   ///
   /// In en, this message translates to:
-  /// **'Screen layout'**
+  /// **'Control Center'**
   String get homeMenuLayout;
 
   /// No description provided for @layoutTitle.
   ///
   /// In en, this message translates to:
-  /// **'Home layout'**
+  /// **'Control Center'**
   String get layoutTitle;
+
+  /// No description provided for @controlCenterDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display and card size'**
+  String get controlCenterDisplay;
+
+  /// No description provided for @controlCenterSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Home sections'**
+  String get controlCenterSections;
+
+  /// No description provided for @controlCenterCustomizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder controls or hide the ones you do not use.'**
+  String get controlCenterCustomizeHint;
+
+  /// No description provided for @controlCenterReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get controlCenterReset;
+
+  /// No description provided for @controlCenterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No controls shown. Customize Control Center in Appearance settings.'**
+  String get controlCenterEmpty;
 
   /// No description provided for @layoutSubtitle.
   ///
