@@ -7,6 +7,10 @@ void _smoothnessSettings() {
       expect(defaults.isDefault, isTrue);
       expect(defaults.depthEnabled, isFalse);
       expect(defaults.depthBlurEnabled, isTrue);
+      expect(defaults.liveDepthBlur, isFalse);
+      expect(defaults.gradualDepthBlur, isTrue);
+      expect(defaults.depthBlurSigma, 2.5);
+      expect(defaults.scrimPercent, 36);
       expect(defaults.openDurationMs, 260);
       expect(defaults.closeDurationMs, 180);
       expect(defaults.curve, NexSmoothnessCurve.current);
@@ -27,6 +31,10 @@ void _smoothnessSettings() {
       expect(prefs.smoothnessLab.depthEnabled, isFalse);
       await prefs.setSmoothnessDepthEnabled(true);
       await prefs.setSmoothnessDepthBlurEnabled(false);
+      await prefs.setSmoothnessLiveDepthBlur(true);
+      await prefs.setSmoothnessGradualDepthBlur(false);
+      await prefs.setSmoothnessDepthBlurSigma(4.0);
+      await prefs.setSmoothnessScrimPercent(20);
       await prefs.setSmoothnessOpenDurationMs(170);
       await prefs.setSmoothnessCloseDurationMs(410);
       await prefs.setSmoothnessCurve(NexSmoothnessCurve.softerEnd);
@@ -47,16 +55,87 @@ void _smoothnessSettings() {
       expect(lab.isDefault, isFalse);
       expect(lab.depthEnabled, isTrue);
       expect(lab.depthBlurEnabled, isFalse);
+      expect(lab.liveDepthBlur, isTrue);
+      expect(lab.gradualDepthBlur, isFalse);
+      expect(lab.depthBlurSigma, 4.0);
+      expect(lab.scrimPercent, 20);
+      final otherCase = lab.copyWith(
+        depthEnabled: false,
+        depthBlurEnabled: true,
+      );
+      expect(otherCase.liveDepthBlur, isTrue);
+      expect(otherCase.gradualDepthBlur, isFalse);
+      expect(otherCase.depthBlurSigma, 4.0);
+      expect(otherCase.scrimPercent, 20);
       expect(lab.openDurationMs, 170);
       expect(lab.closeDurationMs, 410);
       expect(lab.curve, NexSmoothnessCurve.softerEnd);
       expect(lab.loadMode, NexDetailLoadMode.deferredHeavy);
 
+      await reloaded.setSmoothnessDepthBlurSigma(100);
+      expect(reloaded.smoothnessLab.depthBlurSigma, 8.0);
+      await reloaded.setSmoothnessDepthBlurSigma(double.nan);
+      expect(reloaded.smoothnessLab.depthBlurSigma, 2.5);
+      await reloaded.setSmoothnessScrimPercent(100);
+      expect(reloaded.smoothnessLab.scrimPercent, 60);
       await reloaded.resetSmoothnessLab();
       expect(reloaded.smoothnessLab.isDefault, isTrue);
       expect(reloaded.smoothnessLab.openDurationMs, 260);
       expect(reloaded.smoothnessLab.closeDurationMs, 180);
     });
+  });
+
+  testWidgets('blur mode, strength and transition are independent', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create(name: 'blur_controls_');
+    addTearDown(h.dispose);
+    tester.view.physicalSize = const Size(400, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SmoothnessLabScreen(preferences: h.preferences),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('smoothness-blur-engine')),
+        matching: find.text('Live'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.liveDepthBlur, isTrue);
+    final slider = find.byKey(const ValueKey('smoothness-blur-sigma-slider'));
+    tester.widget<Slider>(slider).onChanged!(4);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('smoothness-blur-transition')),
+        matching: find.text('Instant'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.depthBlurSigma, 4.0);
+    expect(h.preferences.smoothnessLab.gradualDepthBlur, isFalse);
+    await tester.tap(find.byKey(const ValueKey('smoothness-blur-switch')));
+    await tester.pumpAndSettle();
+    expect(slider, findsNothing);
+    final scrimSlider = find.byKey(const ValueKey('smoothness-scrim-slider'));
+    expect(scrimSlider, findsOneWidget);
+    tester.widget<Slider>(scrimSlider).onChanged!(20);
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.scrimPercent, 20);
+    expect(h.preferences.smoothnessLab.liveDepthBlur, isTrue);
+    expect(h.preferences.smoothnessLab.depthBlurSigma, 4.0);
+    await h.preferences.resetSmoothnessLab();
+    await tester.pumpAndSettle();
+    expect(h.preferences.smoothnessLab.isDefault, isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   group('Settings UI (EN & FA)', () {
@@ -157,9 +236,20 @@ void _smoothnessSettings() {
         final closeSlider = find.byKey(
           const ValueKey('smoothness-close-duration-slider'),
         );
-        await tester.ensureVisible(openSlider);
+        await tester.scrollUntilVisible(
+          openSlider,
+          200,
+          scrollable: listScroll,
+        );
         await tester.pumpAndSettle();
         tester.widget<Slider>(openSlider).onChanged!(180);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          closeSlider,
+          200,
+          scrollable: listScroll,
+        );
+        await tester.pumpAndSettle();
         tester.widget<Slider>(closeSlider).onChanged!(390);
         await tester.pumpAndSettle();
         expect(harness.preferences.smoothnessLab.openDurationMs, 180);

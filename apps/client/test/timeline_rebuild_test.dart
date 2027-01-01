@@ -1876,20 +1876,29 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AssistantSettingsBody), findsOneWidget);
-      // The settings are organised around the user, voice, and reach rather
-      // than a flat run of unrelated controls.
-      expect(find.text('About you'), findsOneWidget);
-      final list = find.descendant(
-        of: find.byType(AssistantSettingsBody),
-        matching: find.byType(ListView),
+      expect(find.text('Personalization'), findsOneWidget);
+      final scrollable = find
+          .descendant(
+            of: find.byType(AssistantSettingsBody),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Response style'),
+        150,
+        scrollable: scrollable,
       );
-      await tester.drag(list, const Offset(0, -650));
+      await tester.tap(find.text('Response style'));
       await tester.pumpAndSettle();
-      expect(find.text('How it talks'), findsOneWidget);
       expect(find.text('Romantic'), findsOneWidget);
-      await tester.drag(list, const Offset(0, -900));
+      await tester.tap(find.text('Romantic'));
       await tester.pumpAndSettle();
-      expect(find.text('What it can see'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Access'),
+        150,
+        scrollable: scrollable,
+      );
+      expect(find.text('Access'), findsOneWidget);
     });
   });
 }

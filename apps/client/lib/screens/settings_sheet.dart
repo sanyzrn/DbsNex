@@ -18,6 +18,7 @@ import 'landscape/catalog.dart';
 import 'landscape/screen.dart' show LandscapeBetaBadge;
 import '../app_version.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/nex_capsule_slider.dart';
 import '../widgets/ai_capability_status.dart';
 import '../widgets/capture_flick.dart';
 import '../widgets/choice_cards.dart';
@@ -54,7 +55,6 @@ import 'text_sync_screen.dart';
 import 'guide_screen.dart';
 import 'assistant_screen.dart';
 import 'brief_screen.dart';
-import 'memory_screen.dart';
 import 'disclosures_screen.dart';
 import 'metrics_screen.dart';
 import 'modules_screen.dart';
@@ -222,7 +222,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.palette_outlined,
           title: l10n.theme,
           keywords:
-              'dark light mode accent colour color palette text size font card size density compact app icon ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون',
+              'dark light mode accent colour color palette text size font card size density compact advanced app icon ${l10n.cardLabTitle} ${l10n.cardLabBorder} ${l10n.cardLabGradient} ${l10n.cardLabIntensity} ${l10n.cardLabRadius} تم تیره روشن رنگ تأکیدی پالت اندازه متن اندازه کارت فشرده آیکون پیشرفته',
           value: nexThemePresetLabel(context, preferences.effectiveThemePreset),
           onTap: () => Navigator.push(
             context,
@@ -580,7 +580,7 @@ class SettingsSheet extends StatelessWidget {
           icon: Icons.chat_bubble_outline,
           title: l10n.assistant,
           enabled: preferences.aiEnabled,
-          keywords: 'chat tone answer length stay in my notes دستیار گفتگو لحن',
+          keywords: 'chat tone answer length stay in my notes دستیار گفتگو لحن حافظه معرفی کوتاه memory introduction',
           value: l10n.assistantSubtitle,
           onTap: () => Navigator.push(
             context,
@@ -607,20 +607,6 @@ class SettingsSheet extends StatelessWidget {
             context,
             NexPageRoute<void>(
               builder: (_) => BriefScreen(preferences: preferences),
-            ),
-          ),
-        ),
-        _Row(
-          key: const ValueKey('intelligence-memory-row'),
-          icon: Icons.psychology_outlined,
-          title: l10n.memoryTitle,
-          keywords: 'memory introduction about me حافظه معرفی کوتاه',
-          value: l10n.memorySubtitle,
-          enabled: preferences.aiEnabled,
-          onTap: () => Navigator.push(
-            context,
-            NexPageRoute<void>(
-              builder: (_) => MemoryScreen(preferences: preferences),
             ),
           ),
         ),

@@ -273,6 +273,25 @@ void main() {
         ModalRoute.of(tester.element(sheet))!.barrierColor,
         Colors.transparent,
       );
+      final outline = find.byKey(const ValueKey('nex-picked-sheet-outline'));
+      expect(outline, findsOneWidget);
+      final edge =
+          (tester.widget<DecoratedBox>(outline).decoration as ShapeDecoration)
+                  .shape
+              as RoundedRectangleBorder;
+      final outlineContext = tester.element(outline);
+      final scheme = Theme.of(outlineContext).colorScheme;
+      expect(
+        edge.side,
+        nexNoteCardEdge(
+          scheme,
+          scheme.primary,
+          NexCardAppearance.of(outlineContext),
+          picked: true,
+          highContrast: MediaQuery.highContrastOf(outlineContext),
+          ground: scheme.surfaceContainerLowest,
+        ),
+      );
       expect(p.accentSeed, '#1976D2');
       expect(p.accentSeed, isNot(accent));
       expect(p.uiScale, scale);

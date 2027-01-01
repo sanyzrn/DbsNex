@@ -378,14 +378,14 @@ class AppLocalizationsFa extends AppLocalizations {
   String get assistantVoiceGroup => 'چطور حرف بزند';
 
   @override
-  String get assistantReachGroup => 'چه چیزی را می‌بیند';
+  String get assistantReachGroup => 'دسترسی‌ها';
 
   @override
   String get assistantAboutYouNote =>
-      'این نام همراه درخواست‌های دستیار ارسال می‌شود تا شما را با آن صدا کند. نام جداگانهٔ پروفایل روی همین دستگاه می‌ماند. معرفی کوتاه را می‌توانید جداگانه در هوش مصنوعی ← حافظه فعال کنید.';
+      'این نام برای خطاب‌کردن شما همراه درخواست دستیار ارسال می‌شود؛ نام پروفایل روی دستگاه می‌ماند.';
 
   @override
-  String get assistantAboutYouGroup => 'دربارهٔ شما';
+  String get assistantAboutYouGroup => 'شخصی‌سازی';
 
   @override
   String get assistantProfileIntro =>
@@ -8250,6 +8250,51 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get captureShowInTimeline => 'نمایش';
+
+  @override
+  String get smoothnessLabBlurStrength => 'شدت بلور';
+
+  @override
+  String get smoothnessLabScrimStrength => 'تیرگی پس‌زمینه';
+
+  @override
+  String get smoothnessLabScrimHint => 'مستقل از بلور؛ پیش‌فرض: ۳۶٪';
+
+  @override
+  String get smoothnessLabEffects => 'افکت‌ها';
+
+  @override
+  String get smoothnessLabBlurEngine => 'نوع بلور';
+
+  @override
+  String get smoothnessLabLiveBlurHint => 'تاری واقعی در هر فریم.';
+
+  @override
+  String get smoothnessLabOptimizedBlurHint => 'استفاده از تصویر ازقبل‌تارشده.';
+
+  @override
+  String get smoothnessLabOptimizedBlur => 'بهینه';
+
+  @override
+  String get smoothnessLabLiveBlur => 'زنده';
+
+  @override
+  String get smoothnessLabBlurTransition => 'نحوه اعمال بلور';
+
+  @override
+  String get smoothnessLabGradualBlur => 'تدریجی';
+
+  @override
+  String get smoothnessLabInstantBlur => 'فوری';
+
+  @override
+  String get smoothnessLabTiming => 'زمان‌بندی';
+
+  @override
+  String get smoothnessLabDetailLoading => 'بارگذاری جزئیات';
+
+  @override
+  String get smoothnessLabMeasurements => 'اندازه‌گیری‌ها';
 
   @override
   String get smoothnessLabTitle => 'آزمایشگاه توسعه';

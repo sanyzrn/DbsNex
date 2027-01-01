@@ -11,6 +11,15 @@ import '../tokens/nex_tokens.dart';
 
 part 'nex_note_depth_layer.dart';
 
+/// Shared bounds for both experiments; the shipping value is unchanged.
+const nexDefaultDepthBlurSigma = 2.5;
+const nexMinDepthBlurSigma = 0.5;
+const nexMaxDepthBlurSigma = 8.0;
+
+double nexNormalizeDepthBlurSigma(double value) => value.isFinite
+    ? value.clamp(nexMinDepthBlurSigma, nexMaxDepthBlurSigma).toDouble()
+    : nexDefaultDepthBlurSigma;
+
 /// The already blurred Home texture, sampled outside a receding frame.
 /// It is owned by the depth surface, never recaptured by the edge painter.
 typedef NexDepthEdgeBlur = ({
@@ -58,9 +67,6 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   /// Below this sigma the blur layer is left out of the frame entirely.
   static const _visibleBlurSigma = 0.1;
 
-  /// Full settled blur radius in logical pixels.
-  static const _maxBlurSigma = 2.5;
-
   /// At sigma 2.5 logical px, a 1.0x logical snapshot preserves >40 dB PSNR
   /// against native-DPR live BackdropFilter while cutting pixel count by ~7.6x
   /// on 2.75x displays (~1.3 MiB vs ~9.6 MiB) and blurring once instead of on
@@ -81,6 +87,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   GlobalKey? _opaqueContent;
   Size _cover = Size.zero;
   bool _blurEnabled = true;
+  bool _liveBlur = false;
+  bool _gradualBlur = true;
+  double _blurSigma = nexDefaultDepthBlurSigma;
   Color? _localScrim;
   bool _depthEnabled = true;
   Curve _openCurve = NexMotion.curve;
@@ -208,6 +217,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       _refreshScheduled = false;
       if (!mounted ||
           !_blurEnabled ||
+          _liveBlur ||
           _lowMemory ||
           _driver.isDismissed ||
           _driver.status == AnimationStatus.reverse ||
@@ -245,10 +255,11 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
   }
 
   /// Captures the source surface once at [_maxBlurPixelRatio] and pre-blurs it
-  /// at [_maxBlurSigma]. Subsequent open, settle, drag, cancel, and close
+  /// at [_blurSigma]. Subsequent open, settle, drag, cancel, and close
   /// frames composite this texture directly without per-frame BackdropFilter
   /// readbacks or blur shaders.
   bool _captureBlurredSnapshot(double pixelRatio, Object themeKey) {
+    if (!_blurEnabled || _liveBlur) return false;
     final boundary = _boundary();
     if (boundary == null || !boundary.hasSize || boundary.size.isEmpty) {
       return false;
@@ -268,7 +279,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
       if (width <= 0 || height <= 0) {
         return false;
       }
-      final sigma = _maxBlurSigma * pixelRatio;
+      final sigma = _blurSigma * pixelRatio;
       final extend =
           _depthEnabled &&
           widget.edgeSnapshotPainter != null &&
@@ -377,6 +388,9 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
     GlobalKey? opaqueContent,
     Color? localScrim,
     bool blur = true,
+    bool liveBlur = false,
+    bool gradualBlur = true,
+    double blurSigma = nexDefaultDepthBlurSigma,
     bool depth = true,
     Curve curve = NexMotion.curve,
     Curve? reverseCurve,
@@ -399,7 +413,15 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         _cover = measureCover?.call() ?? Size.zero;
         _opaqueContent = opaqueContent;
         _localScrim = localScrim;
+        final normalizedSigma = nexNormalizeDepthBlurSigma(blurSigma);
+        final blurChanged =
+            _liveBlur != liveBlur ||
+            _gradualBlur != gradualBlur ||
+            _blurSigma != normalizedSigma;
         _blurEnabled = blur;
+        _liveBlur = liveBlur;
+        _gradualBlur = gradualBlur;
+        _blurSigma = normalizedSigma;
         _depthEnabled = depth;
         _openCurve = curve;
         _reverseCurve = reverseCurve;
@@ -411,6 +433,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         if (!identical(_driver.parent, animation)) {
           _disposeBlurredImage();
         } else if (!blur ||
+            liveBlur ||
+            blurChanged ||
             MediaQuery.disableAnimationsOf(context) ||
             MediaQuery.highContrastOf(context)) {
           _disposeBlurredImage();
@@ -529,7 +553,8 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         // the background is still exposed, when blur has the most work to do.
         final lift = _openCurve.transform(progress);
         final focus = NexMotion.moveCurve.transform(progress);
-        final sigma = _maxBlurSigma * focus;
+        final blurFocus = _gradualBlur ? focus : (progress > 0 ? 1.0 : 0.0);
+        final sigma = _blurSigma * blurFocus;
         final retreat = _depthEnabled ? lift : 0.0;
         final scale = 1 - .035 * retreat;
         const offset = (NexSpacing.xs + NexSpacing.sm) / 2;
@@ -537,6 +562,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
         final blur =
             _blurEnabled && sigma >= _visibleBlurSigma && !highContrast;
         if (_blurEnabled &&
+            !_liveBlur &&
             !highContrast &&
             !disableAnimations &&
             !_lowMemory) {
@@ -614,6 +640,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                       pixelRatio: _capturedPixelRatio,
                       pad: _capturedPad,
                       animation: _driver,
+                      gradual: _gradualBlur,
                     ),
                     child: const SizedBox.expand(),
                   ),
@@ -665,7 +692,7 @@ class NexNoteDepthSurfaceState extends State<NexNoteDepthSurface>
                       ? (
                           shader: _blurredEdgeShader!,
                           logicalSize: capturedSize,
-                          opacity: focus,
+                          opacity: blurFocus,
                         )
                       : null,
                 ),

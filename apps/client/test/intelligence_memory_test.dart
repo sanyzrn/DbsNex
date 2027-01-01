@@ -160,11 +160,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(IntelligenceScreen), findsNothing);
         final memory = find.byKey(const ValueKey('intelligence-memory-row'));
-        await tester.ensureVisible(memory);
-        await tester.pumpAndSettle();
-        final l10n = AppLocalizations.of(tester.element(memory));
-        // A Recap style can have the same text as the Assistant row title.
-        // Match only the ListTile title, not its subtitle.
+        expect(memory, findsNothing);
+        final l10n = AppLocalizations.of(tester.element(glance));
         ListTile row(String title) => tester.widget<ListTile>(
           find.byWidgetPredicate(
             (widget) =>
@@ -173,23 +170,38 @@ void main() {
                 (widget.title as Text).data == title,
           ),
         );
-        for (final title in [l10n.assistant, l10n.memoryTitle]) {
-          expect(row(title).enabled, isFalse);
-          expect(row(title).onTap, isNull);
-        }
+        expect(row(l10n.assistant).enabled, isFalse);
+        expect(row(l10n.assistant).onTap, isNull);
         // Recap can generate a local report without an AI provider.
         expect(row(l10n.briefTitle).enabled, isTrue);
         expect(row(l10n.briefTitle).onTap, isNotNull);
         await h.preferences.setAiEnabled(true);
         await tester.pumpAndSettle();
-        for (final title in [
-          l10n.assistant,
-          l10n.briefTitle,
-          l10n.memoryTitle,
-        ]) {
+        for (final title in [l10n.assistant, l10n.briefTitle]) {
           expect(row(title).enabled, isTrue);
           expect(row(title).onTap, isNotNull);
         }
+        expect(memory, findsNothing);
+        final assistant = find.byWidgetPredicate(
+          (widget) =>
+              widget is ListTile &&
+              widget.title is Text &&
+              (widget.title as Text).data == l10n.assistant,
+        );
+        await tester.ensureVisible(assistant);
+        await tester.tap(assistant);
+        await tester.pumpAndSettle();
+        final shortcut = find.byKey(const ValueKey('assistant-memory-row'));
+        await tester.ensureVisible(shortcut);
+        await tester.tap(shortcut);
+        await tester.pumpAndSettle();
+        expect(find.byType(MemoryScreen), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(MemoryScreen), findsNothing);
+        expect(shortcut, findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
         final openSettings = find.text(l10n.intelligenceOpen);
         await tester.ensureVisible(openSettings);
         await tester.tap(openSettings);

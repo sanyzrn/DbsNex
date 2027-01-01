@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AssistantSettingsBody), findsOneWidget);
-    expect(find.text('How it talks'), findsOneWidget);
+    expect(find.text('Personalization'), findsOneWidget);
     // Nothing behind it was replaced: the conversation this is judged against
     // is the whole reason the panel exists.
     expect(find.text('open'), findsOneWidget);
@@ -108,5 +108,37 @@ void main() {
     await show();
     expect(find.text('Check what I said before sending'), findsOneWidget);
     expect(preferences.aiVoiceReview, isFalse);
+  });
+  testWidgets('compact choices preserve tone, length and creativity', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: AssistantSettingsBody(preferences: preferences)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(AssistantSettingsBody)),
+    );
+    await tester.tap(find.text(l10n.assistantResponseStyle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.assistantStyleCustom));
+    await tester.pumpAndSettle();
+    expect(preferences.aiResponseStyle, AiResponseStyle.custom);
+    await tester.tap(find.text(l10n.assistantLengthFull));
+    await tester.pumpAndSettle();
+    expect(preferences.aiAnswerLength, AiAnswerLength.full);
+    final slider = find.byKey(const ValueKey('assistant-creativity-slider'));
+    tester.widget<Slider>(slider).onChanged!(2);
+    await tester.pumpAndSettle();
+    expect(preferences.aiCreativity, AiCreativity.inventive);
+    expect(tester.takeException(), isNull);
   });
 }

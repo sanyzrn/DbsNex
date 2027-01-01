@@ -117,6 +117,53 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('saved live blur mode reaches the real detail route', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 880);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = await NexTestHarness.create(name: 'live_blur_route_');
+      addTearDown(h.dispose);
+      await h.preferences.setSmoothnessDepthEnabled(false);
+      await h.preferences.setSmoothnessDepthBlurEnabled(true);
+      await h.preferences.setSmoothnessLiveDepthBlur(true);
+      await h.preferences.setSmoothnessGradualDepthBlur(false);
+      await h.preferences.setSmoothnessDepthBlurSigma(4.0);
+      await h.preferences.setSmoothnessScrimPercent(40);
+      await h.services.captureText('Live blur route');
+      await h.services.refreshTimeline();
+      await tester.pumpWidget(h.app());
+      await boundedSettle(tester);
+      await tester.tap(find.byType(NoteCard).first);
+      await boundedSettle(tester);
+      expect(tester.widget(blur), isA<BackdropFilter>());
+      expect(sourceScale(tester), 1.0);
+      expect(
+        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
+            .barrierColor
+            ?.a,
+        closeTo(.4, .005),
+      );
+      Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
+      await boundedSettle(tester);
+      expect(blur, findsNothing);
+      await h.preferences.setSmoothnessDepthBlurEnabled(false);
+      await h.preferences.setSmoothnessScrimPercent(0);
+      await tester.tap(find.byType(NoteCard).first);
+      await boundedSettle(tester);
+      expect(blur, findsNothing);
+      expect(
+        ModalRoute.of(tester.element(find.byType(NoteDetailSheet)))!
+            .barrierColor
+            ?.a,
+        0.0,
+      );
+      Navigator.of(tester.element(find.byType(NoteDetailSheet))).pop();
+      await boundedSettle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
       'custom open/close durations apply to detail sheet but not regular sheets',
       (tester) async {

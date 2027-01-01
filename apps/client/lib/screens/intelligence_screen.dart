@@ -13,6 +13,7 @@ import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
 import '../widgets/ai_capability_status.dart';
 import '../widgets/nex_banner.dart';
+import '../widgets/settings_group.dart';
 import 'ai_provider_screen.dart';
 import 'local_model_screen.dart';
 import '../widgets/nex_dialog.dart';
@@ -221,22 +222,9 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
         reason: reason(AiCapability.embeddings),
         set: (v) => capabilities.copyWith(semanticSearch: v),
       ),
-      _Ability(
-        icon: const Icon(Icons.hub_outlined),
-        title: l10n.relatedNotes,
-        subtitle: nexRelatedNotesAvailable
-            ? l10n.relatedNotesSubtitle
-            : l10n.relatedNotesPaused,
-        value: nexRelatedNotesAvailable && capabilities.relatedNotes,
-        supported: nexRelatedNotesAvailable && embeds,
-        reason: reason(AiCapability.embeddings),
-        paused: !nexRelatedNotesAvailable,
-        set: (v) => capabilities.copyWith(relatedNotes: v),
-      ),
     ];
     final working = abilities.where((a) => a.supported && a.value).length;
-    // A paused ability is not one that could be working.
-    final counted = abilities.where((a) => !a.paused).length;
+    final counted = abilities.length;
     final persian = l10n.localeName == 'fa';
     String digits(int n) => nexDigits('$n', persian: persian);
     return Scaffold(
@@ -376,32 +364,26 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
                 ),
               ),
               const SizedBox(height: NexSpacing.lg),
-              _Heading(l10n.intelligenceAbilities),
-              // What it does, as tiles to switch with one tap: six abilities
-              // read faster as a grid than as six rows of switches, and the
-              // ones this provider cannot do sit greyed in their place.
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = NexSpacing.sm;
-                  final width = (constraints.maxWidth - gap) / 2;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final ability in abilities)
-                        SizedBox(
-                          width: width,
-                          child: _AbilityTile(
-                            ability: ability,
-                            onChanged: (value) =>
-                                unawaited(_setCapabilities(ability.set(value))),
-                          ),
-                        ),
-                    ],
-                  );
-                },
+              NexSettingsGroup(
+                title: l10n.intelligenceAbilities,
+                children: [
+                  for (final ability in abilities)
+                    NexSwitchTile(
+                      secondary: ability.icon,
+                      title: Text(ability.title),
+                      subtitle: Text(
+                        ability.supported || ability.reason.isEmpty
+                            ? ability.subtitle
+                            : ability.reason,
+                      ),
+                      value: ability.supported && ability.value,
+                      onChanged: ability.supported
+                          ? (value) =>
+                                unawaited(_setCapabilities(ability.set(value)))
+                          : null,
+                    ),
+                ],
               ),
-              const SizedBox(height: NexSpacing.lg),
               _Panel(
                 child: Padding(
                   padding: const EdgeInsets.all(NexSpacing.md),
@@ -462,27 +444,6 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
       ),
     );
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      NexSpacing.sm,
-      0,
-      NexSpacing.sm,
-      NexSpacing.sm,
-    ),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.labelLarge
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
 }
 
 /// A group of settings on a rounded card, as every settings page draws them.
@@ -615,7 +576,6 @@ class _Ability {
     required this.supported,
     required this.set,
     this.reason = '',
-    this.paused = false,
   });
 
   final Widget icon;
@@ -626,119 +586,5 @@ class _Ability {
 
   /// Why it is greyed, when it is: in this provider's or this model's terms.
   final String reason;
-  final bool paused;
   final AiCapabilities Function(bool value) set;
-}
-
-/// One ability as a tile: lit in the accent when on, outlined when off, and
-/// greyed with the reason when the chosen provider cannot do it.
-///
-/// Disabled rather than hidden: a switch that vanishes when you change
-/// provider leaves you wondering whether you imagined it. Disabled says "this
-/// exists, your provider cannot do it".
-class _AbilityTile extends StatelessWidget {
-  const _AbilityTile({required this.ability, required this.onChanged});
-
-  final _Ability ability;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final on = ability.supported && ability.value;
-    return Semantics(
-      toggled: on,
-      enabled: ability.supported,
-      label: ability.title,
-      excludeSemantics: true,
-      child: Opacity(
-        opacity: ability.supported ? 1 : 0.55,
-        child: AnimatedContainer(
-          duration: NexMotion.standard,
-          curve: NexMotion.curve,
-          decoration: BoxDecoration(
-            color: on
-                ? scheme.primary.withValues(alpha: 0.08)
-                : scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(NexRadius.lg),
-            border: Border.all(
-              color: on ? scheme.primary : scheme.outlineVariant,
-              width: on ? 1.5 : 1,
-            ),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(NexRadius.lg),
-              onTap: ability.supported
-                  ? () {
-                      nexTick();
-                      onChanged(!ability.value);
-                    }
-                  : null,
-              child: Padding(
-                padding: const EdgeInsets.all(NexSpacing.sm + 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: on
-                                ? scheme.primary
-                                : scheme.surfaceContainerHigh,
-                          ),
-                          child: IconTheme(
-                            data: IconThemeData(
-                              size: 18,
-                              color: on
-                                  ? scheme.onPrimary
-                                  : scheme.onSurfaceVariant,
-                            ),
-                            child: Center(child: ability.icon),
-                          ),
-                        ),
-                        const Spacer(),
-                        Icon(
-                          on ? Icons.toggle_on : Icons.toggle_off_outlined,
-                          size: 30,
-                          color: on ? scheme.primary : scheme.outline,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: NexSpacing.sm),
-                    Text(
-                      ability.title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      ability.supported ||
-                              ability.paused ||
-                              ability.reason.isEmpty
-                          ? ability.subtitle
-                          : ability.reason,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

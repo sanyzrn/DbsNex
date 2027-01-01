@@ -9,6 +9,7 @@ class _BlurredBackdropPainter extends CustomPainter {
     required this.pixelRatio,
     required this.pad,
     required this.animation,
+    required this.gradual,
   }) : super(repaint: animation);
 
   final ui.Image image;
@@ -16,6 +17,7 @@ class _BlurredBackdropPainter extends CustomPainter {
   final double pixelRatio;
   final int pad;
   final Animation<double> animation;
+  final bool gradual;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -31,7 +33,9 @@ class _BlurredBackdropPainter extends CustomPainter {
     // The 1.0x blurred texture is always upscaled on HiDPI displays; bilinear
     // filtering avoids generating an unused GPU mipmap pyramid on Frame 2.
     final paint = Paint()..filterQuality = FilterQuality.low;
-    final opacity = NexMotion.moveCurve.transform(animation.value);
+    final opacity = gradual
+        ? NexMotion.moveCurve.transform(animation.value)
+        : (animation.value > 0 ? 1.0 : 0.0);
     if (opacity < 1.0) {
       paint.color = Color.fromRGBO(255, 255, 255, opacity.clamp(0.0, 1.0));
     }
@@ -49,7 +53,8 @@ class _BlurredBackdropPainter extends CustomPainter {
       old.logicalSize != logicalSize ||
       old.pixelRatio != pixelRatio ||
       old.pad != pad ||
-      old.animation != animation;
+      old.animation != animation ||
+      old.gradual != gradual;
 }
 
 /// Nested boundaries (e.g. a card or app bar) can repaint independently.

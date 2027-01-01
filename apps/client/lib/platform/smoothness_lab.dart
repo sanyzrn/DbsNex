@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
+import 'package:nex_ui/widgets/nex_note_depth.dart';
 
 import 'nex_preferences.dart';
 
@@ -49,6 +50,10 @@ class NexSmoothnessLabConfig {
   const NexSmoothnessLabConfig({
     this.depthEnabled = defaultDepthEnabled,
     this.depthBlurEnabled = true,
+    this.liveDepthBlur = false,
+    this.gradualDepthBlur = true,
+    this.depthBlurSigma = nexDefaultDepthBlurSigma,
+    this.scrimPercent = defaultScrimPercent,
     this.openDurationMs = defaultOpenDurationMs,
     this.closeDurationMs = defaultCloseDurationMs,
     this.curve = NexSmoothnessCurve.current,
@@ -56,6 +61,8 @@ class NexSmoothnessLabConfig {
   });
 
   static const defaultDepthEnabled = false;
+  static const defaultScrimPercent = 36;
+  static const maxScrimPercent = 60;
   static const int defaultOpenDurationMs = 260;
   static const int defaultCloseDurationMs = 180;
   static const int minDurationMs = 150;
@@ -64,6 +71,10 @@ class NexSmoothnessLabConfig {
 
   final bool depthEnabled;
   final bool depthBlurEnabled;
+  final bool liveDepthBlur;
+  final bool gradualDepthBlur;
+  final double depthBlurSigma;
+  final int scrimPercent;
   final int openDurationMs;
   final int closeDurationMs;
   final NexSmoothnessCurve curve;
@@ -72,12 +83,23 @@ class NexSmoothnessLabConfig {
   bool get isDefault =>
       depthEnabled == defaultDepthEnabled &&
       depthBlurEnabled &&
+      !liveDepthBlur &&
+      gradualDepthBlur &&
+      depthBlurSigma == nexDefaultDepthBlurSigma &&
+      scrimPercent == defaultScrimPercent &&
       openDurationMs == defaultOpenDurationMs &&
       closeDurationMs == defaultCloseDurationMs &&
       curve == NexSmoothnessCurve.current &&
       loadMode == NexDetailLoadMode.immediate;
 
   bool get effectiveDepthBlur => depthBlurEnabled;
+
+  static const defaultBlurSigma = nexDefaultDepthBlurSigma;
+  static const minBlurSigma = nexMinDepthBlurSigma;
+  static const maxBlurSigma = nexMaxDepthBlurSigma;
+
+  static double normalizeBlurSigma(double value) =>
+      nexNormalizeDepthBlurSigma(value);
 
   Curve get openCurve => switch (curve) {
     NexSmoothnessCurve.current => NexMotion.curve,
@@ -103,6 +125,10 @@ class NexSmoothnessLabConfig {
   NexSmoothnessLabConfig copyWith({
     bool? depthEnabled,
     bool? depthBlurEnabled,
+    bool? liveDepthBlur,
+    bool? gradualDepthBlur,
+    double? depthBlurSigma,
+    int? scrimPercent,
     int? openDurationMs,
     int? closeDurationMs,
     NexSmoothnessCurve? curve,
@@ -110,6 +136,10 @@ class NexSmoothnessLabConfig {
   }) => NexSmoothnessLabConfig(
     depthEnabled: depthEnabled ?? this.depthEnabled,
     depthBlurEnabled: depthBlurEnabled ?? this.depthBlurEnabled,
+    liveDepthBlur: liveDepthBlur ?? this.liveDepthBlur,
+    gradualDepthBlur: gradualDepthBlur ?? this.gradualDepthBlur,
+    depthBlurSigma: depthBlurSigma ?? this.depthBlurSigma,
+    scrimPercent: scrimPercent ?? this.scrimPercent,
     openDurationMs: openDurationMs ?? this.openDurationMs,
     closeDurationMs: closeDurationMs ?? this.closeDurationMs,
     curve: curve ?? this.curve,
@@ -122,6 +152,10 @@ class NexSmoothnessLabConfig {
       other is NexSmoothnessLabConfig &&
           other.depthEnabled == depthEnabled &&
           other.depthBlurEnabled == depthBlurEnabled &&
+          other.liveDepthBlur == liveDepthBlur &&
+          other.gradualDepthBlur == gradualDepthBlur &&
+          other.depthBlurSigma == depthBlurSigma &&
+          other.scrimPercent == scrimPercent &&
           other.openDurationMs == openDurationMs &&
           other.closeDurationMs == closeDurationMs &&
           other.curve == curve &&
@@ -131,6 +165,10 @@ class NexSmoothnessLabConfig {
   int get hashCode => Object.hash(
     depthEnabled,
     depthBlurEnabled,
+    liveDepthBlur,
+    gradualDepthBlur,
+    depthBlurSigma,
+    scrimPercent,
     openDurationMs,
     closeDurationMs,
     curve,

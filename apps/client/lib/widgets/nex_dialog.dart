@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/smoothness_lab.dart';
 import 'dismiss_on_overscroll.dart';
 import 'route_probe.dart';
+import 'nex_sheet_outline.dart';
 
 export 'package:nex_ui/widgets/nex_note_depth.dart';
 
@@ -181,6 +182,7 @@ Future<T?> nexShowPanel<T>({
   required WidgetBuilder builder,
   bool dismissible = true,
   bool swipeToClose = false,
+  bool pickedOutline = false,
 }) => nexShowDialog<T>(
   context: context,
   barrierDismissible: dismissible || swipeToClose,
@@ -204,18 +206,22 @@ Future<T?> nexShowPanel<T>({
                 minWidth: width,
                 maxWidth: width,
               ),
-              child: NexGlassSurface(
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(NexRadius.lg),
-                ),
-                fallbackColor: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerLowest,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [Flexible(child: Builder(builder: builder))],
+              child: NexSheetOutline(
+                enabled: pickedOutline,
+                panel: true,
+                child: NexGlassSurface(
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(NexRadius.lg),
+                  ),
+                  fallbackColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerLowest,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [Flexible(child: Builder(builder: builder))],
+                    ),
                   ),
                 ),
               ),
@@ -265,6 +271,7 @@ Future<T?> nexShowSheet<T>({
   bool swipeToClose = false,
   bool swipeFromContent = true,
   bool contentHandlesDrag = false,
+  bool pickedOutline = false,
 }) => _nexShowSheet<T>(
   context: context,
   builder: builder,
@@ -273,6 +280,7 @@ Future<T?> nexShowSheet<T>({
   swipeToClose: swipeToClose,
   swipeFromContent: swipeFromContent,
   contentHandlesDrag: contentHandlesDrag,
+  pickedOutline: pickedOutline,
 );
 
 Future<T?> _nexShowSheet<T>({
@@ -283,6 +291,7 @@ Future<T?> _nexShowSheet<T>({
   bool swipeToClose = false,
   bool swipeFromContent = true,
   bool contentHandlesDrag = false,
+  bool pickedOutline = false,
   AnimationStyle? animationStyle,
 }) => NexDesktopScope.isDesktop(context)
     ? nexShowPanel<T>(
@@ -290,6 +299,7 @@ Future<T?> _nexShowSheet<T>({
         builder: builder,
         dismissible: dismissible,
         swipeToClose: swipeToClose,
+        pickedOutline: pickedOutline,
       )
     : showModalBottomSheet<T>(
         context: context,
@@ -359,9 +369,12 @@ Future<T?> _nexShowSheet<T>({
               ),
             ),
           );
-          final framed = guarded
-              ? _SwipeToClose(fromContent: swipeFromContent, child: sheet)
+          final outlined = pickedOutline
+              ? NexSheetOutline(child: sheet)
               : sheet;
+          final framed = guarded
+              ? _SwipeToClose(fromContent: swipeFromContent, child: outlined)
+              : outlined;
           // A modal sheet does not make room for the keyboard by itself: its fields
           // sat under it and could not be reached. Lift the sheet by the keyboard's
           // height, once, here — and tell what is inside the keyboard is already
@@ -398,11 +411,15 @@ Future<T?> nexShowNoteDepthSheet<T>({
   _depthSheetRequests++;
   final lab = config ?? NexSmoothnessLabScope.of(context);
   final behind =
-      (!lab.depthEnabled && !lab.depthBlurEnabled) ||
+      (!lab.depthEnabled && !lab.depthBlurEnabled && !localScrim) ||
           NexDesktopScope.isDesktop(context)
       ? null
       : source ?? NexNoteDepthSurfaceState.maybeOf(context);
-  const navy = Color(0x5C051730);
+  final percent = lab.scrimPercent.clamp(
+    0,
+    NexSmoothnessLabConfig.maxScrimPercent,
+  );
+  final navy = const Color(0xFF051730).withAlpha((percent * 255 / 100).round());
   final tone = HSLColor.fromColor(navy);
   final accent = HSLColor.fromColor(Theme.of(context).colorScheme.primary);
   final scrim = customAccent
@@ -430,11 +447,7 @@ Future<T?> nexShowNoteDepthSheet<T>({
 
   return _nexShowSheet<T>(
     context: context,
-    barrierColor: localScrim
-        ? Colors.transparent
-        : behind == null && config == null
-        ? null
-        : scrim,
+    barrierColor: localScrim && behind != null ? Colors.transparent : scrim,
     animationStyle: lab.sheetAnimationStyle,
     builder: (sheetContext) {
       final child = builder(sheetContext);
@@ -453,6 +466,9 @@ Future<T?> nexShowNoteDepthSheet<T>({
             opaqueContent: opaque ? content : null,
             localScrim: localScrim ? scrim : null,
             blur: lab.effectiveDepthBlur,
+            liveBlur: lab.liveDepthBlur,
+            gradualBlur: lab.gradualDepthBlur,
+            blurSigma: lab.depthBlurSigma,
             depth: lab.depthEnabled,
             curve: lab.openCurve,
             reverseCurve: lab.reverseCurve,

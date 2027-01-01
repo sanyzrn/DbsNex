@@ -393,7 +393,8 @@ void main() {
       expect(find.text(l10n.intelligenceAbilities), findsOneWidget);
       // Photo reading, summaries and tags; speech and search have nothing
       // behind them at Anthropic, and the paused ability is not counted.
-      final total = nexRelatedNotesAvailable ? 6 : 5;
+      const total = 5;
+      expect(find.text(l10n.relatedNotes), findsNothing);
       expect(
         find.text(
           l10n.intelligenceAbilitiesOn('۳', nexDigits('$total', persian: true)),

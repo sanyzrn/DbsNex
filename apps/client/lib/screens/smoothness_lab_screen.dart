@@ -8,6 +8,8 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
 import '../widgets/nex_banner.dart';
+import '../widgets/settings_group.dart';
+import '../widgets/nex_capsule_slider.dart';
 import 'smoothness_lab_display.dart';
 
 /// Hidden developer diagnostic for testing note detail transitions.
@@ -34,28 +36,83 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
     return l10n.smoothnessLabDurationMs(value);
   }
 
-  Widget _card(BuildContext context, List<Widget> children) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NexSpacing.sm),
-      child: NexSurface(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(NexRadius.lg),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  indent: NexSpacing.md,
-                  endIndent: NexSpacing.md,
-                  color: theme.colorScheme.outlineVariant,
-                ),
-              children[i],
-            ],
-          ],
+  Widget _card(String title, List<Widget> children) =>
+      NexSettingsGroup(title: title, children: children);
+
+  SliderThemeData _effectSliderTheme(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SliderTheme.of(context).copyWith(
+      trackHeight: NexSpacing.sm,
+      trackShape: const NexCapsuleTrack(ramp: true),
+      activeTrackColor: scheme.primary,
+      inactiveTrackColor: Color.alphaBlend(
+        scheme.primary.withValues(alpha: .12),
+        scheme.surfaceContainerHighest,
+      ),
+      thumbColor: Colors.white,
+      thumbShape: NexCapsuleThumb(
+        outline: Color.lerp(Colors.white, scheme.outline, .36)!,
+        grip: nexReadableOn(scheme.onSurfaceVariant, Colors.white, ratio: 3),
+        shadow: scheme.shadow.withValues(alpha: .14),
+      ),
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+    );
+  }
+
+  Widget _blurStrength(BuildContext context, NexSmoothnessLabConfig lab) {
+    final prefs = widget.preferences;
+    final l10n = AppLocalizations.of(context);
+    final persian = Localizations.localeOf(context).languageCode == 'fa';
+    String formatted(double value) =>
+        nexDigits(value.toStringAsFixed(1), persian: persian);
+    final label = l10n.smoothnessLabBlurStrength;
+    return NexSettingsField(
+      icon: Icons.tune,
+      label: '$label · ${formatted(lab.depthBlurSigma)}',
+      note: l10n.smoothnessLabDefaultValue(formatted(2.5)),
+      child: SliderTheme(
+        data: _effectSliderTheme(context),
+        child: Slider(
+          key: const ValueKey('smoothness-blur-sigma-slider'),
+          min: NexSmoothnessLabConfig.minBlurSigma,
+          max: NexSmoothnessLabConfig.maxBlurSigma,
+          divisions:
+              ((NexSmoothnessLabConfig.maxBlurSigma -
+                          NexSmoothnessLabConfig.minBlurSigma) *
+                      2)
+                  .round(),
+          value: lab.depthBlurSigma,
+          label: formatted(lab.depthBlurSigma),
+          semanticFormatterCallback: formatted,
+          onChanged: (value) =>
+              unawaited(prefs.setSmoothnessDepthBlurSigma(value)),
+        ),
+      ),
+    );
+  }
+
+  Widget _scrimStrength(BuildContext context, NexSmoothnessLabConfig lab) {
+    final l10n = AppLocalizations.of(context);
+    final persian = Localizations.localeOf(context).languageCode == 'fa';
+    String formatted(double value) =>
+        nexDigits('${value.round()}', persian: persian) + (persian ? '٪' : '%');
+    final label = l10n.smoothnessLabScrimStrength;
+    return NexSettingsField(
+      icon: Icons.brightness_4_outlined,
+      label: '$label · ${formatted(lab.scrimPercent.toDouble())}',
+      note: l10n.smoothnessLabScrimHint,
+      child: SliderTheme(
+        data: _effectSliderTheme(context),
+        child: Slider(
+          key: const ValueKey('smoothness-scrim-slider'),
+          max: NexSmoothnessLabConfig.maxScrimPercent.toDouble(),
+          divisions: NexSmoothnessLabConfig.maxScrimPercent,
+          value: lab.scrimPercent.toDouble(),
+          label: formatted(lab.scrimPercent.toDouble()),
+          semanticFormatterCallback: formatted,
+          onChanged: (value) => unawaited(
+            widget.preferences.setSmoothnessScrimPercent(value.round()),
+          ),
         ),
       ),
     );
@@ -234,7 +291,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ],
                   ),
                 ),
-                _card(context, [
+                _card(l10n.smoothnessLabEffects, [
                   NexSwitchTile(
                     key: const ValueKey('smoothness-depth-switch'),
                     secondary: const Icon(Icons.layers_outlined),
@@ -253,8 +310,50 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     onChanged: (value) =>
                         unawaited(prefs.setSmoothnessDepthBlurEnabled(value)),
                   ),
+                  if (lab.depthBlurEnabled) ...[
+                    NexSettingsField(
+                      icon: Icons.blur_on_outlined,
+                      label: l10n.smoothnessLabBlurEngine,
+                      note: lab.liveDepthBlur
+                          ? l10n.smoothnessLabLiveBlurHint
+                          : l10n.smoothnessLabOptimizedBlurHint,
+                      child: NexSettingsChoices<bool>(
+                        key: const ValueKey('smoothness-blur-engine'),
+                        selected: lab.liveDepthBlur,
+                        onSelected: (value) =>
+                            unawaited(prefs.setSmoothnessLiveDepthBlur(value)),
+                        options: [
+                          NexSettingOption(
+                            false,
+                            l10n.smoothnessLabOptimizedBlur,
+                          ),
+                          NexSettingOption(true, l10n.smoothnessLabLiveBlur),
+                        ],
+                      ),
+                    ),
+                    _blurStrength(context, lab),
+                    NexSettingsField(
+                      icon: Icons.timelapse_outlined,
+                      label: l10n.smoothnessLabBlurTransition,
+                      child: NexSettingsChoices<bool>(
+                        key: const ValueKey('smoothness-blur-transition'),
+                        selected: lab.gradualDepthBlur,
+                        onSelected: (value) => unawaited(
+                          prefs.setSmoothnessGradualDepthBlur(value),
+                        ),
+                        options: [
+                          NexSettingOption(true, l10n.smoothnessLabGradualBlur),
+                          NexSettingOption(
+                            false,
+                            l10n.smoothnessLabInstantBlur,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  _scrimStrength(context, lab),
                 ]),
-                _card(context, [
+                _card(l10n.smoothnessLabTiming, [
                   _durationSlider(
                     context,
                     l10n,
@@ -279,8 +378,6 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     onChanged: (ms) =>
                         unawaited(prefs.setSmoothnessCloseDurationMs(ms)),
                   ),
-                ]),
-                _card(context, [
                   Padding(
                     padding: const EdgeInsets.all(NexSpacing.md),
                     child: Column(
@@ -292,6 +389,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                         ),
                         const SizedBox(height: NexSpacing.sm),
                         NexChoiceCards<NexSmoothnessCurve>(
+                          compact: true,
                           selected: lab.curve,
                           onSelected: (curve) =>
                               unawaited(prefs.setSmoothnessCurve(curve)),
@@ -339,7 +437,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ),
                   ),
                 ]),
-                _card(context, [
+                _card(l10n.smoothnessLabDetailLoading, [
                   Padding(
                     padding: const EdgeInsets.all(NexSpacing.md),
                     child: Column(
@@ -351,6 +449,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                         ),
                         const SizedBox(height: NexSpacing.sm),
                         NexChoiceCards<NexDetailLoadMode>(
+                          compact: true,
                           selected: lab.loadMode,
                           onSelected: (mode) =>
                               unawaited(prefs.setSmoothnessLoadMode(mode)),
@@ -389,6 +488,16 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ),
                   ),
                 ]),
+                if (widget.onMeasure != null || widget.onMeasureMotion != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: NexSpacing.sm),
+                    child: Text(
+                      l10n.smoothnessLabMeasurements,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 if (widget.onMeasure != null) ...[
                   FilledButton.icon(
                     key: const ValueKey('smoothness-measure'),

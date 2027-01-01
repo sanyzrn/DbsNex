@@ -381,14 +381,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantVoiceGroup => 'How it talks';
 
   @override
-  String get assistantReachGroup => 'What it can see';
+  String get assistantReachGroup => 'Access';
 
   @override
   String get assistantAboutYouNote =>
-      'This name is sent with assistant requests so it can address you. Your separate profile name stays on this device. A short introduction can be enabled separately in Intelligence → Memory.';
+      'This name is sent with assistant requests. Your separate profile name stays on this device.';
 
   @override
-  String get assistantAboutYouGroup => 'About you';
+  String get assistantAboutYouGroup => 'Personalization';
 
   @override
   String get assistantProfileIntro =>
@@ -8372,6 +8372,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureShowInTimeline => 'Show';
+
+  @override
+  String get smoothnessLabBlurStrength => 'Blur strength';
+
+  @override
+  String get smoothnessLabScrimStrength => 'Background dimming';
+
+  @override
+  String get smoothnessLabScrimHint => 'Independent of blur. Default: 36%';
+
+  @override
+  String get smoothnessLabEffects => 'Effects';
+
+  @override
+  String get smoothnessLabBlurEngine => 'Blur engine';
+
+  @override
+  String get smoothnessLabLiveBlurHint => 'Live blur on each frame.';
+
+  @override
+  String get smoothnessLabOptimizedBlurHint => 'Reuse a pre-blurred image.';
+
+  @override
+  String get smoothnessLabOptimizedBlur => 'Optimized';
+
+  @override
+  String get smoothnessLabLiveBlur => 'Live';
+
+  @override
+  String get smoothnessLabBlurTransition => 'Blur transition';
+
+  @override
+  String get smoothnessLabGradualBlur => 'Gradual';
+
+  @override
+  String get smoothnessLabInstantBlur => 'Instant';
+
+  @override
+  String get smoothnessLabTiming => 'Timing';
+
+  @override
+  String get smoothnessLabDetailLoading => 'Detail loading';
+
+  @override
+  String get smoothnessLabMeasurements => 'Measurements';
 
   @override
   String get smoothnessLabTitle => 'Developer Lab';

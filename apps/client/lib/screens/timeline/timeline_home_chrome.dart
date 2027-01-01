@@ -398,6 +398,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
       // Layout and theme changes are live previews of the Home behind this
       // sheet. Keep that surface un-dimmed for this sheet alone.
       barrierColor: Colors.transparent,
+      pickedOutline: true,
       builder: (_) => HomeLayoutSheet(preferences: widget.preferences),
     );
   }

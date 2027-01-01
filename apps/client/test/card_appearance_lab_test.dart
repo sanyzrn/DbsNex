@@ -130,6 +130,22 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
+      final advanced = find.byKey(const ValueKey('appearance-advanced'));
+      await tester.scrollUntilVisible(
+        advanced,
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('card-appearance-panel')), findsNothing);
+      expect(find.byKey(const ValueKey('appearance-app-icon')), findsNothing);
+      await tester.ensureVisible(advanced);
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(locale == 'fa' ? 'پیشرفته' : 'Advanced'),
+        findsOneWidget,
+      );
       final scroll = find.byType(Scrollable).last;
       Future<void> tap(String id) async {
         final finder = find.byKey(ValueKey(id));
