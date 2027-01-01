@@ -8,7 +8,6 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../widgets/choice_cards.dart';
 import '../widgets/nex_banner.dart';
-import '../widgets/feature_label.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/nex_capsule_slider.dart';
 import 'smoothness_lab_display.dart';
@@ -62,14 +61,15 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
 
   Widget _blurStrength(BuildContext context, NexSmoothnessLabConfig lab) {
     final prefs = widget.preferences;
+    final l10n = AppLocalizations.of(context);
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     String formatted(double value) =>
         nexDigits(value.toStringAsFixed(1), persian: persian);
-    final label = nexLabel(context, 'Blur strength', 'شدت بلور');
+    final label = l10n.smoothnessLabBlurStrength;
     return NexSettingsField(
       icon: Icons.tune,
       label: '$label · ${formatted(lab.depthBlurSigma)}',
-      note: nexLabel(context, 'Default: 2.5', 'پیش‌فرض: ۲٫۵'),
+      note: l10n.smoothnessLabDefaultValue(formatted(2.5)),
       child: SliderTheme(
         data: _effectSliderTheme(context),
         child: Slider(
@@ -92,18 +92,15 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
   }
 
   Widget _scrimStrength(BuildContext context, NexSmoothnessLabConfig lab) {
+    final l10n = AppLocalizations.of(context);
     final persian = Localizations.localeOf(context).languageCode == 'fa';
     String formatted(double value) =>
         nexDigits('${value.round()}', persian: persian) + (persian ? '٪' : '%');
-    final label = nexLabel(context, 'Background dimming', 'تیرگی پس‌زمینه');
+    final label = l10n.smoothnessLabScrimStrength;
     return NexSettingsField(
       icon: Icons.brightness_4_outlined,
       label: '$label · ${formatted(lab.scrimPercent.toDouble())}',
-      note: nexLabel(
-        context,
-        'Independent of blur. Default: 36%',
-        'مستقل از بلور؛ پیش‌فرض: ۳۶٪',
-      ),
+      note: l10n.smoothnessLabScrimHint,
       child: SliderTheme(
         data: _effectSliderTheme(context),
         child: Slider(
@@ -294,7 +291,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ],
                   ),
                 ),
-                _card(nexLabel(context, 'Effects', 'افکت‌ها'), [
+                _card(l10n.smoothnessLabEffects, [
                   NexSwitchTile(
                     key: const ValueKey('smoothness-depth-switch'),
                     secondary: const Icon(Icons.layers_outlined),
@@ -316,18 +313,10 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   if (lab.depthBlurEnabled) ...[
                     NexSettingsField(
                       icon: Icons.blur_on_outlined,
-                      label: nexLabel(context, 'Blur engine', 'نوع بلور'),
+                      label: l10n.smoothnessLabBlurEngine,
                       note: lab.liveDepthBlur
-                          ? nexLabel(
-                              context,
-                              'Live blur on each frame.',
-                              'تاری واقعی در هر فریم.',
-                            )
-                          : nexLabel(
-                              context,
-                              'Reuse a pre-blurred image.',
-                              'استفاده از تصویر ازقبل‌تارشده.',
-                            ),
+                          ? l10n.smoothnessLabLiveBlurHint
+                          : l10n.smoothnessLabOptimizedBlurHint,
                       child: NexSettingsChoices<bool>(
                         key: const ValueKey('smoothness-blur-engine'),
                         selected: lab.liveDepthBlur,
@@ -336,23 +325,16 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                         options: [
                           NexSettingOption(
                             false,
-                            nexLabel(context, 'Optimized', 'بهینه'),
+                            l10n.smoothnessLabOptimizedBlur,
                           ),
-                          NexSettingOption(
-                            true,
-                            nexLabel(context, 'Live', 'زنده'),
-                          ),
+                          NexSettingOption(true, l10n.smoothnessLabLiveBlur),
                         ],
                       ),
                     ),
                     _blurStrength(context, lab),
                     NexSettingsField(
                       icon: Icons.timelapse_outlined,
-                      label: nexLabel(
-                        context,
-                        'Blur transition',
-                        'نحوه اعمال بلور',
-                      ),
+                      label: l10n.smoothnessLabBlurTransition,
                       child: NexSettingsChoices<bool>(
                         key: const ValueKey('smoothness-blur-transition'),
                         selected: lab.gradualDepthBlur,
@@ -360,13 +342,10 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                           prefs.setSmoothnessGradualDepthBlur(value),
                         ),
                         options: [
-                          NexSettingOption(
-                            true,
-                            nexLabel(context, 'Gradual', 'تدریجی'),
-                          ),
+                          NexSettingOption(true, l10n.smoothnessLabGradualBlur),
                           NexSettingOption(
                             false,
-                            nexLabel(context, 'Instant', 'فوری'),
+                            l10n.smoothnessLabInstantBlur,
                           ),
                         ],
                       ),
@@ -374,7 +353,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   ],
                   _scrimStrength(context, lab),
                 ]),
-                _card(nexLabel(context, 'Timing', 'زمان‌بندی'), [
+                _card(l10n.smoothnessLabTiming, [
                   _durationSlider(
                     context,
                     l10n,
@@ -458,7 +437,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                     ),
                   ),
                 ]),
-                _card(nexLabel(context, 'Detail loading', 'بارگذاری جزئیات'), [
+                _card(l10n.smoothnessLabDetailLoading, [
                   Padding(
                     padding: const EdgeInsets.all(NexSpacing.md),
                     child: Column(
@@ -513,7 +492,7 @@ class _SmoothnessLabScreenState extends State<SmoothnessLabScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: NexSpacing.sm),
                     child: Text(
-                      nexLabel(context, 'Measurements', 'اندازه‌گیری‌ها'),
+                      l10n.smoothnessLabMeasurements,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

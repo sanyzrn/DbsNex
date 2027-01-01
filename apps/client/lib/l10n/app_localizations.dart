@@ -12978,6 +12978,96 @@ abstract class AppLocalizations {
   /// **'Show'**
   String get captureShowInTimeline;
 
+  /// No description provided for @smoothnessLabBlurStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur strength'**
+  String get smoothnessLabBlurStrength;
+
+  /// No description provided for @smoothnessLabScrimStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Background dimming'**
+  String get smoothnessLabScrimStrength;
+
+  /// No description provided for @smoothnessLabScrimHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent of blur. Default: 36%'**
+  String get smoothnessLabScrimHint;
+
+  /// No description provided for @smoothnessLabEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get smoothnessLabEffects;
+
+  /// No description provided for @smoothnessLabBlurEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur engine'**
+  String get smoothnessLabBlurEngine;
+
+  /// No description provided for @smoothnessLabLiveBlurHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Live blur on each frame.'**
+  String get smoothnessLabLiveBlurHint;
+
+  /// No description provided for @smoothnessLabOptimizedBlurHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse a pre-blurred image.'**
+  String get smoothnessLabOptimizedBlurHint;
+
+  /// No description provided for @smoothnessLabOptimizedBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimized'**
+  String get smoothnessLabOptimizedBlur;
+
+  /// No description provided for @smoothnessLabLiveBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get smoothnessLabLiveBlur;
+
+  /// No description provided for @smoothnessLabBlurTransition.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur transition'**
+  String get smoothnessLabBlurTransition;
+
+  /// No description provided for @smoothnessLabGradualBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradual'**
+  String get smoothnessLabGradualBlur;
+
+  /// No description provided for @smoothnessLabInstantBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get smoothnessLabInstantBlur;
+
+  /// No description provided for @smoothnessLabTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing'**
+  String get smoothnessLabTiming;
+
+  /// No description provided for @smoothnessLabDetailLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Detail loading'**
+  String get smoothnessLabDetailLoading;
+
+  /// No description provided for @smoothnessLabMeasurements.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurements'**
+  String get smoothnessLabMeasurements;
+
   /// No description provided for @smoothnessLabTitle.
   ///
   /// In en, this message translates to:

@@ -236,9 +236,20 @@ void _smoothnessSettings() {
         final closeSlider = find.byKey(
           const ValueKey('smoothness-close-duration-slider'),
         );
-        await tester.ensureVisible(openSlider);
+        await tester.scrollUntilVisible(
+          openSlider,
+          200,
+          scrollable: listScroll,
+        );
         await tester.pumpAndSettle();
         tester.widget<Slider>(openSlider).onChanged!(180);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          closeSlider,
+          200,
+          scrollable: listScroll,
+        );
+        await tester.pumpAndSettle();
         tester.widget<Slider>(closeSlider).onChanged!(390);
         await tester.pumpAndSettle();
         expect(harness.preferences.smoothnessLab.openDurationMs, 180);

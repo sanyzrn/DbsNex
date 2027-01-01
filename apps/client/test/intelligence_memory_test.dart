@@ -196,9 +196,11 @@ void main() {
         await tester.tap(shortcut);
         await tester.pumpAndSettle();
         expect(find.byType(MemoryScreen), findsOneWidget);
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
-        await tester.pageBack();
+        expect(find.byType(MemoryScreen), findsNothing);
+        expect(shortcut, findsOneWidget);
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         final openSettings = find.text(l10n.intelligenceOpen);
         await tester.ensureVisible(openSettings);

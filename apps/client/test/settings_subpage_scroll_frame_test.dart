@@ -53,22 +53,13 @@ void main() {
         expect(position.maxScrollExtent, greaterThan(0));
         final frameBefore = tester.getRect(frame);
         final headerBefore = tester.getRect(header);
-        final banner = find.byIcon(Icons.auto_awesome).first;
-        if (page == 'assistant') {
-          expect(tester.getRect(banner).bottom, lessThan(frameBefore.top));
-        }
-        final bannerBefore = page == 'assistant'
-            ? tester.getRect(banner)
-            : null;
+        // The compact assistant settings no longer have a separate banner.
 
         position.jumpTo(position.maxScrollExtent / 2);
         await tester.pumpAndSettle();
         expect(position.pixels, greaterThan(0));
         expect(tester.getRect(frame), frameBefore);
         expect(tester.getRect(header), headerBefore);
-        if (bannerBefore != null) {
-          expect(tester.getRect(banner), bannerBefore);
-        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       });

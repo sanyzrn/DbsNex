@@ -8374,6 +8374,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureShowInTimeline => 'Show';
 
   @override
+  String get smoothnessLabBlurStrength => 'Blur strength';
+
+  @override
+  String get smoothnessLabScrimStrength => 'Background dimming';
+
+  @override
+  String get smoothnessLabScrimHint => 'Independent of blur. Default: 36%';
+
+  @override
+  String get smoothnessLabEffects => 'Effects';
+
+  @override
+  String get smoothnessLabBlurEngine => 'Blur engine';
+
+  @override
+  String get smoothnessLabLiveBlurHint => 'Live blur on each frame.';
+
+  @override
+  String get smoothnessLabOptimizedBlurHint => 'Reuse a pre-blurred image.';
+
+  @override
+  String get smoothnessLabOptimizedBlur => 'Optimized';
+
+  @override
+  String get smoothnessLabLiveBlur => 'Live';
+
+  @override
+  String get smoothnessLabBlurTransition => 'Blur transition';
+
+  @override
+  String get smoothnessLabGradualBlur => 'Gradual';
+
+  @override
+  String get smoothnessLabInstantBlur => 'Instant';
+
+  @override
+  String get smoothnessLabTiming => 'Timing';
+
+  @override
+  String get smoothnessLabDetailLoading => 'Detail loading';
+
+  @override
+  String get smoothnessLabMeasurements => 'Measurements';
+
+  @override
   String get smoothnessLabTitle => 'Developer Lab';
 
   @override
