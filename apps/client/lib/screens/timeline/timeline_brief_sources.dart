@@ -72,57 +72,16 @@ extension _TimelineBriefSources on TimelineScreenState {
     String? statusLedger,
     DateTime? now,
   }) {
-    final prefs = widget.preferences;
-    final config = prefs.aiProvider;
-    final depth = nexRecapDepthFor(prefs.briefLength);
-    final at = now ?? DateTime.now();
-    final budget = nexBriefLines(
-      '\n'.allMatches(stableSource).length + 1,
-      ceiling: prefs.briefLength.lines,
-    );
-    final writtenBudget = prefs.briefStyle.usesModel
-        ? (budget - 1).clamp(1, budget)
-        : budget;
-    final needsAttention =
-        prefs.briefStyle.statesFacts || prefs.briefStyle.usesModel;
-    final resolvedAttention = needsAttention
-        ? (attention ??
-              nexAttention(
-                _briefLibrary(),
-                commitments: _model.commitments,
-                now: at,
-                horizon: depth.horizon,
-                semanticPairs: _briefSemanticPairs,
-                includeIdeas: prefs.briefStyle.usesModel,
-                groupSubjects: prefs.briefStyle.usesModel,
-              ))
-        : null;
-    final facts = prefs.briefStyle.statesFacts && resolvedAttention != null
-        ? nexBriefReportSignature(
-            nexBriefFactsFromAttention(resolvedAttention),
-            notes: _briefLibrary(),
-            maxLines: writtenBudget,
-            depth: depth,
-            now: at,
-          )
-        : '';
-    final ledger = prefs.briefStyle.usesModel && resolvedAttention != null
-        ? (statusLedger ??
-              nexAttentionLedger(
-                resolvedAttention,
-                budget: depth.ledgerBudget,
-                includeSubjects: depth == NexRecapDepth.long,
-              ))
-        : '';
-    return nexBriefSignature(
-      source:
-          'brief-2.5.3|$stableSource\n$facts\n$ledger\n'
-          '${config.provider.wireName}|${config.resolvedBaseUrl}|${config.resolvedModel}|'
-          '${prefs.aiSummaryUnlimited}|${prefs.briefStyle.statesFacts ? Localizations.localeOf(context) : ''}',
-      style: prefs.briefStyle,
-      length: prefs.briefLength,
-      language: prefs.aiOutputLanguage,
-      instruction: prefs.briefInstruction,
+    return nexRecapSignatureBody(
+      prefs: widget.preferences,
+      notes: _briefLibrary(),
+      commitments: _model.commitments,
+      semanticPairs: _briefSemanticPairs,
+      stableSource: stableSource,
+      attention: attention,
+      statusLedger: statusLedger,
+      now: now,
+      locale: Localizations.localeOf(context),
     );
   }
 

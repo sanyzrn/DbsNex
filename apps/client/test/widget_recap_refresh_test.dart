@@ -89,6 +89,9 @@ void main() {
       expect(update.arguments['text'], contains('خرید دفتر'));
       expect(update.arguments['text'], isNot(contains('🔥')));
       expect(update.arguments['validUntil'], greaterThan(0));
+      expect(update.arguments['local'], isTrue);
+      expect(update.arguments['habits'], isFalse);
+      expect(update.arguments['date'], isNotEmpty);
       expect(calls.last.method, 'finished');
       expect(File(path).readAsBytesSync(), bytes);
       final prefs = await SharedPreferences.getInstance();

@@ -364,13 +364,13 @@ void main() {
       );
       expect(timeline.model.onlyReminders, isTrue);
 
-      await tester.tap(barFilter);
-      await tester.pumpAndSettle();
       final clearBtn = find.byKey(const ValueKey('home-filter-clear'));
       expect(clearBtn, findsOneWidget);
       await tester.tap(clearBtn);
       await tester.pumpAndSettle();
       expect(timeline.model.filtering, isFalse);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(find.text('plain note'), findsOneWidget);
     },
   );

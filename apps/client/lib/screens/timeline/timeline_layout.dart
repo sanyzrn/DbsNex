@@ -145,7 +145,7 @@ extension _TimelineLayout on TimelineScreenState {
             _model.commitments.isNotEmpty ||
             (_aiSummaryText?.trim().isNotEmpty ?? false));
     final showSummary = !_searching && summaryAvailable;
-    final otherFilters = _model.selectedType != null || _model.onlyReminders;
+    final otherFilters = _model.hasContentFilter;
     // The row over the notes: what narrows them.
     // It is there for as long as it has something to say — tags to pick
     // from, or a filter that is on. With neither, a row holding just "All"

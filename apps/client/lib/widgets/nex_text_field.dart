@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:ui' show BoxWidthStyle;
 
+import 'package:flutter/cupertino.dart' show CupertinoTextSelectionControls;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import 'line_hit.dart';
 import 'nex_paragraph_editor.dart';
 import 'text_format_menu.dart';
 
@@ -155,17 +157,122 @@ class _NexTextFieldState extends State<NexTextField> {
       // granted, so it won't get a second focus-change notification.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || widget.focusNode?.hasFocus != true) return;
-        _requestNativeKeyboard(_nativeKey.currentContext as Element?);
+        _editable(_nativeKey.currentContext as Element?)?.requestKeyboard();
       });
     }
   }
 
-  void _requestNativeKeyboard(Element? element) {
+  EditableTextState? _editable(Element? element) {
     if (element is StatefulElement && element.state is EditableTextState) {
-      (element.state as EditableTextState).requestKeyboard();
+      return element.state as EditableTextState;
+    }
+    EditableTextState? found;
+    element?.visitChildren((child) {
+      found ??= _editable(child);
+    });
+    return found;
+  }
+
+  Offset? _down;
+
+  // Run only for a recognized tap, after Flutter's own gesture handler.
+  // Long press, selection drag and composition stay with EditableText.
+  void _resolveTap() {
+    final point = _down;
+    _down = null;
+    final state = _editable(_nativeKey.currentContext as Element?);
+    if (point == null || state == null) return;
+    final value = state.textEditingValue;
+    if (!value.selection.isCollapsed ||
+        !value.composing.isCollapsed ||
+        value.text.isEmpty) {
       return;
     }
-    element?.visitChildren(_requestNativeKeyboard);
+    _correctHit(state, point);
+  }
+
+  late final _materialHandles = _MaterialHandles(_drag);
+  late final _cupertinoHandles = _CupertinoHandles(_drag);
+
+  void _drag(PointerMoveEvent event) {
+    // Let the framework resolve the line, handle crossing and scrolling.
+    // Only reconsider the horizontal hit of the endpoint it actually moved.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final state = _editable(_nativeKey.currentContext as Element?);
+      if (state == null || !state.mounted) return;
+      final value = state.textEditingValue;
+      final selection = value.selection;
+      if (!selection.isValid ||
+          !value.composing.isCollapsed ||
+          value.text.isEmpty) {
+        return;
+      }
+      final render = state.renderEditable;
+      final points = render.getEndpointsForSelection(selection);
+      if (points.isEmpty) return;
+      final local = render.globalToLocal(event.position);
+      final closest = points.reduce(
+        (a, b) =>
+            (a.point - local).distanceSquared <
+                (b.point - local).distanceSquared
+            ? a
+            : b,
+      );
+      final point = render.localToGlobal(
+        Offset(local.dx, closest.point.dy - render.preferredLineHeight / 2),
+      );
+      _correctHit(state, point, drag: true);
+    });
+  }
+
+  void _correctHit(EditableTextState state, Offset point, {bool drag = false}) {
+    final render = state.renderEditable;
+    final value = state.textEditingValue;
+    final hit = render.getPositionForPoint(point);
+    if (hit.offset < 0 || hit.offset > value.text.length) return;
+    final result = nexLineHit(
+      text: value.text,
+      point: render.globalToLocal(point),
+      hit: hit,
+      direction: render.textDirection,
+      line: render.getLineAtOffset(hit),
+      bounds: (start, end) {
+        final boxes = render.getBoxesForSelection(
+          TextSelection(baseOffset: start, extentOffset: end),
+        );
+        if (boxes.isEmpty) return Rect.zero;
+        return boxes
+            .map((b) => b.toRect())
+            .reduce((a, b) => a.expandToInclude(b));
+      },
+      caret: render.getLocalRectForCaret,
+    );
+    if (result == hit) return;
+    final old = value.selection;
+    TextSelection selection;
+    if (old.isCollapsed) {
+      selection = TextSelection.fromPosition(result);
+    } else if (drag && old.extentOffset == hit.offset) {
+      selection = old.copyWith(
+        extentOffset: result.offset,
+        affinity: result.affinity,
+      );
+    } else if (drag && old.baseOffset == hit.offset) {
+      selection = old.copyWith(baseOffset: result.offset);
+    } else {
+      return;
+    }
+    if (selection == old ||
+        (!old.isCollapsed &&
+            (selection.isCollapsed ||
+                selection.isNormalized != old.isNormalized))) {
+      return;
+    }
+    state.userUpdateTextEditingValue(
+      value.copyWith(selection: selection),
+      drag ? SelectionChangedCause.drag : SelectionChangedCause.tap,
+    );
   }
 
   @override
@@ -205,6 +312,12 @@ class _NexTextFieldState extends State<NexTextField> {
         : widget.style;
     Widget field(TextDirection? direction) => TextField(
       key: _nativeKey,
+      onTap: _resolveTap,
+      selectionControls: switch (Theme.of(context).platform) {
+        TargetPlatform.android || TargetPlatform.fuchsia => _materialHandles,
+        TargetPlatform.iOS => _cupertinoHandles,
+        _ => null,
+      },
       controller: widget.controller,
       focusNode: widget.focusNode,
       // A fixed-direction field's hint is laid out on the side its text
@@ -257,8 +370,12 @@ class _NexTextFieldState extends State<NexTextField> {
     return NexAutoDirection(
       controller: widget.controller,
       direction: widget.textDirection,
-      builder: (context, direction) =>
-          NexVisualCaretKeys(child: field(direction)),
+      builder: (context, direction) => NexVisualCaretKeys(
+        child: Listener(
+          onPointerDown: (event) => _down = event.position,
+          child: field(direction),
+        ),
+      ),
     );
   }
 
@@ -378,5 +495,37 @@ InputDecoration nexComposerDecoration(
       horizontal: NexSpacing.md,
       vertical: NexSpacing.sm,
     ),
+  );
+}
+
+class _MaterialHandles extends MaterialTextSelectionControls
+    with TextSelectionHandleControls {
+  _MaterialHandles(this.onMove);
+  final void Function(PointerMoveEvent) onMove;
+  @override
+  Widget buildHandle(
+    BuildContext context,
+    TextSelectionHandleType type,
+    double textHeight, [
+    VoidCallback? onTap,
+  ]) => Listener(
+    onPointerMove: onMove,
+    child: super.buildHandle(context, type, textHeight, onTap),
+  );
+}
+
+class _CupertinoHandles extends CupertinoTextSelectionControls
+    with TextSelectionHandleControls {
+  _CupertinoHandles(this.onMove);
+  final void Function(PointerMoveEvent) onMove;
+  @override
+  Widget buildHandle(
+    BuildContext context,
+    TextSelectionHandleType type,
+    double textHeight, [
+    VoidCallback? onTap,
+  ]) => Listener(
+    onPointerMove: onMove,
+    child: super.buildHandle(context, type, textHeight, onTap),
   );
 }

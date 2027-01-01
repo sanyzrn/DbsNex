@@ -1,4 +1,6 @@
 {
+  "homeFoldersLabel": "Folders",
+  "homeContentType": "Content type",
   "homeFolderRemove": "Remove from folder",
   "homeFolderCreate": "Create new folder",
   "homeFolderName": "Folder name",

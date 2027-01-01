@@ -372,7 +372,9 @@ class _LinkBody extends StatelessWidget {
 /// and leaves the row above untouched — which is the old behaviour, and the
 /// right one for a format nobody here can draw.
 class _FileBody extends StatelessWidget {
+  final String? filename;
   const _FileBody({
+    this.filename,
     required this.path,
     required this.kind,
     required this.player,
@@ -403,7 +405,14 @@ class _FileBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kind.isText) return _FileTextBody(path: path, kind: kind);
+    if (kind.isText) {
+      return _FileTextBody(
+        path: path,
+        kind: kind,
+        filename: filename,
+        mime: mimeType,
+      );
+    }
     if (kind == NexFileKind.document) {
       // DOCX becomes Markdown; PDF uses the bounded native page reader.
       if (mimeType?.split(';').first.trim().toLowerCase() ==
@@ -461,7 +470,13 @@ class _FileBody extends StatelessWidget {
 /// indistinguishable from a file that genuinely has nothing in it, and this
 /// project has paid for that confusion before.
 class _FileTextBody extends StatefulWidget {
-  const _FileTextBody({required this.path, required this.kind});
+  final String? filename, mime;
+  const _FileTextBody({
+    this.filename,
+    this.mime,
+    required this.path,
+    required this.kind,
+  });
 
   final String path;
 
@@ -641,6 +656,8 @@ class _FileTextBodyState extends State<_FileTextBody> {
       child: Padding(
         padding: const EdgeInsets.only(top: NexSpacing.sm),
         child: switch (widget.kind) {
+          NexFileKind.plainText when NexCodeLanguage.looksLikeDiff(text) =>
+            _CodeBlock(text, NexCodeLanguage.diff),
           NexFileKind.markdown || NexFileKind.plainText => FoldedNote(
             text: text,
             markdown: widget.kind == NexFileKind.markdown,
@@ -655,7 +672,17 @@ class _FileTextBodyState extends State<_FileTextBody> {
           ),
           // A table whose parse produced nothing is still a text file, and
           // showing its source beats showing an empty frame.
-          NexFileKind.table || NexFileKind.code => _CodeBlock(text),
+          NexFileKind.table => _CodeBlock(text, NexCodeLanguage.plainText),
+          NexFileKind.code => _CodeBlock(
+            text,
+            NexCodeLanguage.forSource(
+                  text,
+                  NexFileKinds.extensionOf(widget.filename ?? widget.path),
+                  widget.mime,
+                ) ??
+                nexSuggestCodeLanguage(text) ??
+                NexCodeLanguage.plainText,
+          ),
           _ => const SizedBox.shrink(),
         },
       ),

@@ -148,48 +148,20 @@ class _NexTextComponentState extends TextComponentState {
   @override
   TextNodePosition? getPositionAtOffset(Offset localOffset) {
     final hit = super.getPositionAtOffset(localOffset);
-    if (hit == null || hit.offset <= 0 || hit.offset >= widget.text.length) {
-      return hit;
-    }
-
-    final text = widget.text.toPlainText();
-    final start = nexSnapGrapheme(text, hit.offset, upstream: true);
-    final end = nexNextGraphemeEnd(text, start);
-    if (widget.textDirection == TextDirection.rtl &&
-        end == text.length &&
-        end - start > 1) {
-      // Some trailing clusters (e.g. emoji flags) are shaped left to right.
-      // A tap in the left margin can resolve to the start of that run.
-      final paragraphEnd = TextNodePosition(offset: end);
-      final edge = getRectForPosition(paragraphEnd);
-      if (localOffset.dx <= edge.left &&
-          localOffset.dy >= edge.top &&
-          localOffset.dy < edge.bottom) {
-        return paragraphEnd;
-      }
-    }
-    if (start == hit.offset) return hit;
-    final before = TextNodePosition(offset: start);
-    final after = TextNodePosition(
-      offset: end,
-      affinity: TextAffinity.upstream,
+    if (hit == null) return null;
+    final result = nexLineHit(
+      text: widget.text.toPlainText(),
+      point: localOffset,
+      hit: hit,
+      direction: widget.textDirection ?? Directionality.of(context),
+      bounds: (start, end) => getRectForSelection(
+        TextNodePosition(offset: start),
+        TextNodePosition(offset: end),
+      ),
+      caret: (position) =>
+          getRectForPosition(TextNodePosition.fromTextPosition(position)),
     );
-
-    // Flutter can report a UTF-16 offset inside an emoji even for a tap in
-    // the space after it. Affinity alone can snap that hit to the wrong side
-    // of an RTL cluster. Use the actual caret edges of the rendered cluster.
-    double distanceTo(TextNodePosition position) {
-      final rect = getRectForPosition(position);
-      final y = localOffset.dy.clamp(rect.top, rect.bottom).toDouble();
-      return (localOffset - Offset(rect.left, y)).distanceSquared;
-    }
-
-    final beforeDistance = distanceTo(before);
-    final afterDistance = distanceTo(after);
-    if (beforeDistance == afterDistance) {
-      return hit.affinity == TextAffinity.upstream ? before : after;
-    }
-    return beforeDistance < afterDistance ? before : after;
+    return TextNodePosition.fromTextPosition(result);
   }
 }
 

@@ -327,6 +327,7 @@ extension NexNoteServices on NexServices {
       final text = await NexTextImport.extract(
         await source.readAsBytes(),
         note.originalFilename ?? note.mediaUri!,
+        mimeType: note.mimeType,
       );
       if (text == null) throw StateError('No readable text');
       await worker.convertMarkdown(note.id, text, null, null);

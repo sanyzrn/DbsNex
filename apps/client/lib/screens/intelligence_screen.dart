@@ -186,7 +186,7 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
         value: capabilities.transcription,
         supported: _prefs.aiProvider.supportsTranscription,
         reason: reason(AiCapability.audio),
-        set: (v) => capabilities.copyWith(transcription: v),
+        set: (v) => _prefs.aiCapabilities.copyWith(transcription: v),
       ),
       _Ability(
         icon: const Icon(Icons.image_search),
@@ -195,7 +195,7 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
         value: capabilities.ocr,
         supported: _prefs.aiProvider.supportsImages,
         reason: reason(AiCapability.images),
-        set: (v) => capabilities.copyWith(ocr: v),
+        set: (v) => _prefs.aiCapabilities.copyWith(ocr: v),
       ),
       _Ability(
         icon: const NexSummariseIcon(),
@@ -203,7 +203,7 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
         subtitle: l10n.summarizationSubtitle,
         value: capabilities.summarization,
         supported: true,
-        set: (v) => capabilities.copyWith(summarization: v),
+        set: (v) => _prefs.aiCapabilities.copyWith(summarization: v),
       ),
       _Ability(
         icon: const Icon(Icons.label_outline),
@@ -211,7 +211,7 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
         subtitle: l10n.tagSuggestionsSubtitle,
         value: capabilities.tagSuggestions,
         supported: true,
-        set: (v) => capabilities.copyWith(tagSuggestions: v),
+        set: (v) => _prefs.aiCapabilities.copyWith(tagSuggestions: v),
       ),
       _Ability(
         icon: const Icon(Icons.travel_explore),
@@ -220,7 +220,7 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
         value: capabilities.semanticSearch,
         supported: embeds,
         reason: reason(AiCapability.embeddings),
-        set: (v) => capabilities.copyWith(semanticSearch: v),
+        set: (v) => _prefs.aiCapabilities.copyWith(semanticSearch: v),
       ),
     ];
     final working = abilities.where((a) => a.supported && a.value).length;

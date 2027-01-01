@@ -98,6 +98,18 @@ abstract class AppLocalizations {
     Locale('fa'),
   ];
 
+  /// No description provided for @homeFoldersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get homeFoldersLabel;
+
+  /// No description provided for @homeContentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Content type'**
+  String get homeContentType;
+
   /// No description provided for @homeFolderRemove.
   ///
   /// In en, this message translates to:

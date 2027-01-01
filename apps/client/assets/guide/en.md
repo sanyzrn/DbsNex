@@ -1,5 +1,9 @@
 # Using Nex
 
+**Code files** — Tap the wrap icon to switch to horizontal scrolling. Paste a unified diff in Code to detect Diff / Patch automatically.
+
+**Home filters** — Tap any combination of types to see matching cards, including folder members. Tap again to remove a type. Folders shows only folders. All restores Home.
+
 **Text size and module preparation (2.1.3).** System text enlargement is no longer capped at 1.9×; the app size setting composes with the system accessibility curve. Enter activates a focused control's normal tap. Module drafts save after a short pause and on close. Module calendar buttons use your calendar setting (Jalali or Gregorian) and keep the existing stored dates. The shared editor supports Persian/English text. Damaged rows and unknown recovery operations are preserved separately for recovery. An explicit one-time OS reminder control is prepared for Medicine; it requests notification permission and uses a generic lock-screen message, independently of reference dose times. Removing or archiving its record cancels its alert; removing the module cancels its alerts. **Only Cycle is available; other modules remain Soon and schedule no reminders.**
 
 

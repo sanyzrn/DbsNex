@@ -176,6 +176,7 @@ open class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        NexRecapSync.attach(this, engine)
         landscapeTilt = NexLandscapeTilt(this, engine.dartExecutor.binaryMessenger)
         displayDiagnostics = NexDisplayDiagnostics(
             this,
@@ -712,6 +713,7 @@ open class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        NexRecapSync.detach(flutterEngine)
         landscapeTilt?.dispose()
         landscapeTilt = null
         displayDiagnostics?.dispose()

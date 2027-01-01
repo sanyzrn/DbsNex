@@ -45,10 +45,11 @@ void main() {
     await harness.dispose();
   });
 
+  var locale = const Locale("en");
   Future<void> openNote(WidgetTester tester, Note note) async {
     await tester.pumpWidget(
       MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
@@ -247,13 +248,44 @@ const template = `sample`;
       });
     }
 
+    testWidgets('patch wraps and scrolls from the left in Persian', (
+      tester,
+    ) async {
+      locale = const Locale('fa');
+      addTearDown(() => locale = const Locale('en'));
+      final source = '@@ -1 +1 @@\n-old\n+${'abc ' * 60}\n';
+      await openFile(tester, 'a.patch', text: source, mimeType: 'text/plain');
+      final block = find.byType(NexCodeText);
+      expect(tester.widget<NexCodeText>(block).language, NexCodeLanguage.diff);
+      expect(tester.widget<NexCodeText>(block).softWrap, isTrue);
+      final height = tester.getSize(block).height;
+      await tester.tap(find.byKey(const ValueKey('source-wrap')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(block).height, lessThan(height));
+      final scroll = find.ancestor(
+        of: block,
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+        ),
+      );
+      expect(scroll, findsOneWidget);
+      expect(
+        tester
+            .widget<SelectableText>(find.byType(SelectableText))
+            .textSpan!
+            .toPlainText(),
+        source,
+      );
+      expect(File(p.join(tmp.path, 'a.patch')).readAsStringSync(), source);
+    });
+
     testWidgets('source is shown in a monospace block', (tester) async {
       await openFile(tester, 'main.dart', text: 'void main() {\n  run();\n}\n');
 
       expect(find.byType(NexMarkdown), findsNothing);
       expect(find.byType(SelectableText), findsOneWidget);
       final code = tester.widget<SelectableText>(find.byType(SelectableText));
-      expect(code.data, contains('void main()'));
+      expect(code.textSpan!.toPlainText(), contains('void main()'));
       expect(code.style?.fontFamily, 'monospace');
       // Source is left to right whatever the interface is doing, or the
       // indentation of every line ends up on the wrong side.

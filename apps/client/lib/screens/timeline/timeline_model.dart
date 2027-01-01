@@ -44,17 +44,7 @@ class TimelineModel extends ChangeNotifier {
   StreamSubscription<({List<Note> notes, bool windowOnly})>? _subscription;
   bool _disposed = false;
 
-  /// Everything the timeline stream last delivered, before filters.
-  ///
-  /// **Null means "not known yet"**, which is a different thing from "empty".
-  /// This was `const []` at field initialisation while `build` ran immediately
-  /// and the first read resolved later, so the first frame of *every* cold
-  /// launch satisfied the empty condition and flashed the full-screen
-  /// onboarding copy — marketing text, in front of a user with a library.
-  ///
-  /// It also used to hold only the filtered list, so the next stream event —
-  /// which a capture triggers — replaced it with the unfiltered one while the
-  /// filter chips still claimed to be active.
+  /// Everything delivered before filters. Null means not loaded yet.
   List<Note>? get all => _all;
   List<Note>? _all;
 
@@ -64,10 +54,15 @@ class TimelineModel extends ChangeNotifier {
   FolderIndex folders = FolderIndex.empty;
   // Search, tools and filtered views always address the original note.
   bool get groupedHome =>
-      !filtering &&
       folders.folders.isNotEmpty &&
-      preferences.timelineArrangement == NexTimelineArrangement.time;
-  List<Note> get homeNotes => groupedHome ? folders.outside : _notes;
+      (foldersOnly ||
+          (!filtering &&
+              preferences.timelineArrangement == NexTimelineArrangement.time));
+  List<Note> get homeNotes => foldersOnly
+      ? const []
+      : groupedHome
+      ? folders.outside
+      : _notes;
 
   /// The first timeline read threw and there is nothing to show instead.
   /// Only ever true while [all] is null: once data is on screen, a failed
@@ -101,30 +96,15 @@ class TimelineModel extends ChangeNotifier {
   bool _hasUntagged = false;
   bool get hasUntagged => _hasUntagged;
 
-  NoteType? get selectedType => _selectedType;
-  NoteType? _selectedType;
-  bool get onlyCode => _onlyCode;
-  bool _onlyCode = false;
-
-  /// Show only notes with a reminder still ahead of them.
-  ///
-  /// A state, not a type, which is why it is its own field rather than a
-  /// seventh entry in [selectedType]: a note is a photo *and* has a reminder,
-  /// and a filter that made you choose between those two facts would be
-  /// answering a question nobody asked. It layers on top of both other
-  /// filters, the same way they layer on each other.
-  ///
-  /// "Still ahead" comes for free: a reminder that has rung and been seen is
-  /// retired by [retireSpentReminders], so a note that still carries a
-  /// `dueAt` is a note with something coming.
-  bool get onlyReminders => _onlyReminders;
-  bool _onlyReminders = false;
+  Set<String> get content => _content;
+  Set<String> _content = const {};
+  bool get foldersOnly => _foldersOnly;
+  bool _foldersOnly = false;
+  bool get hasContentFilter => foldersOnly || content.isNotEmpty;
+  bool get onlyReminders => content.contains('reminder');
 
   bool get filtering =>
-      _selectedTagIds.isNotEmpty ||
-      _onlyUntagged ||
-      _selectedType != null ||
-      _onlyReminders;
+      _selectedTagIds.isNotEmpty || _onlyUntagged || hasContentFilter;
 
   /// Date groups the user has folded away, by their stable key.
   ///
@@ -253,7 +233,9 @@ class TimelineModel extends ChangeNotifier {
       if (_disposed) return;
       _loadFailed = false;
       final windowOnly = event.windowOnly && _all != null;
-      final value = event.notes;
+      final value = event.notes.length <= services.timelineWindow
+          ? event.notes
+          : List<Note>.unmodifiable(event.notes.take(services.timelineWindow));
       // Suppress an identical note snapshot without hiding a newly cached
       // recap written by another service (which has its own callback).
       if (!_take(value, windowOnly: windowOnly)) {
@@ -269,6 +251,7 @@ class TimelineModel extends ChangeNotifier {
       // scroll-to-bottom when it turns out nothing changed; leaving it stuck
       // costs a note nobody can ever scroll to.
       _exhausted = false;
+      _fillResults();
       // The filter row is fed by a separate query. Creating or deleting a tag
       // anywhere in the app left the row showing the old set until the next
       // cold launch — which is exactly the "I had to restart it" report.
@@ -390,32 +373,41 @@ class TimelineModel extends ChangeNotifier {
   }
 
   Future<void> selectTags(Set<String> tagIds) {
+    _foldersOnly = false;
     _onlyUntagged = false;
     _selectedTagIds = Set.unmodifiable(tagIds);
     return _applyFilters();
   }
 
   Future<void> selectType(NoteType? type, {bool code = false}) {
-    _selectedType = code ? NoteType.text : type;
-    _onlyCode = code;
+    _foldersOnly = false;
+    _content = {if (code) 'code' else if (type != null) type.wireName};
+    return _applyFilters();
+  }
+
+  Future<void> toggleContent(String key) {
+    _foldersOnly = false;
+    final next = {...content};
+    if (!next.add(key)) next.remove(key);
+    _content = Set.unmodifiable(next);
     return _applyFilters();
   }
 
   Future<void> selectOnlyReminders(bool only) {
-    _onlyReminders = only;
-    return _applyFilters();
+    if (only == onlyReminders) return Future.value();
+    return toggleContent('reminder');
   }
 
-  Future<void> clearFilters() {
+  Future<void> clearFilters({bool folders = false}) {
     _onlyUntagged = false;
     _selectedTagIds = const {};
-    _selectedType = null;
-    _onlyCode = false;
-    _onlyReminders = false;
+    _foldersOnly = folders;
+    _content = const {};
     return _applyFilters();
   }
 
   Future<void> selectUntagged(bool selected) {
+    _foldersOnly = false;
     _onlyUntagged = selected;
     if (selected) _selectedTagIds = const {};
     return _applyFilters();
@@ -427,7 +419,7 @@ class TimelineModel extends ChangeNotifier {
   /// other mutation already goes through, so there is nothing to do here
   /// with what comes back beyond remembering whether it was empty.
   void loadMore() {
-    if (_loadingMore) return;
+    if (_loadingMore || foldersOnly) return;
     if (groupedHome) {
       _loadingMore = true;
       unawaited(
@@ -437,15 +429,50 @@ class TimelineModel extends ChangeNotifier {
     }
     if (_exhausted) return;
     _loadingMore = true;
-    unawaited(
-      services
-          .loadMoreTimeline()
-          .then((more) => _exhausted = !more)
-          .whenComplete(() => _loadingMore = false),
-    );
+    unawaited(_pageUntil(_notes.length + 20));
+  }
+
+  // A sparse filter can have no scrollable results in the current window.
+  // Stop looking as soon as the viewport can page normally or filters change.
+  int _revision = 0;
+  Future<void> _pageUntil(int target) async {
+    final revision = _revision;
+    var batch = 200;
+    try {
+      do {
+        final more = await services.loadMoreTimeline(
+          by: filtering ? batch : 50,
+        );
+        if (_disposed || revision != _revision) break;
+        if (!more) {
+          _exhausted = true;
+          break;
+        }
+        await Future<void>.delayed(Duration.zero);
+        if (batch < 1600) batch *= 2;
+      } while (!_disposed &&
+          revision == _revision &&
+          filtering &&
+          _notes.length < target);
+    } finally {
+      _loadingMore = false;
+      if (revision != _revision) _fillResults();
+    }
+  }
+
+  void _fillResults() {
+    if (!_disposed &&
+        filtering &&
+        !foldersOnly &&
+        _notes.length < 20 &&
+        (_all?.length ?? 0) >= services.timelineWindow) {
+      loadMore();
+    }
   }
 
   void trimWindow() {
+    // A sparse filtered view may rely on every loaded page.
+    if (filtering) return;
     if (groupedHome) services.trimOutsidePage();
     if (services.timelineWindow <= NexServices.timelineBaseWindow + 100) return;
     services.trimTimelineWindow();
@@ -567,19 +594,30 @@ class TimelineModel extends ChangeNotifier {
     if (cleared) await services.refreshTimeline();
   }
 
-  // Filters only narrow the already-loaded timeline window. Re-reading the
-  // same database rows did not change [_all], so [_take] suppressed its
-  // notification even when [_notes] changed. The chip then showed the new
-  // selection while the cards still showed the previous one until an
-  // unrelated rebuild — especially confusing during rapid tag taps.
-  // Update both in the same turn, notify exactly once, and let the normal
-  // timeline stream keep the window fresh when underlying notes change.
+  // Publish selection and results together. Leaving filtered content mode
+  // also releases the extra pages and cancels stale paging.
   Future<void> _applyFilters() {
     if (!_disposed) {
+      _revision++;
+      if (!filtering || foldersOnly) {
+        services.trimTimelineWindow(force: true);
+        _exhausted = false;
+        final all = _all;
+        if (all != null && all.length > services.timelineWindow) {
+          _all = List<Note>.unmodifiable(all.take(services.timelineWindow));
+        }
+      }
       _filterPasses++;
       _notes = visible(_all ?? const <Note>[]);
-
       _notifyOf(TimelineChange.filters);
+      final revision = _revision;
+      if (filtering) {
+        unawaited(
+          Future<void>.delayed(const Duration(milliseconds: 80), () {
+            if (revision == _revision) _fillResults();
+          }),
+        );
+      }
     }
     return Future<void>.value();
   }
@@ -622,14 +660,15 @@ class TimelineModel extends ChangeNotifier {
   List<Note> visible(List<Note> source) {
     if (!filtering) return source;
     final tagIds = _selectedTagIds;
-    final type = _selectedType;
+    if (foldersOnly) return const [];
     return source.where((note) {
-      if (_onlyReminders && note.dueAt == null) return false;
-      if (type != null && !NoteType.filterMatches(type, note.type)) {
-        return false;
-      }
-      if (type == NoteType.text && (note.snippetPreview != null) != _onlyCode) {
-        return false;
+      if (content.isNotEmpty && !(onlyReminders && note.dueAt != null)) {
+        final key = switch (note.type) {
+          NoteType.video => NoteType.photo.wireName,
+          NoteType.text when note.snippetPreview != null => 'code',
+          _ => note.type.wireName,
+        };
+        if (!content.contains(key)) return false;
       }
       if (_onlyUntagged && note.tags.isNotEmpty) return false;
       if (tagIds.isNotEmpty && !note.tags.any((t) => tagIds.contains(t.id))) {

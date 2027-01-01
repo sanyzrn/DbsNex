@@ -4,6 +4,16 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Assistant settings** — Rapid changes to separate capabilities are retained. The name field supports mixed-direction editing and the creativity control fits narrow screens at large text sizes.
+
+- **Mixed writing** — Both editors follow rendered line edges for mixed Persian and English, including wrapped text and selection handles. Undo now replays cuts at the original selection.
+
+- **Recap** — Refresh from Home or the Android widget. Both show the same result, and the widget shows progress while it updates.
+
+- **Code previews** — Long lines wrap by default. Switch to sideways scrolling or read Diff and Patch files with highlighted changes.
+
+- **Home filters** — Combine content types live, including cards inside folders, or show folders alone.
+
 ## v2.15.3
 
 - **Recap and Daily Nudge** — Repeating reminders are read at their next ring (or today’s unanswered slip) everywhere, and answered one-offs stop waiting immediately. **Brief**, **Standard**, and **Full** now differ in time horizon, library coverage, topic balance, and analytical depth (not just length), with topic-diverse selection, preserved note titles and attachment counts, deduplicated lines, calendar-day overdue spans, clean silence handling instead of false refresh errors, and offline access to Recap settings. Daily Nudge now shares one urgency order with exact recurring-item times and hourly progress, pulls real recent thoughts for its optional idea line, skips paraphrased Recap lines, shortens useful long recap lines instead of dropping them, and adds a local **Preview today’s nudge** sheet in Settings.

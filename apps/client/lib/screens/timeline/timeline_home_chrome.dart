@@ -411,12 +411,13 @@ extension _TimelineHomeChrome on TimelineScreenState {
       padding: _tagRowPadding,
       tags: _model.filterTags,
       tagCounts: _model.filterTagCounts,
-      hasOtherFilters: _model.selectedType != null || _model.onlyReminders,
+      hasOtherFilters: _model.hasContentFilter,
       activeFilterLabel: [
-        if (_model.selectedType != null)
-          _model.onlyCode
-              ? l10n.code
-              : nexNoteTypeFilterLabel(l10n, _model.selectedType!.wireName),
+        if (_model.foldersOnly) l10n.homeFoldersLabel,
+        for (final type in nexShelfTypeOrder)
+          if (_model.content.contains(type.wireName))
+            nexNoteTypeFilterLabel(l10n, type.wireName),
+        if (_model.content.contains('code')) l10n.code,
         if (_model.onlyReminders) l10n.filterHasReminder,
       ].join(' · '),
       onOpenActiveFilter: () => unawaited(_pickFilters()),
@@ -431,7 +432,7 @@ extension _TimelineHomeChrome on TimelineScreenState {
       },
       tagLabel: (tag) => nexTagLabel(tag, l10n),
       leading: _FilterButton(
-        active: _model.selectedType != null || _model.onlyReminders,
+        active: _model.hasContentFilter,
         onPressed: () => unawaited(_pickFilters()),
       ),
       onSelected: (value) => unawaited(_selectTags(value)),

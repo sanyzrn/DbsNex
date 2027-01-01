@@ -11,7 +11,7 @@ extension _TimelineShelves on TimelineScreenState {
   /// What the rows are arranged by right now; null by day.
   _Arrange? _arrangeNow() {
     final by = widget.preferences.timelineArrangement;
-    if (by == NexTimelineArrangement.time) return null;
+    if (_model.foldersOnly || by == NexTimelineArrangement.time) return null;
     _model.ensureShelfCounts();
     return _Arrange(
       by: by,

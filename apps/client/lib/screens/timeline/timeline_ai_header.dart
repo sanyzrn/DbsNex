@@ -6,6 +6,10 @@ part of '../timeline_screen.dart';
 /// The greeting, the AI headline and recap, and the daily brief card.
 extension _TimelineAiHeader on TimelineScreenState {
   void _listenForBriefChanges() {
+    _recapSync.listen(() async {
+      await _resumeRecap();
+      if (mounted && !widget.locked) await widget.widgets?.refresh();
+    });
     // A first return from a read-only sheet is not a settings change.
     _briefSettingsKey = _briefSettingsSignature();
     _onlineLinkPreviews = widget.preferences.onlineLinkPreviews;

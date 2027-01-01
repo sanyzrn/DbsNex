@@ -49,12 +49,21 @@ mixin _AiPreferences on _PreferencesStore {
   }
 
   Future<void> setAiCapabilities(AiCapabilities value) async {
-    await _prefs.setBool('ai.transcription', value.transcription);
-    await _prefs.setBool('ai.ocr', value.ocr);
-    await _prefs.setBool('ai.tags', value.tagSuggestions);
-    await _prefs.setBool('ai.semantic', value.semanticSearch);
-    await _prefs.setBool('ai.summary', value.summarization);
-    await _prefs.setBool('ai.related', value.relatedNotes);
+    // SharedPreferences updates its cache synchronously. Start all changed
+    // writes before yielding, so the next tap sees the whole selection.
+    final values = {
+      'ai.transcription': value.transcription,
+      'ai.ocr': value.ocr,
+      'ai.tags': value.tagSuggestions,
+      'ai.semantic': value.semanticSearch,
+      'ai.summary': value.summarization,
+      'ai.related': value.relatedNotes,
+    };
+    await Future.wait([
+      for (final entry in values.entries)
+        if (_prefs.getBool(entry.key) != entry.value)
+          _prefs.setBool(entry.key, entry.value),
+    ]);
     _notifyNow();
   }
 

@@ -25,7 +25,7 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('nex_widget_expiry_');
     final oldPaths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _Paths(tmp.path);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'ai.enabled': true});
     final prefs = await NexPreferences.load();
     final db = InProcessDb(dbPath: '${tmp.path}/nex.sqlite', deviceId: 'test');
     final services = NexServices.forTest(

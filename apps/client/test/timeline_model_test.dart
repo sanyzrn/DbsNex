@@ -98,6 +98,47 @@ void main() {
     },
   );
 
+  test('clearing a filter releases completed and in-flight pages', () async {
+    final seed = NexDatabase.open(harness.dbPath);
+    try {
+      seed.db.execute('''
+        WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i < 800)
+        INSERT INTO notes (id,type,content,created_at,updated_at,device_id,rev,sync_state)
+        SELECT 'id-'||i, CASE WHEN i = 1 THEN 'link' ELSE 'text' END,
+          'entry '||i, CASE WHEN i = 1 THEN '2025-01-01T00:00:00Z'
+          ELSE '2026-01-01T00:00:00Z' END,
+          '2026-01-01T00:00:00Z', 'test', 1, 'synced' FROM ids
+      ''');
+    } finally {
+      seed.close();
+    }
+    final services = harness.services;
+    model.listen((_) {});
+    await model.load();
+    expect(model.notes, hasLength(200));
+
+    await model.selectType(NoteType.link);
+    final pending = services.loadMoreTimeline(by: 200);
+    await model.clearFilters();
+    await pending;
+    await Future<void>.delayed(Duration.zero);
+    expect(services.timelineWindow, 200);
+    expect(model.notes, hasLength(200));
+
+    await model.selectType(NoteType.link);
+    expect(await services.loadMoreTimeline(by: 600), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(model.notes.single.id, 'id-1');
+    model.trimWindow();
+    expect(services.timelineWindow, 800);
+    final reads = harness.db.timelineReads;
+    await model.clearFilters();
+    await Future<void>.delayed(Duration.zero);
+    expect(model.notes, hasLength(200));
+    expect(services.timelineWindow, 200);
+    expect(harness.db.timelineReads, reads);
+  });
+
   test(
     'tagging the last bare note hides and clears the untagged filter',
     () async {
@@ -164,42 +205,45 @@ void main() {
     },
   );
 
-  test('filters layer: tags OR-ed, then the type, then reminders', () async {
-    final work = (await harness.services.captureText('work item'))!;
-    final home = (await harness.services.captureText('home item'))!;
-    await harness.services.captureText('untagged');
-    final list = (await harness.services.captureChecklist([
-      const ChecklistItem(text: 'milk', done: false),
-    ]))!;
-    final workTag = await harness.services.addTag(
-      noteId: work.id,
-      name: 'work',
-    );
-    final homeTag = await harness.services.addTag(
-      noteId: home.id,
-      name: 'home',
-    );
-    await harness.services.addTag(noteId: list.id, name: 'home');
-    await model.load();
-    expect(model.notes, hasLength(4));
+  test(
+    'filters layer: tags OR-ed, then union of content and reminders',
+    () async {
+      final work = (await harness.services.captureText('work item'))!;
+      final home = (await harness.services.captureText('home item'))!;
+      await harness.services.captureText('untagged');
+      final list = (await harness.services.captureChecklist([
+        const ChecklistItem(text: 'milk', done: false),
+      ]))!;
+      final workTag = await harness.services.addTag(
+        noteId: work.id,
+        name: 'work',
+      );
+      final homeTag = await harness.services.addTag(
+        noteId: home.id,
+        name: 'home',
+      );
+      await harness.services.addTag(noteId: list.id, name: 'home');
+      await model.load();
+      expect(model.notes, hasLength(4));
 
-    await model.selectTags({workTag.id, homeTag.id});
-    expect(
-      model.notes.map((n) => n.id),
-      unorderedEquals([work.id, home.id, list.id]),
-    );
-    expect(model.filtering, isTrue);
+      await model.selectTags({workTag.id, homeTag.id});
+      expect(
+        model.notes.map((n) => n.id),
+        unorderedEquals([work.id, home.id, list.id]),
+      );
+      expect(model.filtering, isTrue);
 
-    await model.selectType(NoteType.checklist);
-    expect(model.notes.map((n) => n.id), [list.id]);
+      await model.selectType(NoteType.checklist);
+      expect(model.notes.map((n) => n.id), [list.id]);
 
-    await model.selectOnlyReminders(true);
-    expect(model.notes, isEmpty);
+      await model.selectOnlyReminders(true);
+      expect(model.notes.single.id, list.id);
 
-    await model.clearFilters();
-    expect(model.notes, hasLength(4));
-    expect(model.filtering, isFalse);
-  });
+      await model.clearFilters();
+      expect(model.notes, hasLength(4));
+      expect(model.filtering, isFalse);
+    },
+  );
 
   test('folded groups are remembered across a restart', () async {
     model.setCollapsedGroups({'week', 'older'});

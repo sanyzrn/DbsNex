@@ -3,6 +3,62 @@ part of '../nex_preferences.dart';
 /// The daily brief, the day summary and the timeline headline, with their
 /// caches.
 mixin _BriefPreferences on _PreferencesStore {
+  Future<void> reloadRecap() => _prefs.reload();
+
+  // Local reports have their own entry. Switching styles must never seed
+  // a model request's cooldown or show the previous model reply as a report.
+  static const _reportKey = 'ai.daySummary.report';
+  Future<bool> storeLocalReport(
+    String text,
+    DateTime until,
+    bool habits,
+  ) async {
+    if (briefStyle.usesModel ||
+        (habits && !briefHabitsAllowed) ||
+        _prefs.getBool('restore.in_progress') == true) {
+      return false;
+    }
+    final value = jsonEncode({
+      'text': text,
+      'until': until.millisecondsSinceEpoch,
+      'habits': habits,
+    });
+    if (_prefs.getString(_reportKey) == value) return false;
+    return _prefs.setString(_reportKey, value);
+  }
+
+  ({String text, DateTime? until}) get widgetRecap {
+    if (!(_prefs.getBool('home.day_summary') ?? true)) {
+      return (text: '', until: null);
+    }
+    if (briefStyle.usesModel) {
+      if (!(_prefs.getBool('ai.enabled') ?? false)) {
+        return (text: '', until: null);
+      }
+      return (
+        text: lastRecap ?? '',
+        until: !briefHabitsAllowed && aiDaySummaryIncludesHabits
+            ? DateTime.now()
+            : aiDaySummaryExpiresAt,
+      );
+    }
+    try {
+      final raw = _prefs.getString(_reportKey);
+      if (raw != null) {
+        final data = jsonDecode(raw) as Map;
+        if (data['habits'] == false || briefHabitsAllowed) {
+          return (
+            text: data['text'] as String,
+            until: DateTime.fromMillisecondsSinceEpoch(data['until'] as int),
+          );
+        }
+      }
+    } on Object {
+      /* Ignore incomplete restored data. */
+    }
+    return (text: '', until: null);
+  }
+
   bool get briefUseHabits => _prefs.getBool('brief.useHabits') ?? false;
   bool get briefHabitsAllowed =>
       briefUseHabits && (_prefs.getBool('module.habits.on') ?? false);

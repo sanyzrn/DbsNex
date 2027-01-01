@@ -363,10 +363,10 @@ extension TimelineCommands on TimelineScreenState {
 
   /// The signature of the home filters that change which rows exist.
   String get _homeFilterKey => [
-    _model.onlyCode ? 'code' : _model.selectedType?.name,
+    _model.foldersOnly,
+    (_model.content.toList()..sort()).join(','),
     (_model.selectedTagIds.toList()..sort()).join(','),
     _model.onlyUntagged,
-    _model.onlyReminders,
   ].join('|');
 
   /// Keeps home's scroll in step with its filters: a filter opens at the top
@@ -443,11 +443,6 @@ extension TimelineCommands on TimelineScreenState {
   Future<void> _selectType(NoteType? type, {bool code = false}) async {
     _tick();
     await _model.selectType(type, code: code);
-  }
-
-  Future<void> _selectOnlyReminders(bool only) async {
-    _tick();
-    await _model.selectOnlyReminders(only);
   }
 
   void _tick() => nexTick();
