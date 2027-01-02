@@ -836,7 +836,7 @@ WHERE id = ? AND scheduled_until IS NOT NULL AND deleted_at IS NULL
   /// reasoning as [pinNote]. A pinned note gives up its pin, so a hidden note
   /// never holds one of the five slots on a home screen it is not on.
   bool setAside(String noteId, {DateTime? until}) {
-    final now = DateTime.now().toUtc();
+    final now = _now().toUtc();
     if (until != null && !until.toUtc().isAfter(now)) return false;
     db.beginImmediate();
     try {

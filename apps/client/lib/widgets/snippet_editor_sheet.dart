@@ -10,6 +10,8 @@ import '../platform/nex_preferences.dart';
 import 'code_editing_controller.dart';
 import 'code_input.dart';
 import 'code_language_button.dart';
+import '../platform/nex_services.dart';
+import 'pasted_photos.dart';
 import 'draft_guard.dart';
 import 'keyboard_dismisser.dart';
 import 'nex_dialog.dart';
@@ -27,17 +29,23 @@ class NexSnippetEditorSheet extends StatefulWidget {
     super.key,
     required this.initial,
     required this.preferences,
+    this.services,
+    this.noteId,
     this.draftKey,
   });
 
   final NexCodeSnippet initial;
   final NexPreferences preferences;
+  final NexServices? services;
+  final String? noteId;
   final String? draftKey;
 
   static Future<NexCodeSnippet?> show(
     BuildContext context, {
     required NexCodeSnippet initial,
     required NexPreferences preferences,
+    NexServices? services,
+    String? noteId,
     String? draftKey,
   }) async {
     try {
@@ -50,6 +58,8 @@ class NexSnippetEditorSheet extends StatefulWidget {
         builder: (_) => NexSnippetEditorSheet(
           initial: initial,
           preferences: preferences,
+          services: services,
+          noteId: noteId,
           draftKey: draftKey,
         ),
       );
@@ -63,7 +73,17 @@ class NexSnippetEditorSheet extends StatefulWidget {
 }
 
 class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
-    with NexDraftGuard<NexSnippetEditorSheet> {
+    with
+        NexDraftGuard<NexSnippetEditorSheet>,
+        PastedPhotos<NexSnippetEditorSheet> {
+  @override
+  bool get acceptingPhotos =>
+      widget.services != null && widget.noteId != null && !_closing;
+  @override
+  Future<void> requestDiscard() async {
+    if (!savingPhotos) await super.requestDiscard();
+  }
+
   late final _code = NexCodeEditingController(
     text: widget.initial.code,
     language: widget.initial.language,
@@ -173,6 +193,8 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
 
   @override
   bool get hasUnsavedChanges =>
+      hasPhotos ||
+      savingPhotos ||
       _code.text != widget.initial.code ||
       _language != widget.initial.language ||
       _rawLanguage != widget.initial.rawLanguage;
@@ -190,9 +212,14 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
   bool get _canSave => _code.text.trim().isNotEmpty;
   bool _closing = false;
 
-  void _save() {
+  Future<void> _save() async {
     if (_closing || !_canSave) return;
     _closing = true;
+    if (hasPhotos && !await savePhotos(widget.services!, widget.noteId!)) {
+      _closing = false;
+      return;
+    }
+    if (!mounted) return;
     nexDismissKeyboard(context);
     if (mounted) {
       Navigator.pop(
@@ -277,6 +304,8 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
                               nexIndentCode(_code, remove: true),
                         },
                         child: NexTextField(
+                          readOnly: savingPhotos,
+                          onImage: acceptingPhotos ? pastePhoto : null,
                           controller: _code,
                           inputFormatters: const [NexCodeInputFormatter()],
                           focusNode: _focus,
@@ -302,6 +331,7 @@ class _NexSnippetEditorSheetState extends State<NexSnippetEditorSheet>
                       ),
                     ),
                   ),
+                  if (hasPhotos) photoStrip(),
                   const SizedBox(height: NexSpacing.md),
                   Row(
                     children: [

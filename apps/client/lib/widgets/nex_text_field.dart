@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
+import '../platform/image_clipboard.dart';
 import 'line_hit.dart';
 import 'nex_paragraph_editor.dart';
 import 'text_format_menu.dart';
@@ -43,9 +44,11 @@ class NexTextField extends StatefulWidget {
     this.enableIMEPersonalizedLearning = true,
     this.formatting = false,
     this.onCopy,
+    this.onImage,
   });
 
   final TextEditingController controller;
+  final ValueChanged<KeyboardInsertedContent>? onImage;
   final FocusNode? focusNode;
   final InputDecoration decoration;
   final TextStyle? style;
@@ -120,7 +123,40 @@ class _NexTextFieldState extends State<NexTextField> {
   /// sit in rebuild on every keystroke and every frame of the keyboard's
   /// animation, so a handle being dragged was torn away mid-drag.
   late final EditableTextContextMenuBuilder _formatMenu =
-      nexFormatContextMenuBuilder(context);
+      nexFormatContextMenuBuilder(
+        context,
+        formatting: () => widget.formatting,
+        imagePaste: _imagePaste,
+      );
+
+  bool get _allowsImages =>
+      widget.onImage != null &&
+      widget.onCopy == null &&
+      widget.enabled &&
+      !widget.readOnly;
+
+  ContextMenuButtonItem? _imagePaste(EditableTextState state) {
+    if (!_allowsImages || !hasDesktopImage) return null;
+    final controller = widget.controller;
+    return ContextMenuButtonItem(
+      type: ContextMenuButtonType.paste,
+      onPressed: () {
+        if (!mounted ||
+            !state.mounted ||
+            !_allowsImages ||
+            !identical(widget.controller, controller) ||
+            !identical(state.widget.controller, controller)) {
+          return;
+        }
+        state.hideToolbar(false);
+        // Availability is only a hint. A new clipboard owner may have
+        // replaced the image with ordinary text while the menu was open.
+        if (!pasteDesktopImage(widget.onImage)) {
+          unawaited(state.pasteText(SelectionChangedCause.toolbar));
+        }
+      },
+    );
+  }
 
   final _nativeKey = GlobalKey();
 
@@ -277,9 +313,37 @@ class _NexTextFieldState extends State<NexTextField> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_usesParagraphs(widget)) return _flutter(context);
+    if (!_usesParagraphs(widget)) {
+      final child = _flutter(context);
+      if (!_allowsImages) {
+        return child;
+      }
+      return Shortcuts(
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+              const PasteTextIntent(SelectionChangedCause.keyboard),
+        },
+        child: Actions(
+          actions: {
+            PasteTextIntent: CallbackAction<PasteTextIntent>(
+              onInvoke: (intent) {
+                if (!pasteDesktopImage(widget.onImage)) {
+                  final state = _editable(
+                    _nativeKey.currentContext as Element?,
+                  );
+                  unawaited(state?.pasteText(intent.cause));
+                }
+                return null;
+              },
+            ),
+          },
+          child: child,
+        ),
+      );
+    }
 
     return NexParagraphEditor(
+      onImage: widget.onImage,
       controller: widget.controller,
       focusNode: widget.focusNode,
       asField: true,
@@ -312,6 +376,12 @@ class _NexTextFieldState extends State<NexTextField> {
         : widget.style;
     Widget field(TextDirection? direction) => TextField(
       key: _nativeKey,
+      contentInsertionConfiguration: _allowsImages
+          ? ContentInsertionConfiguration(
+              allowedMimeTypes: imagePasteTypes,
+              onContentInserted: widget.onImage!,
+            )
+          : null,
       onTap: _resolveTap,
       selectionControls: switch (Theme.of(context).platform) {
         TargetPlatform.android || TargetPlatform.fuchsia => _materialHandles,
@@ -363,7 +433,7 @@ class _NexTextFieldState extends State<NexTextField> {
       magnifierConfiguration: TextMagnifier.adaptiveMagnifierConfiguration,
       contextMenuBuilder: widget.onCopy != null
           ? _privateMenu
-          : widget.formatting
+          : widget.formatting || _allowsImages
           ? _formatMenu
           : nexReadingMenu,
     );

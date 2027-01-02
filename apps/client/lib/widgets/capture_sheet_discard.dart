@@ -9,7 +9,7 @@ extension _CaptureDiscard on _CaptureSheetState {
         _scheduling ||
         _reminding ||
         pasting ||
-        (!_voiceOn && controller.text.trim().isEmpty)) {
+        (!_voiceOn && !hasPhotos && controller.text.trim().isEmpty)) {
       return;
     }
     _askingDiscard = true;

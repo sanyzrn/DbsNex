@@ -324,7 +324,7 @@ class NexMenuRevealClipper extends CustomClipper<Rect> {
       above != oldClipper.above || progress != oldClipper.progress;
 }
 
-/// Opens a menu above a bottom toolbar, aligned with its trailing edge.
+/// Opens a menu above a toolbar; lifted anchors are centered when space allows.
 Future<T?> nexShowMenuAbove<T>({
   required BuildContext context,
   required List<PopupMenuEntry<T>> items,
@@ -349,9 +349,10 @@ Future<T?> _showDirectionalMenu<T>(
   final anchor = context.findRenderObject()! as RenderBox;
   final direction = Directionality.of(context);
   final initialAnchor = anchor.localToGlobal(Offset.zero) & anchor.size;
-  final anchorPoint =
-      initialAnchor.topLeft +
-      AlignmentDirectional.centerEnd.resolve(direction).alongSize(anchor.size);
+  final alignment = holdEffect
+      ? Alignment.center
+      : AlignmentDirectional.centerEnd.resolve(direction);
+  final anchorPoint = initialAnchor.topLeft + alignment.alongSize(anchor.size);
   final localizations = MaterialLocalizations.of(context);
   return navigator.push(
     _NexDirectionalMenuRoute<T>(
@@ -402,7 +403,7 @@ Future<T?> _showDirectionalMenu<T>(
                 preferredAbove: above,
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
-                direction: direction,
+                alignment: alignment,
                 menuConstraints: holdEffect && media.textScaler.scale(14) <= 16
                     ? const BoxConstraints(minWidth: 144, maxWidth: 200)
                     : nexMenuConstraints,
@@ -486,7 +487,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required this.above,
     required this.anchor,
     required this.available,
-    required this.direction,
+    required this.alignment,
     required this.menuConstraints,
   });
 
@@ -494,7 +495,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required bool preferredAbove,
     required Rect anchor,
     required Rect safe,
-    required TextDirection direction,
+    required Alignment alignment,
     BoxConstraints menuConstraints = nexMenuConstraints,
   }) {
     final top = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
@@ -511,7 +512,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
       above: flip ? !preferredAbove : preferredAbove,
       anchor: anchor,
       available: available.height < minRoom ? safe : available,
-      direction: direction,
+      alignment: alignment,
       menuConstraints: menuConstraints,
     );
   }
@@ -519,7 +520,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   final bool above;
   final Rect anchor;
   final Rect available;
-  final TextDirection direction;
+  final Alignment alignment;
   final BoxConstraints menuConstraints;
 
   @override
@@ -529,9 +530,8 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     final maxX = math.max(available.left, available.right - childSize.width);
-    final idealX = direction == TextDirection.ltr
-        ? anchor.right - childSize.width
-        : anchor.left;
+    final idealX =
+        anchor.left + (anchor.width - childSize.width) * (alignment.x + 1) / 2;
     return Offset(
       idealX.clamp(available.left, maxX),
       above ? available.bottom - childSize.height : available.top,
@@ -543,7 +543,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
       above != oldDelegate.above ||
       anchor != oldDelegate.anchor ||
       available != oldDelegate.available ||
-      direction != oldDelegate.direction ||
+      alignment != oldDelegate.alignment ||
       menuConstraints != oldDelegate.menuConstraints;
 }
 
