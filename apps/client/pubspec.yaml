@@ -28,6 +28,8 @@ hooks:
       path: third_party/sqlite/sqlite3.c
 
 dependencies:
+  win32: ^6.4.0
+  ffi: ^2.2.0
   flutter:
     sdk: flutter
   flutter_localizations:

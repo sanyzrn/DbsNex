@@ -260,6 +260,10 @@ extension _NexParagraphEditorView on NexParagraphEditorState {
                 ),
               ],
               imeConfiguration: _NexImeConfiguration(
+                images:
+                    widget.onImage != null &&
+                    widget.enabled &&
+                    !widget.readOnly,
                 inputType: widget.keyboardType,
                 capitalization: widget.textCapitalization,
                 personalizedLearning: widget.enableIMEPersonalizedLearning,
@@ -521,6 +525,7 @@ class _NexImeConfiguration extends SuperEditorImeConfiguration {
     required this.inputType,
     required this.capitalization,
     required this.personalizedLearning,
+    required this.images,
     required super.enableAutocorrect,
     required super.enableSuggestions,
     required super.keyboardBrightness,
@@ -530,12 +535,14 @@ class _NexImeConfiguration extends SuperEditorImeConfiguration {
   final TextInputType inputType;
   final TextCapitalization capitalization;
   final bool personalizedLearning;
+  final bool images;
 
   @override
   TextInputConfiguration toTextInputConfiguration({required int viewId}) =>
       super
           .toTextInputConfiguration(viewId: viewId)
           .copyWith(
+            allowedMimeTypes: images ? imagePasteTypes : const [],
             inputType: inputType,
             textCapitalization: capitalization,
             enableIMEPersonalizedLearning: personalizedLearning,
@@ -545,6 +552,7 @@ class _NexImeConfiguration extends SuperEditorImeConfiguration {
   bool operator ==(Object other) =>
       other is _NexImeConfiguration &&
       super == other &&
+      images == other.images &&
       inputType == other.inputType &&
       capitalization == other.capitalization &&
       personalizedLearning == other.personalizedLearning;
@@ -552,6 +560,7 @@ class _NexImeConfiguration extends SuperEditorImeConfiguration {
   @override
   int get hashCode => Object.hash(
     super.hashCode,
+    images,
     inputType,
     capitalization,
     personalizedLearning,

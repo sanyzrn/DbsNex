@@ -160,7 +160,8 @@ extension _CaptureSettle on _CaptureSheetState {
         final choice = await nexAskDuplicateLink(
           context,
           discardLabel: AppLocalizations.of(context).duplicateLinkDiscardDraft,
-          hasDraftDetails: link.words?.trim().isNotEmpty == true || hasReminder,
+          hasDraftDetails:
+              link.words?.trim().isNotEmpty == true || hasReminder || hasPhotos,
         );
         if (_disposed || !mounted || choice == null) return false;
         if (choice != DuplicateLinkChoice.copy) {
@@ -197,6 +198,14 @@ extension _CaptureSettle on _CaptureSheetState {
           );
           previewSource = await widget.services.getById(made.id) ?? made;
         }
+      }
+      // Only the receipted new link owns these files. Keep the source
+      // and request key until all attachments have been acknowledged.
+      if (hasPhotos &&
+          (_disposed ||
+              !mounted ||
+              !await savePhotos(widget.services, made.id))) {
+        return false;
       }
       await _retireDraft(sourceId);
       if (!_disposed && mounted) {

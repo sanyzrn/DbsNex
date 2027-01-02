@@ -56,6 +56,7 @@ extension _NexParagraphSelection on NexParagraphEditorState {
     if (widget.readOnly || !widget.enabled) return;
     final editor = _editor;
     final value = widget.controller.value;
+    if (pasteDesktopImage(widget.onImage)) return;
     final String? pasted;
     try {
       pasted = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
@@ -235,7 +236,9 @@ extension _NexParagraphSelection on NexParagraphEditorState {
     unawaited(() async {
       var has = false;
       try {
-        has = await Clipboard.hasStrings();
+        has =
+            (widget.onImage != null && hasDesktopImage) ||
+            await Clipboard.hasStrings();
       } catch (_) {
         // A clipboard that cannot be asked offers nothing; Paste stays off.
       }

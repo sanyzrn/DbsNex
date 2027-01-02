@@ -7,6 +7,8 @@ import 'package:nex_core/nex_core.dart';
 import 'package:nex_ui/nex_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/nex_services.dart';
+import 'pasted_photos.dart';
 import 'draft_guard.dart';
 
 import 'package:nex_ai/cloud.dart';
@@ -46,6 +48,7 @@ class NoteEditorSheet extends StatefulWidget {
     required this.initial,
     required this.preferences,
     this.client,
+    this.services,
     this.draftKey,
     this.allowEmpty = false,
     this.noteId,
@@ -63,6 +66,7 @@ class NoteEditorSheet extends StatefulWidget {
   /// The note being edited, named in the log of what left the phone when
   /// the text is sent for a rewrite.
   final String? noteId;
+  final NexServices? services;
   final String? draftKey;
   final bool allowEmpty;
   final NexPreferences preferences;
@@ -76,6 +80,7 @@ class NoteEditorSheet extends StatefulWidget {
     required String initial,
     required NexPreferences preferences,
     CloudAIAdapter Function()? client,
+    NexServices? services,
     String? draftKey,
     bool allowEmpty = false,
     String? noteId,
@@ -92,6 +97,7 @@ class NoteEditorSheet extends StatefulWidget {
           initial: initial,
           preferences: preferences,
           client: client,
+          services: services,
           draftKey: draftKey,
           allowEmpty: allowEmpty,
           noteId: noteId,
@@ -108,12 +114,25 @@ class NoteEditorSheet extends StatefulWidget {
 }
 
 class _NoteEditorSheetState extends State<NoteEditorSheet>
-    with NexDraftGuard<NoteEditorSheet> {
+    with NexDraftGuard<NoteEditorSheet>, PastedPhotos<NoteEditorSheet> {
+  @override
+  bool get acceptingPhotos =>
+      widget.services != null &&
+      widget.noteId != null &&
+      !_saving &&
+      !_closed &&
+      _running == null;
+  @override
+  Future<void> requestDiscard() async {
+    if (!savingPhotos) await super.requestDiscard();
+  }
+
   // Compare with the editor's normalized baseline to avoid phantom edits.
   late final String _savedText = nexNormalizedEditorText(widget.initial);
 
   @override
-  bool get hasUnsavedChanges => _text.text != _savedText;
+  bool get hasUnsavedChanges =>
+      hasPhotos || savingPhotos || _text.text != _savedText;
   late final TextEditingController _text = TextEditingController(
     text: _savedText,
   );
@@ -357,9 +376,14 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (_saving) return;
     _saving = true;
+    if (hasPhotos && !await savePhotos(widget.services!, widget.noteId!)) {
+      _saving = false;
+      return;
+    }
+    if (!mounted) return;
     // From here the text is the caller's; a late keystroke must not bring
     // the draft back under the save that just removed it.
     _closed = true;
@@ -413,11 +437,12 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
               child: child,
             ),
             child: NexParagraphEditor(
+              onImage: acceptingPhotos ? pastePhoto : null,
               key: _fieldKey,
               controller: _text,
               focusNode: _focus,
               autofocus: true,
-              readOnly: _running != null,
+              readOnly: savingPhotos || _running != null,
               formatting: true,
             ),
           ),
@@ -501,6 +526,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                   ),
                   const SizedBox(height: NexSpacing.sm),
                   Expanded(child: field),
+                  if (hasPhotos) photoStrip(),
                   NexReveal(
                     visible: showUndo,
                     child: Padding(
@@ -516,7 +542,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet>
                       padding: const EdgeInsets.only(top: NexSpacing.md),
                       child: _AiActions(
                         running: _running,
-                        enabled: _hasText,
+                        enabled: _hasText && !savingPhotos,
                         onPick: (style) => unawaited(_apply(style)),
                       ),
                     ),

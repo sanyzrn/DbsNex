@@ -1833,7 +1833,7 @@
   "duplicateLinkTitle": "Link already saved",
   "duplicateLinkBody": "This exact link is already in your library.",
   "duplicateLinkLater": "Later",
-  "duplicateLinkDetailsBody": "This link is already in your library. Save another copy to keep your new caption or reminder. Opening the existing note leaves that note unchanged and clears this capture.",
+  "duplicateLinkDetailsBody": "This link is already in your library. Save another copy to keep your new caption, photos or reminder. Opening the existing note leaves that note unchanged and clears this capture.",
   "duplicateLinkDiscardShare": "Discard share",
   "captureDiscardBody": "This removes the draft and any unsaved attachments, then returns you Home.",
   "captureDiscardBoth": "Discard the recording and the text you typed, or just the recording?",
