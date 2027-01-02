@@ -80,6 +80,8 @@ const nexMenuScrim = Color(0x1A000000);
 
 /// The note's hold menu isolates its source card as well as the menu.
 const nexHoldMenuScrim = Color(0x33000000);
+const nexHoldMenuEnter = Duration(milliseconds: 220);
+const nexHoldMenuExit = Duration(milliseconds: 150);
 
 /// The shadow a floating menu casts. Soft and low-opacity, so the edge reads
 /// as lifted rather than outlined.
@@ -326,14 +328,22 @@ class NexMenuRevealClipper extends CustomClipper<Rect> {
 Future<T?> nexShowMenuAbove<T>({
   required BuildContext context,
   required List<PopupMenuEntry<T>> items,
-}) => _showDirectionalMenu(context, items, above: true);
+  Widget? liftedAnchor,
+}) => _showDirectionalMenu(
+  context,
+  items,
+  above: true,
+  liftedAnchor: liftedAnchor,
+);
 
 Future<T?> _showDirectionalMenu<T>(
   BuildContext context,
   List<PopupMenuEntry<T>> items, {
   required bool above,
   bool? requestFocus,
+  Widget? liftedAnchor,
 }) {
+  final holdEffect = liftedAnchor != null;
   final navigator = Navigator.of(context);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final anchor = context.findRenderObject()! as RenderBox;
@@ -346,10 +356,16 @@ Future<T?> _showDirectionalMenu<T>(
   return navigator.push(
     _NexDirectionalMenuRoute<T>(
       anchorPoint: anchorPoint,
-      barrierColor: nexMenuScrim,
+      barrierColor: holdEffect ? Colors.transparent : nexMenuScrim,
       barrierLabel: localizations.modalBarrierDismissLabel,
-      transitionDuration: NexMotion.of(context, NexMotion.enter),
-      reverseTransitionDuration: NexMotion.of(context, NexMotion.standard),
+      transitionDuration: NexMotion.of(
+        context,
+        holdEffect ? nexHoldMenuEnter : NexMotion.enter,
+      ),
+      reverseTransitionDuration: NexMotion.of(
+        context,
+        holdEffect ? nexHoldMenuExit : NexMotion.standard,
+      ),
       requestFocus: requestFocus,
       transitionBuilder: (_, _, _, child) => child,
       pageBuilder: (dialogContext, animation, _) {
@@ -387,8 +403,11 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
+                menuConstraints: holdEffect && media.textScaler.scale(14) <= 16
+                    ? const BoxConstraints(minWidth: 144, maxWidth: 200)
+                    : nexMenuConstraints,
               );
-              return CustomSingleChildLayout(
+              final menu = CustomSingleChildLayout(
                 delegate: layout,
                 child: AnimatedBuilder(
                   animation: animation,
@@ -412,6 +431,31 @@ Future<T?> _showDirectionalMenu<T>(
                     child: NexMenuPanel(children: items),
                   ),
                 ),
+              );
+              if (liftedAnchor == null) return menu;
+              // Paint the sharp trigger after the shared hold-menu backdrop.
+              // The transparent route barrier still handles outside taps.
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: animation,
+                      builder: (_, _) => NexHoldMenuBackdrop(
+                        strength: NexMotion.curve.transform(animation.value),
+                      ),
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: currentAnchor.shift(-region.topLeft),
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: Center(child: liftedAnchor),
+                      ),
+                    ),
+                  ),
+                  menu,
+                ],
               );
             },
           ),
@@ -443,6 +487,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required this.anchor,
     required this.available,
     required this.direction,
+    required this.menuConstraints,
   });
 
   factory _DirectionalMenuLayout.fit({
@@ -450,6 +495,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required Rect anchor,
     required Rect safe,
     required TextDirection direction,
+    BoxConstraints menuConstraints = nexMenuConstraints,
   }) {
     final top = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
     final bottom = (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
@@ -466,6 +512,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
       anchor: anchor,
       available: available.height < minRoom ? safe : available,
       direction: direction,
+      menuConstraints: menuConstraints,
     );
   }
 
@@ -473,10 +520,11 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   final Rect anchor;
   final Rect available;
   final TextDirection direction;
+  final BoxConstraints menuConstraints;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      nexMenuConstraints.enforce(BoxConstraints.loose(available.size));
+      menuConstraints.enforce(BoxConstraints.loose(available.size));
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -495,7 +543,8 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
       above != oldDelegate.above ||
       anchor != oldDelegate.anchor ||
       available != oldDelegate.available ||
-      direction != oldDelegate.direction;
+      direction != oldDelegate.direction ||
+      menuConstraints != oldDelegate.menuConstraints;
 }
 
 /// Interactive controls that stay in an anchored menu while their state changes.

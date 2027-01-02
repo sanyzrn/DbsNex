@@ -73,6 +73,7 @@ class _BriefScreenState extends State<BriefScreen> {
   Widget _body(BuildContext context, AppLocalizations l10n) {
     final prefs = widget.preferences;
     final style = prefs.briefStyle;
+    final styles = _styles(l10n);
     final hasModel = prefs.aiEnabled && aiTextAvailableWith(prefs.aiProvider);
 
     return ListView(
@@ -109,20 +110,17 @@ class _BriefScreenState extends State<BriefScreen> {
             title: l10n.briefStyleLabel,
             showHeading: false,
             children: [
-              NexSettingsPicker<NexBriefStyle>(
+              NexSettingsField(
                 icon: Icons.auto_awesome_outlined,
                 label: l10n.briefStyleLabel,
-                options: [
-                  for (final entry in _styles(l10n))
-                    NexSettingOption(
-                      entry.value,
-                      entry.label,
-                      description: entry.about,
-                      icon: entry.icon,
-                    ),
-                ],
-                selected: style,
-                onSelected: (value) => unawaited(prefs.setBriefStyle(value)),
+                note: styles
+                    .firstWhere((entry) => entry.value == style)
+                    .description,
+                child: NexSettingsChoices<NexBriefStyle>(
+                  selected: style,
+                  options: styles,
+                  onSelected: (value) => unawaited(prefs.setBriefStyle(value)),
+                ),
               ),
               if (!style.usesModel || !hasModel)
                 Padding(
@@ -267,52 +265,33 @@ class _BriefScreenState extends State<BriefScreen> {
     if (confirmed == true) await prefs.setAiSummaryUnlimited(true);
   }
 
-  List<_StyleEntry> _styles(AppLocalizations l10n) => [
-    _StyleEntry(
-      value: NexBriefStyle.assistant,
-      icon: Icons.smart_toy_outlined,
-      label: l10n.briefStyleAssistant,
-      about: l10n.briefStyleAssistantAbout,
+  List<NexSettingOption<NexBriefStyle>> _styles(AppLocalizations l10n) => [
+    NexSettingOption(
+      NexBriefStyle.assistant,
+      l10n.briefStyleAssistant,
+      description: l10n.briefStyleAssistantAbout,
     ),
-    _StyleEntry(
-      value: NexBriefStyle.blended,
-      icon: Icons.auto_awesome_outlined,
-      label: l10n.briefStyleBlended,
-      about: l10n.briefStyleBlendedAbout,
+    NexSettingOption(
+      NexBriefStyle.blended,
+      l10n.briefStyleBlended,
+      description: l10n.briefStyleBlendedAbout,
     ),
-    _StyleEntry(
-      value: NexBriefStyle.report,
-      icon: Icons.checklist_outlined,
-      label: l10n.briefStyleReport,
-      about: l10n.briefStyleReportAbout,
+    NexSettingOption(
+      NexBriefStyle.report,
+      l10n.briefStyleReport,
+      description: l10n.briefStyleReportAbout,
     ),
-    _StyleEntry(
-      value: NexBriefStyle.planner,
-      icon: Icons.flag_outlined,
-      label: l10n.briefStylePlanner,
-      about: l10n.briefStylePlannerAbout,
+    NexSettingOption(
+      NexBriefStyle.planner,
+      l10n.briefStylePlanner,
+      description: l10n.briefStylePlannerAbout,
     ),
-    _StyleEntry(
-      value: NexBriefStyle.custom,
-      icon: Icons.tune,
-      label: l10n.briefStyleCustom,
-      about: l10n.briefStyleCustomAbout,
+    NexSettingOption(
+      NexBriefStyle.custom,
+      l10n.briefStyleCustom,
+      description: l10n.briefStyleCustomAbout,
     ),
   ];
-}
-
-class _StyleEntry {
-  const _StyleEntry({
-    required this.value,
-    required this.icon,
-    required this.label,
-    required this.about,
-  });
-
-  final NexBriefStyle value;
-  final IconData icon;
-  final String label;
-  final String about;
 }
 
 class _Note extends StatelessWidget {

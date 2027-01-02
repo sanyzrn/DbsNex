@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/timeline_shelves.dart';
 import '../widgets/choice_cards.dart';
+import 'home_control_center_settings.dart';
 
 enum _LayoutKey { theme, sections, view, arrange, density }
 
@@ -196,12 +197,23 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: nexMinTapTarget),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(l.layoutTitle, style: theme.textTheme.titleLarge),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(l.layoutTitle, style: theme.textTheme.titleLarge),
+                ),
+                IconButton(
+                  key: const ValueKey('layout-manage-controls'),
+                  tooltip: l.controlCenterCustomizeHint,
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () => Navigator.of(context).push<void>(
+                    NexPageRoute<void>(
+                      builder: (_) =>
+                          HomeControlCenterSettings(preferences: preferences),
+                    ),
+                  ),
+                ),
+              ],
             ),
             if (visible.isEmpty)
               Padding(
@@ -222,26 +234,33 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
                   ),
                   NexHomeControl.view => _ControlGroup(
                     title: l.controlCenterDisplay,
+                    framed: false,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final largeText =
                             MediaQuery.textScalerOf(context).scale(12) >= 19;
-                        final view = _ChoiceOptions(
-                          choices: options[_LayoutKey.view]!,
-                          sections: false,
-                          compact: true,
+                        final view = _ControlFrame(
+                          key: const ValueKey('layout-view-frame'),
+                          child: _ChoiceOptions(
+                            choices: options[_LayoutKey.view]!,
+                            sections: false,
+                            compact: true,
+                          ),
                         );
-                        final density = _ChoiceOptions(
-                          choices: options[_LayoutKey.density]!,
-                          sections: false,
-                          compact: true,
+                        final density = _ControlFrame(
+                          key: const ValueKey('layout-density-frame'),
+                          child: _ChoiceOptions(
+                            choices: options[_LayoutKey.density]!,
+                            sections: false,
+                            compact: true,
+                          ),
                         );
-                        if (largeText || constraints.maxWidth < 260) {
+                        if (largeText || constraints.maxWidth < 280) {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               view,
-                              const SizedBox(height: NexSpacing.xs),
+                              const SizedBox(height: NexSpacing.sm),
                               density,
                             ],
                           );
@@ -298,10 +317,15 @@ class _HomeLayoutSheetState extends State<HomeLayoutSheet> {
 }
 
 class _ControlGroup extends StatelessWidget {
-  const _ControlGroup({required this.title, required this.child});
+  const _ControlGroup({
+    required this.title,
+    required this.child,
+    this.framed = true,
+  });
 
   final String title;
   final Widget child;
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
@@ -316,19 +340,31 @@ class _ControlGroup extends StatelessWidget {
           ),
         ),
         const SizedBox(height: NexSpacing.xs),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.58,
-            ),
-            borderRadius: BorderRadius.circular(NexRadius.lg),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(NexSpacing.xs),
-            child: child,
-          ),
-        ),
+        if (framed) _ControlFrame(child: child) else child,
       ],
+    );
+  }
+}
+
+class _ControlFrame extends StatelessWidget {
+  const _ControlFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.58,
+        ),
+        borderRadius: BorderRadius.circular(NexRadius.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(NexSpacing.xs),
+        child: child,
+      ),
     );
   }
 }

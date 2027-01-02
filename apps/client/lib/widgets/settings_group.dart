@@ -11,8 +11,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:nex_ui/nex_ui.dart';
 
-import 'nex_dialog.dart';
-
 /// One labelled card, the same shape Settings uses for its groups.
 class NexSettingsGroup extends StatelessWidget {
   const NexSettingsGroup({
@@ -135,12 +133,11 @@ class NexSettingsField extends StatelessWidget {
 
 /// A compact option shared by the assistant and Recap settings.
 class NexSettingOption<T> {
-  const NexSettingOption(this.value, this.label, {this.description, this.icon});
+  const NexSettingOption(this.value, this.label, {this.description});
 
   final T value;
   final String label;
   final String? description;
-  final IconData? icon;
 }
 
 /// A compact, wrapping choice control that keeps the normal tap target size,
@@ -185,88 +182,6 @@ class NexSettingsChoices<T> extends StatelessWidget {
             },
           ),
       ],
-    );
-  }
-}
-
-/// One compact row, with the full set of options in an accessible dialog.
-/// Descriptions stay available without taking up the whole settings page.
-class NexSettingsPicker<T> extends StatelessWidget {
-  const NexSettingsPicker({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.options,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final IconData icon;
-  final String label;
-  final List<NexSettingOption<T>> options;
-  final T selected;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final choice = options.firstWhere((option) => option.value == selected);
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      subtitle: Text(
-        choice.description == null
-            ? choice.label
-            : '${choice.label} · ${choice.description}',
-      ),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () async {
-        final result = await nexShowDialog<T>(
-          context: context,
-          builder: (dialogContext) => NexAlertDialog(
-            title: Text(label),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(
-                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
-                ),
-              ),
-            ],
-            content: SizedBox(
-              width: double.maxFinite,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final option in options)
-                      ListTile(
-                        leading: option.icon == null ? null : Icon(option.icon),
-                        title: Text(option.label),
-                        subtitle: option.description == null
-                            ? null
-                            : Text(option.description!),
-                        trailing: option.value == selected
-                            ? Icon(
-                                Icons.check_circle,
-                                color: Theme.of(dialogContext)
-                                    .colorScheme
-                                    .primary,
-                              )
-                            : null,
-                        selected: option.value == selected,
-                        onTap: () => Navigator.pop(dialogContext, option.value),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-        if (result != null && result != selected && context.mounted) {
-          nexTick();
-          onSelected(result);
-        }
-      },
     );
   }
 }

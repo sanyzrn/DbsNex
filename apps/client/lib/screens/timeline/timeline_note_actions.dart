@@ -762,7 +762,10 @@ extension _TimelineNoteActions on TimelineScreenState {
       localScrim: folderId != null,
       customAccent:
           prefs.accentSeed != null || prefs.effectiveThemePreset != 'classic',
-      onRoute: (route) => closed ??= route.completed,
+      onRoute: (route) {
+        closed ??= route.completed;
+        if (folderId != null) _followNestedFolderScrim(route);
+      },
       builder: (_) => details,
     );
     // Let the sheet clear the card before the accent starts to fade in.

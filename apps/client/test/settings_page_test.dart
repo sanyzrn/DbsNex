@@ -260,6 +260,18 @@ void main() {
             ),
             showBirthday ? findsOneWidget : findsNothing,
           );
+          final badge = find.byKey(const ValueKey('settings-profile-birthday'));
+          expect(badge, showBirthday ? findsOneWidget : findsNothing);
+          if (showBirthday) {
+            expect(tester.widget<ProfileBirthdayBadge>(badge), isNotNull);
+            final icon = tester.widget<Icon>(
+              find.descendant(
+                of: badge,
+                matching: find.byIcon(Icons.cake_outlined),
+              ),
+            );
+            expect(icon.size, 16);
+          }
           expect(portrait, showPortrait ? findsOneWidget : findsNothing);
           expect(
             find.descendant(

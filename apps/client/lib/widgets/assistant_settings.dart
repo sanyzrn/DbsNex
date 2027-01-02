@@ -112,38 +112,40 @@ class _AssistantSettingsBodyState extends State<AssistantSettingsBody> {
                         ),
                       ),
               ),
-              NexSettingsPicker<AiResponseStyle>(
+              NexSettingsField(
                 icon: Icons.record_voice_over_outlined,
                 label: l10n.assistantResponseStyle,
-                selected: preferences.aiResponseStyle,
-                onSelected: (value) =>
-                    unawaited(preferences.setAiResponseStyle(value)),
-                options: [
-                  NexSettingOption(
-                    AiResponseStyle.natural,
-                    l10n.assistantStyleNatural,
-                  ),
-                  NexSettingOption(
-                    AiResponseStyle.friendly,
-                    l10n.assistantStyleFriendly,
-                  ),
-                  NexSettingOption(
-                    AiResponseStyle.formal,
-                    l10n.assistantStyleFormal,
-                  ),
-                  NexSettingOption(
-                    AiResponseStyle.serious,
-                    l10n.assistantStyleSerious,
-                  ),
-                  NexSettingOption(
-                    AiResponseStyle.romantic,
-                    l10n.assistantStyleRomantic,
-                  ),
-                  NexSettingOption(
-                    AiResponseStyle.custom,
-                    l10n.assistantStyleCustom,
-                  ),
-                ],
+                child: NexSettingsChoices<AiResponseStyle>(
+                  selected: preferences.aiResponseStyle,
+                  onSelected: (value) =>
+                      unawaited(preferences.setAiResponseStyle(value)),
+                  options: [
+                    NexSettingOption(
+                      AiResponseStyle.natural,
+                      l10n.assistantStyleNatural,
+                    ),
+                    NexSettingOption(
+                      AiResponseStyle.friendly,
+                      l10n.assistantStyleFriendly,
+                    ),
+                    NexSettingOption(
+                      AiResponseStyle.formal,
+                      l10n.assistantStyleFormal,
+                    ),
+                    NexSettingOption(
+                      AiResponseStyle.serious,
+                      l10n.assistantStyleSerious,
+                    ),
+                    NexSettingOption(
+                      AiResponseStyle.romantic,
+                      l10n.assistantStyleRomantic,
+                    ),
+                    NexSettingOption(
+                      AiResponseStyle.custom,
+                      l10n.assistantStyleCustom,
+                    ),
+                  ],
+                ),
               ),
               if (preferences.aiResponseStyle == AiResponseStyle.custom)
                 NexSettingsField(

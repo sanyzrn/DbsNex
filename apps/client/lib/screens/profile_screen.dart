@@ -53,11 +53,17 @@ class _ProfileScreenState extends State<ProfileScreen>
   void discardDraft() => widget.preferences.editorDrafts?.clear('profile');
   String _lastName = '';
   String _lastBio = '';
+  DateTime? _lastBirthday;
 
   void _snapshot() {
-    if (_name.text == _lastName && _bio.text == _lastBio) return;
+    if (_name.text == _lastName &&
+        _bio.text == _lastBio &&
+        _birthday == _lastBirthday) {
+      return;
+    }
     _lastName = _name.text;
     _lastBio = _bio.text;
+    _lastBirthday = _birthday;
     widget.preferences.editorDrafts?.writeSoon('profile', {
       'name': _name.text,
       'bio': _bio.text,
@@ -77,6 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
     _lastName = _name.text;
     _lastBio = _bio.text;
+    _lastBirthday = _birthday;
     _name.addListener(_snapshot);
     _bio.addListener(_snapshot);
     if (widget.openPortrait) {
@@ -248,7 +255,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       last: now,
     );
     if (picked != null && mounted) {
-      setState(() => _birthday = picked);
+      _birthday = picked;
       _snapshot();
     }
   }
@@ -295,10 +302,12 @@ class _ProfileScreenState extends State<ProfileScreen>
         appBar: NexAppBar(
           title: Text(l10n.profileTitle),
           actions: [
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: Text(l10n.save),
-            ),
+            if (hasUnsavedChanges || _saving)
+              TextButton(
+                key: const ValueKey('profile-save'),
+                onPressed: _saving ? null : _save,
+                child: Text(l10n.save),
+              ),
           ],
         ),
         body: NexScrollFrame(
@@ -361,7 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   onClear: _birthday == null
                       ? null
                       : () {
-                          setState(() => _birthday = null);
+                          _birthday = null;
                           _snapshot();
                         },
                 ),

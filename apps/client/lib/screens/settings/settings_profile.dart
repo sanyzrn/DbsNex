@@ -347,30 +347,28 @@ class _ProfileCard extends StatelessWidget {
                           ],
                           if (birthday != null) ...[
                             const SizedBox(height: NexSpacing.xs),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.cake_outlined,
-                                  size: NexSpacing.md,
-                                  color: ink,
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: ProfileBirthdayBadge(
+                                key: const ValueKey(
+                                  'settings-profile-birthday',
                                 ),
-                                const SizedBox(width: NexSpacing.xs),
-                                Flexible(
-                                  child: Text(
-                                    profileBirthdayCountdown(
-                                      l10n,
-                                      profileBirthdayInfo(
-                                        birthday,
-                                        DateTime.now(),
-                                        solar: preferences.solarCalendar,
-                                      ).daysUntil,
-                                    ),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: ink,
-                                    ),
-                                  ),
+                                line: profileBirthdayCountdown(
+                                  l10n,
+                                  profileBirthdayInfo(
+                                    birthday,
+                                    DateTime.now(),
+                                    solar: preferences.solarCalendar,
+                                  ).daysUntil,
                                 ),
-                              ],
+                                color:
+                                    const {
+                                      'classic',
+                                      'graphite',
+                                    }.contains(preferences.effectiveThemePreset)
+                                    ? scheme.onSurface
+                                    : null,
+                              ),
                             ),
                           ],
                           if (summary.isNotEmpty) ...[

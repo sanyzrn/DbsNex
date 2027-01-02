@@ -115,6 +115,16 @@ void main() {
           findsOneWidget,
         );
       }
+      final viewFrame = tester.getRect(
+        find.byKey(const ValueKey('layout-view-frame')),
+      );
+      final densityFrame = tester.getRect(
+        find.byKey(const ValueKey('layout-density-frame')),
+      );
+      final gap = locale == 'fa'
+          ? viewFrame.left - densityFrame.right
+          : densityFrame.left - viewFrame.right;
+      expect(gap, closeTo(NexSpacing.sm, 0.1));
       final gridChoice = _option('view-grid');
       await tester.ensureVisible(gridChoice);
       await tester.pumpAndSettle();
@@ -267,16 +277,8 @@ void main() {
         tester.getTopLeft(_group('randomTheme')).dy,
         lessThan(tester.getTopLeft(_group('theme')).dy),
       );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await openHomeSettings(tester);
-      await _tap(tester, category);
-      await tester.scrollUntilVisible(
-        settings,
-        250,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await _tap(tester, settings);
+      await _tap(tester, find.byKey(const ValueKey('layout-manage-controls')));
+      expect(find.byType(HomeControlCenterSettings), findsOneWidget);
       await _tap(tester, find.byKey(const ValueKey('control-center-reset')));
       expect(
         p.homeControlCenter.map((entry) => entry.control),
@@ -285,6 +287,10 @@ void main() {
       expect(p.homeControlCenter.every((entry) => entry.visible), isTrue);
       expect(p.timelineGrid, isTrue);
       expect(p.cardDensity, NexCardDensity.readable);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeLayoutSheet), findsOneWidget);
+      expect(_group('view'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

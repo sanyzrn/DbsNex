@@ -182,38 +182,10 @@ class ProfileHeader extends StatelessWidget {
                     nameLabel,
                   if (birthdayLine case final line?) ...[
                     const SizedBox(height: NexSpacing.sm),
-                    DecoratedBox(
+                    ProfileBirthdayBadge(
                       key: const ValueKey('profile-header-birthday'),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(NexRadius.xl),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: NexSpacing.md,
-                          vertical: NexSpacing.xs,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.cake_outlined,
-                              size: 16,
-                              color: birthdayColor ?? ink,
-                            ),
-                            const SizedBox(width: NexSpacing.xs),
-                            Flexible(
-                              child: Text(
-                                line,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: birthdayColor ?? ink,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      line: line,
+                      color: birthdayColor,
                     ),
                   ],
                   if (footer case final content?) ...[
@@ -231,6 +203,47 @@ class ProfileHeader extends StatelessWidget {
 }
 
 const nexProfileAvatarSize = 112.0;
+
+/// Shared countdown capsule, identical on the profile and Settings headers.
+class ProfileBirthdayBadge extends StatelessWidget {
+  const ProfileBirthdayBadge({super.key, required this.line, this.color});
+
+  final String line;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ink = color ?? scheme.onPrimaryContainer;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(NexRadius.xl),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: NexSpacing.md,
+          vertical: NexSpacing.xs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cake_outlined, size: 16, color: ink),
+            const SizedBox(width: NexSpacing.xs),
+            Flexible(
+              child: Text(
+                line,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelLarge?.copyWith(color: ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// The picture, or the name's initials, on a ring the colour of the page —
 /// with a camera badge saying it can be changed. The whole of it is the

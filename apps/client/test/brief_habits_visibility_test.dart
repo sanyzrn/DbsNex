@@ -59,11 +59,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(BriefScreen)));
-    await tester.tap(find.text(l10n.briefStyleLabel));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.briefStyleReport));
+    final report = find.widgetWithText(ChoiceChip, l10n.briefStyleReport);
+    expect(report, findsOneWidget);
+    expect(find.text(l10n.briefStyleAssistantAbout), findsOneWidget);
+    await tester.tap(report);
     await tester.pumpAndSettle();
     expect(h.preferences.briefStyle, NexBriefStyle.report);
+    expect(tester.widget<ChoiceChip>(report).selected, isTrue);
+    expect(find.text(l10n.briefStyleReportAbout), findsOneWidget);
     expect(find.text(l10n.briefOffline), findsOneWidget);
     expect(find.byKey(const ValueKey('brief-unlimited-tokens')), findsNothing);
     await tester.tap(find.text(l10n.assistantLengthFull));

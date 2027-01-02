@@ -1,5 +1,30 @@
 part of '../settings_sheet.dart';
 
+class _CardAppearanceScreen extends StatelessWidget {
+  const _CardAppearanceScreen({required this.preferences});
+
+  final NexPreferences preferences;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: NexAppBar(title: Text(AppLocalizations.of(context).cardLabTitle)),
+    body: ListenableBuilder(
+      listenable: preferences,
+      builder: (context, _) => NexScrollFrame(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.md,
+            NexSpacing.lg + nexBottomInset(context),
+          ),
+          children: [_CardAppearancePanel(preferences: preferences)],
+        ),
+      ),
+    ),
+  );
+}
+
 /// The controls used to live in the hidden Developer Lab. This section reads
 /// the same preference values, with two representative surfaces painted from
 /// the same wash and edge tokens as Home. Nothing here needs real note data.
@@ -15,8 +40,6 @@ class _CardAppearancePanel extends StatelessWidget {
     final appearance = preferences.cardAppearance;
     return NexPanel(
       key: const ValueKey('card-appearance-panel'),
-      title: l10n.cardLabTitle,
-      icon: Icons.style_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

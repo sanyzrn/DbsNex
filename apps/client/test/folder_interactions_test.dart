@@ -357,15 +357,27 @@ void main() {
     },
   );
   testWidgets(
-    'Only the folder dims for details and a removed folder closes on return',
+    'Nested details double Home dimming and keep normal folder dimming',
     (t) async {
       await start(t);
       await tap(t, tile);
-      await tap(
-        t,
-        find.descendant(of: panel, matching: find.byType(NexNoteGridCard)),
+      final homeShade = find.byKey(const ValueKey('nested-folder-home-scrim'));
+      expect(homeShade, findsNothing);
+      final card = find.descendant(
+        of: panel,
+        matching: find.byType(NexNoteGridCard),
       );
+      await tap(t, card);
       final shade = find.byKey(const ValueKey('note-local-scrim'));
+      expect(homeShade, findsOneWidget);
+      final base = t.widget<ColoredBox>(shade).color.a;
+      final extra = t.widget<ColoredBox>(homeShade).color.a;
+      expect(base, closeTo(0.45, 0.004));
+      expect(base + (1 - base) * extra, closeTo(0.9, 0.004));
+      expect(
+        find.ancestor(of: homeShade, matching: find.byType(TimelineScreen)),
+        findsOneWidget,
+      );
       expect(shade, findsOneWidget);
       expect(
         find.ancestor(of: shade, matching: find.byType(NexNoteDepthSurface)),
@@ -375,12 +387,20 @@ void main() {
         find.ancestor(of: shade, matching: find.byType(TimelineScreen)),
         findsNothing,
       );
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(homeShade, findsNothing);
+      expect(shade, findsNothing);
+      expect(panel, findsOneWidget);
+      await tap(t, card);
+      expect(homeShade, findsOneWidget);
       await services.changeFolder(
         FolderChange(FolderAction.dissolve, services.homeFolders.find('a')!),
       );
       await t.pumpAndSettle();
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
+      expect(homeShade, findsNothing);
       expect(shade, findsNothing);
       expect(panel, findsNothing);
       expect(find.text('Inside project'), findsOneWidget);
