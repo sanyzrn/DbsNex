@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -125,40 +126,58 @@ mixin PastedPhotos<T extends StatefulWidget> on State<T> {
     });
   }
 
-  Widget photoStrip() => SizedBox(
-    height: NexSpacing.xl * 2,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      children: [
-        for (final image in _images)
-          Stack(
-            alignment: AlignmentDirectional.topEnd,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(NexRadius.sm),
-                child: Image.memory(
-                  image.bytes,
-                  width: NexSpacing.xl * 3,
-                  height: NexSpacing.xl * 2,
-                  fit: BoxFit.cover,
-                  cacheWidth: 192,
-                  cacheHeight: 128,
+  ImageProvider _thumbnail(PastedPhoto photo) =>
+      ResizeImage(MemoryImage(photo.bytes), width: 192, height: 128);
+
+  // ResizeImage's cache key holds the full encoded clipboard payload.
+  // Evict it on removal, commit and dismissal, even if no file was created.
+  void _forget(PastedPhoto photo) {
+    _images.remove(photo);
+    _reserved -= photo.bytes.length;
+    unawaited(_thumbnail(photo).evict());
+  }
+
+  @override
+  void dispose() {
+    for (final image in _images) {
+      unawaited(_thumbnail(image).evict());
+    }
+    super.dispose();
+  }
+
+  Widget photoStrip() => TextFieldTapRegion(
+    child: SizedBox(
+      height: NexSpacing.xl * 2,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final image in _images)
+            Stack(
+              alignment: AlignmentDirectional.topEnd,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(NexRadius.sm),
+                  child: Image(
+                    image: _thumbnail(image),
+                    width: NexSpacing.xl * 3,
+                    height: NexSpacing.xl * 2,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined),
+                  ),
                 ),
-              ),
-              IconButton.filledTonal(
-                tooltip: AppLocalizations.of(context).attachRemove,
-                icon: const Icon(Icons.close),
-                onPressed: _savingPhotos
-                    ? null
-                    : () => setState(() {
-                        _images.remove(image);
-                        _reserved -= image.bytes.length;
-                      }),
-              ),
-            ],
-          ),
-        if (_pending > 0) const Center(child: CircularProgressIndicator()),
-      ],
+                IconButton.filledTonal(
+                  tooltip: AppLocalizations.of(context).attachRemove,
+                  icon: const Icon(Icons.close),
+                  onPressed: _savingPhotos
+                      ? null
+                      : () => setState(() => _forget(image)),
+                ),
+              ],
+            ),
+          if (_pending > 0) const Center(child: CircularProgressIndicator()),
+        ],
+      ),
     ),
   );
 
@@ -189,13 +208,19 @@ mixin PastedPhotos<T extends StatefulWidget> on State<T> {
         );
         if (edited == null || !mounted) return false;
         if (!identical(edited, first.bytes)) {
-          _images[0] = await validatePastedPhoto(
+          final replacement = await validatePastedPhoto(
             KeyboardInsertedContent(
               mimeType: _mime(edited) ?? '',
               uri: '',
               data: edited,
             ),
           );
+          if (_reserved + edited.length - first.bytes.length >
+              32 * 1024 * 1024) {
+            throw const FormatException('Edited photo exceeds draft limit');
+          }
+          unawaited(_thumbnail(first).evict());
+          _images[0] = replacement;
           _reserved += edited.length - first.bytes.length;
         }
       }
@@ -214,49 +239,50 @@ mixin PastedPhotos<T extends StatefulWidget> on State<T> {
           var keep = false;
           try {
             await dest.writeAsBytes(image.bytes, flush: true);
+            // Once sent to storage, a failed reply can follow COMMIT. Keep
+            // the file until a receipt or attachment lookup resolves this.
+            keep = true;
             if (id == null) {
-              final note = await services.worker.captureShared({
-                'requestId': _request,
-                'type': 'shared_photo',
-                'mediaUri': dest.path,
-                'mediaHash': image.hash,
-                'mimeType': image.mime,
-              });
-              if (note == null) throw StateError('Photo refused');
-              keep = note.mediaUri == dest.path;
+              Note? note;
+              try {
+                note = await services.worker.captureShared({
+                  'requestId': _request,
+                  'type': 'shared_photo',
+                  'mediaUri': dest.path,
+                  'mediaHash': image.hash,
+                  'mimeType': image.mime,
+                });
+              } catch (_) {
+                note = await services.worker.capturedFor(_request);
+              }
+              keep = note?.mediaUri == dest.path;
+              if (note == null || note.mediaHash != image.hash) {
+                throw StateError('Photo refused');
+              }
               id = _photoNote = note.id;
               committed?.call(id);
             } else {
-              final attachment = await services.attachStored(
-                id,
-                mediaUri: dest.path,
-                mediaHash: image.hash,
-                kind: AttachmentKind.photo,
-                mimeType: image.mime,
-                refresh: false,
-              );
-              if (attachment == null) throw StateError('Attachment refused');
-              keep = attachment.mediaUri == dest.path;
+              try {
+                final attachment = await services.attachStored(
+                  id,
+                  mediaUri: dest.path,
+                  mediaHash: image.hash,
+                  kind: AttachmentKind.photo,
+                  mimeType: image.mime,
+                  refresh: false,
+                );
+                keep = attachment?.mediaUri == dest.path;
+              } catch (_) {
+                keep = (await services.attachmentsFor(id))
+                    .any((a) => a.mediaUri == dest.path);
+              }
+              if (!keep) throw StateError('Attachment refused');
             }
-          } catch (_) {
-            // A lost worker reply can follow a successful commit.
-            if (id == null) {
-              keep = true;
-              keep =
-                  (await services.worker.capturedFor(_request))?.mediaUri ==
-                  dest.path;
-            } else {
-              keep = true;
-              keep = (await services.attachmentsFor(id))
-                  .any((a) => a.mediaUri == dest.path);
-            }
-            rethrow;
           } finally {
             if (!keep && await dest.exists()) await dest.delete();
           }
         }
-        _images.removeAt(0);
-        _reserved -= image.bytes.length;
+        _forget(image);
       }
       try {
         await services.refreshTimeline();

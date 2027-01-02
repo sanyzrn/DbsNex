@@ -8,7 +8,7 @@ class _NexImeActions extends DeltaTextInputClientDecorator {
   void performPrivateCommand(String action, Map<String, dynamic> data) {
     if (action == ParagraphMessenger.command) {
       final image = ParagraphMessenger.pending;
-      if (image != null && identical(ParagraphMessenger.receiver, this)) {
+      if (image != null && identical(ParagraphMessenger.receiver, receive)) {
         insertContent(image);
       }
       return;
@@ -28,8 +28,8 @@ class _NexImeActions extends DeltaTextInputClientDecorator {
   set client(DeltaTextInputClient? value) {
     super.client = value;
     if (value != null) {
-      ParagraphMessenger.receiver = this;
-    } else if (identical(ParagraphMessenger.receiver, this)) {
+      ParagraphMessenger.receiver = receive;
+    } else if (identical(ParagraphMessenger.receiver, receive)) {
       ParagraphMessenger.receiver = null;
     }
     _documentClient = value is DocumentImeInputClient ? value : null;

@@ -78,9 +78,14 @@ void main() {
       await tester.pumpAndSettle();
       await commit(tester, png);
       await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+      final thumbnail = tester.widget<Image>(find.byType(Image).first).image;
       await tester.tap(find.byIcon(Icons.close).first);
       await tester.pumpAndSettle();
       expect(find.byType(Image), findsNothing);
+      final status = await thumbnail.obtainCacheStatus(
+        configuration: ImageConfiguration.empty,
+      );
+      expect(status?.keepAlive, isFalse);
       expect(Directory(h.mediaDir).listSync(), isEmpty);
       await commit(tester, png);
       await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
@@ -199,12 +204,48 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'A vault-style private clipboard blocks rich content even with a receiver',
+    (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final images = <KeyboardInsertedContent>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NexTextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: null,
+              onImage: images.add,
+              onCopy: (_) async {},
+              enableIMEPersonalizedLearning: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.testTextInput.setClientArgs?['contentCommitMimeTypes'],
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField))
+            .contentInsertionConfiguration,
+        isNull,
+      );
+      expect(images, isEmpty);
+    },
+  );
   for (final text in ['', 'شروع hello']) {
     testWidgets('Capture keeps unique pasted photos with "$text"', (
       tester,
     ) async {
       final h = await NexTestHarness.create();
       addTearDown(h.dispose);
+      // Exercise an actual SQLite commit followed by a missing worker reply.
+      if (text.isEmpty) h.db.failSharedReplies = 1;
       String? id;
       await tester.pumpWidget(
         MaterialApp(
@@ -241,6 +282,7 @@ void main() {
       expect(find.byType(Image), findsNothing);
       await tester.pumpAndSettle();
       expect(id, isNotNull);
+      expect(h.db.failSharedReplies, 0);
       final note = await h.services.getById(id!);
       expect(note?.content ?? '', text);
       expect(

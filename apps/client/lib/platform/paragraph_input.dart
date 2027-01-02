@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -18,9 +19,11 @@ class NexInputBinding extends WidgetsFlutterBinding {
 class ParagraphMessenger extends BinaryMessenger {
   const ParagraphMessenger(this.delegate);
   final BinaryMessenger delegate;
-  static Object? receiver;
+  static ValueGetter<ValueChanged<KeyboardInsertedContent>?>? receiver;
   static const command = 'nex.paragraph.commitContent';
-  static KeyboardInsertedContent? pending;
+  static final _contentKey = Object();
+  static KeyboardInsertedContent? get pending =>
+      Zone.current[_contentKey] as KeyboardInsertedContent?;
 
   @override
   Future<ByteData?>? send(String channel, ByteData? message) =>
@@ -47,7 +50,7 @@ class ParagraphMessenger extends BinaryMessenger {
     ByteData? data,
     MessageHandler handler,
   ) async {
-    if (receiver == null || data == null) return handler(data);
+    if (data == null || receiver?.call() == null) return handler(data);
     // Don't decode deltas twice. Android encodes the method before its args.
     final prefix = String.fromCharCodes(
       data.buffer.asUint8List(
@@ -76,19 +79,19 @@ class ParagraphMessenger extends BinaryMessenger {
             ? Uint8List.fromList(raw.cast<int>())
             : null,
       );
-      pending = image;
-      try {
-        return await handler(
+      // Scope the bytes to this call only. A second commit, a late reply
+      // or an unrelated private command must never inherit the first image.
+      return runZoned(
+        () => handler(
           codec.encodeMethodCall(
             MethodCall('TextInputClient.performPrivateCommand', [
               id,
               {'action': command},
             ]),
           ),
-        );
-      } finally {
-        if (identical(pending, image)) pending = null;
-      }
+        ),
+        zoneValues: {_contentKey: image},
+      );
     }
     return handler(data);
   }
