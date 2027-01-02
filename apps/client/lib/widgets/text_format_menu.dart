@@ -67,13 +67,27 @@ List<ContextMenuButtonItem> nexFormatMenuItems(
 ///
 /// [host] is the surface the field lives on, not the menu. The menu's own
 /// context dies with the menu, and asking for a link's address outlives it.
-EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
+EditableTextContextMenuBuilder nexFormatContextMenuBuilder(
+  BuildContext host, {
+  bool Function()? formatting,
+  ContextMenuButtonItem? Function(EditableTextState)? imagePaste,
+}) {
   return (BuildContext context, EditableTextState state) {
     final l10n = AppLocalizations.of(context);
     // One rule, in the design system, for every menu in the app. It used to
     // be written out here, which meant it applied to the two fields with a
     // menu of their own and to nothing else — see [nexOwnMenuItems].
     final items = nexOwnMenuItems(state.contextMenuButtonItems);
+    if (imagePaste?.call(state) case final paste?) {
+      final slot = items.indexWhere(
+        (item) => item.type == ContextMenuButtonType.paste,
+      );
+      if (slot < 0) {
+        items.insert(0, paste);
+      } else {
+        items[slot] = paste;
+      }
+    }
     final selection = state.textEditingValue.selection;
 
     // Everything here acts on a selection. With nothing selected the menu is
@@ -85,7 +99,10 @@ EditableTextContextMenuBuilder nexFormatContextMenuBuilder(BuildContext host) {
         !state.widget.readOnly &&
         identical(state.widget.controller, controller);
 
-    if (canFormat() && selection.isValid && !selection.isCollapsed) {
+    if ((formatting?.call() ?? true) &&
+        canFormat() &&
+        selection.isValid &&
+        !selection.isCollapsed) {
       void write(NexFormattedText result) {
         if (!canFormat()) return;
         state.userUpdateTextEditingValue(

@@ -1,5 +1,7 @@
 # Using Nex
 
+**Paste photos** — In Note, Code or Link, choose an image from the Android keyboard. On Windows press Ctrl+V or right-click and choose Paste. Remove unwanted previews before saving. Photos attach to the text you write. In Link, enter a valid URL before saving. For a duplicate URL, choose Save another copy to keep your photos. In an empty Note or Code draft, the first photo becomes the note. Checklists cannot carry attachments. Save before leaving the app. Pending images stay in memory (up to 12 images, 12 MiB each and 32 MiB total).
+
 **Code files** — Tap the wrap icon to switch to horizontal scrolling. Paste a unified diff in Code to detect Diff / Patch automatically.
 
 **Home filters** — Tap any combination of types to see matching cards, including folder members. Tap again to remove a type. Folders shows only folders. All restores Home.

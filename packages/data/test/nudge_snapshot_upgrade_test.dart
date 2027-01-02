@@ -71,9 +71,16 @@ void main() {
       dueAt: clock.add(const Duration(days: 2)),
     );
 
-    repo.setAside(soon.id, until: clock.add(const Duration(days: 1)));
-    repo.setAside(far.id, until: clock.add(const Duration(days: 60)));
-    repo.setAside(forever.id);
+    expect(repo.setAside(soon.id, until: clock), isFalse);
+    expect(
+      repo.setAside(soon.id, until: clock.add(const Duration(days: 1))),
+      isTrue,
+    );
+    expect(
+      repo.setAside(far.id, until: clock.add(const Duration(days: 60))),
+      isTrue,
+    );
+    expect(repo.setAside(forever.id), isTrue);
 
     final ids = repo.nudgeSnapshot(const []).notes.map((n) => n.id).toSet();
     expect(ids, contains(soon.id));

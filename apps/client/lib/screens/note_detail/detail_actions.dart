@@ -354,6 +354,8 @@ extension _DetailActions on _NoteDetailSheetState {
       final edited = await NexSnippetEditorSheet.show(
         context,
         initial: snippet,
+        services: widget.services,
+        noteId: note.id,
         preferences: preferences,
         draftKey: draftKey,
       );
@@ -365,6 +367,7 @@ extension _DetailActions on _NoteDetailSheetState {
           edited.language == snippet.language &&
           edited.rawLanguage == snippet.rawLanguage) {
         preferences.editorDrafts?.clear(draftKey);
+        await _reload();
         return;
       }
       try {
@@ -388,6 +391,7 @@ extension _DetailActions on _NoteDetailSheetState {
       context,
       initial: note.content ?? '',
       draftKey: 'note-${note.id}',
+      services: widget.services,
       preferences: preferences,
       noteId: note.id,
     );
@@ -396,6 +400,7 @@ extension _DetailActions on _NoteDetailSheetState {
     if (trimmed == note.content ||
         value == nexNormalizedEditorText(note.content ?? '')) {
       preferences.editorDrafts?.clear('note-${note.id}');
+      await _reload();
       return;
     }
     try {
@@ -656,6 +661,7 @@ extension _DetailActions on _NoteDetailSheetState {
     final value = await NoteEditorSheet.show(
       context,
       initial: note.caption ?? '',
+      services: widget.services,
       preferences: preferences,
       draftKey: 'caption-${note.id}',
       allowEmpty: true,
@@ -664,6 +670,7 @@ extension _DetailActions on _NoteDetailSheetState {
     if (value == null) return;
     if (value == (note.caption ?? '')) {
       preferences.editorDrafts?.clear('caption-${note.id}');
+      await _reload();
       return;
     }
     try {

@@ -2,10 +2,56 @@ part of 'capture_sheet.dart';
 
 /// The microphone and the field: the two things the box can hold.
 extension _CaptureModes on _CaptureSheetState {
+  /// Check availability on entry, resume, clearing the box or switching
+  /// to a kind with different rules. Only Link needs to inspect the text
+  /// for a URL. Image bytes are read only on an explicit paste.
+  Future<void> _checkClipboard() async {
+    final check = ++_clipboardCheck;
+    var has = false;
+    var image = false;
+    try {
+      image = acceptingPhotos && hasDesktopImage;
+      has = image || await Clipboard.hasStrings();
+    } catch (_) {
+      // A clipboard that cannot be asked is a clipboard with nothing to
+      // offer; the button stays Send.
+    }
+    if (!mounted || check != _clipboardCheck) return;
+    var fitsLink = image;
+    if (!image && has && _shown == CaptureKind.link) {
+      try {
+        final data = await Clipboard.getData(Clipboard.kTextPlain);
+        final text = (data?.text ?? '').trim();
+        fitsLink = text.isNotEmpty && writtenLink(text) != null;
+      } catch (_) {}
+      if (!mounted || check != _clipboardCheck) return;
+    }
+    if (has == _clipboardAvailable && fitsLink == _clipboardFitsLink) return;
+    _set(() {
+      _clipboardAvailable = has;
+      _clipboardFitsLink = fitsLink;
+    });
+  }
+
+  /// Whether the primary button is Paste: an empty box, and a clipboard this
+  /// kind can take. The link box is the one kind that asks what is in it —
+  /// a line of prose is not something a link box can paste.
+  bool get _canPaste =>
+      !_closing &&
+      !_voiceOn &&
+      controller.text.trim().isEmpty &&
+      !hasPhotos &&
+      _clipboardAvailable &&
+      (_shown != CaptureKind.link || _clipboardFitsLink);
+
   /// Switches what the words become. The field, its text and the keyboard
   /// stay; only the kind changes.
   void _select(CaptureKind kind) {
-    if (_closing) return;
+    if (_closing ||
+        (hasPhotos &&
+            (kind == CaptureKind.checklist || kind == CaptureKind.voice))) {
+      return;
+    }
     if (kind == CaptureKind.voice) {
       if (!_voiceOn) unawaited(_startVoice());
       return;
@@ -16,6 +62,7 @@ extension _CaptureModes on _CaptureSheetState {
     _composingLinkPaste = null;
     if (kind == CaptureKind.note) _noteModeChosen = true;
     final wasCode = _kind == CaptureKind.code;
+    final wasChecklist = _kind == CaptureKind.checklist;
     final wasLink = _kind == CaptureKind.link;
     final row = _inputRowKey.currentContext?.findRenderObject();
     if (widget.preferences.haptics) unawaited(HapticFeedback.selectionClick());
@@ -53,10 +100,12 @@ extension _CaptureModes on _CaptureSheetState {
         );
       }
     }
-    // A link box takes only an address, so entering it asks what the
-    // clipboard holds — once, not on every frame. Leaving it needs no ask:
-    // the other kinds take any words.
-    if (kind == CaptureKind.link) unawaited(_checkClipboard());
+    // Checklists accept only text. Links also check for a URL.
+    if (kind == CaptureKind.link ||
+        wasChecklist ||
+        kind == CaptureKind.checklist) {
+      unawaited(_checkClipboard());
+    }
   }
 
   /// The box turns into a recorder and starts listening.
@@ -241,6 +290,7 @@ extension _CaptureModes on _CaptureSheetState {
 
   Future<void> _pasteOnce() async {
     if (_closing) return;
+    if (acceptingPhotos && pasteDesktopImage(pastePhoto)) return;
     ClipboardData? data;
     try {
       data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -263,8 +313,8 @@ extension _CaptureModes on _CaptureSheetState {
         : data?.text ?? '';
     if (pasted.trim().isEmpty) {
       _set(() {
-        _clipboardHasText = false;
-        _clipboardIsLink = false;
+        _clipboardAvailable = false;
+        _clipboardFitsLink = false;
       });
       nexShowBanner(
         context,
@@ -303,7 +353,11 @@ extension _CaptureModes on _CaptureSheetState {
   }
 
   bool get _canInferLink =>
-      _kind == CaptureKind.note && !_noteModeChosen && !_voiceOn && !_closing;
+      _kind == CaptureKind.note &&
+      !hasPhotos &&
+      !_noteModeChosen &&
+      !_voiceOn &&
+      !_closing;
 
   /// The paragraph editor receives both system Paste and keyboard insertions.
   /// An address arriving as one whole edit in an empty note is the signal,
@@ -397,6 +451,7 @@ extension _CaptureModes on _CaptureSheetState {
               return KeyEventResult.ignored;
             },
             child: NexTextField(
+              onImage: acceptingPhotos ? pastePhoto : null,
               controller: controller,
               focusNode: _fieldFocus,
               autofocus: true,
@@ -460,7 +515,7 @@ extension _CaptureModes on _CaptureSheetState {
     required CaptureKind shown,
     required bool typed,
   }) {
-    final tools = !_voiceOn;
+    final tools = !_voiceOn && !hasPhotos;
     const minOneRowWidth =
         4 * nexMinTapTarget +
         NexSpacing.sm +
@@ -516,7 +571,7 @@ extension _CaptureModes on _CaptureSheetState {
         _SendButton(
           kind: shown,
           showSaved: _savedOnClose,
-          ready: typed || _voiceOn || _canPaste || _savedOnClose,
+          ready: hasPhotos || typed || _voiceOn || _canPaste || _savedOnClose,
           keepingAsNote: _keepingAsNote,
           paste: _canPaste,
           onPaste: _canPaste ? () => unawaited(_paste()) : null,
@@ -528,7 +583,7 @@ extension _CaptureModes on _CaptureSheetState {
             // [_keepingAsNote].
             _ => () => unawaited(close()),
           },
-          onSchedule: shown == CaptureKind.note && typed
+          onSchedule: !hasPhotos && shown == CaptureKind.note && typed
               ? () => unawaited(_schedule())
               : null,
         ),

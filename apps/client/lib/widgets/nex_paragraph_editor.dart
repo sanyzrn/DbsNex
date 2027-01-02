@@ -18,6 +18,8 @@ import 'package:nex_ui/widgets/nex_selection_highlight.dart'
 import 'package:super_editor/super_editor.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/image_clipboard.dart';
+import '../platform/paragraph_input.dart';
 import 'line_hit.dart';
 import 'text_format_menu.dart';
 
@@ -57,6 +59,7 @@ class NexParagraphEditor extends StatefulWidget {
     this.formatting = false,
     this.onChanged,
     this.onSubmitted,
+    this.onImage,
     this.keyboardType = TextInputType.multiline,
     this.textInputAction = TextInputAction.newline,
     this.textCapitalization = TextCapitalization.sentences,
@@ -71,6 +74,7 @@ class NexParagraphEditor extends StatefulWidget {
   /// Absolute offsets into the whole string — the same contract every
   /// `TextEditingController` in the app already has.
   final TextEditingController controller;
+  final ValueChanged<KeyboardInsertedContent>? onImage;
 
   final FocusNode? focusNode;
   final bool autofocus;
@@ -130,7 +134,12 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
   final _resolver = _NexDirectionResolver();
   late final _paragraphBuilder = _NexParagraphComponentBuilder(_resolver);
   late final _builders = [_paragraphBuilder];
-  late final _ime = _NexImeActions(_submit);
+  late final _ime = _NexImeActions(
+    _submit,
+    () => mounted && widget.enabled && !widget.readOnly && _focus.hasFocus
+        ? widget.onImage
+        : null,
+  );
   late SuperEditorAndroidControlsController _androidControls;
   late SuperEditorIosControlsController _iosControls;
   Color? _controlsColor;
@@ -376,6 +385,7 @@ class NexParagraphEditorState extends State<NexParagraphEditor>
 
   @override
   void dispose() {
+    _ime.client = null;
     WidgetsBinding.instance.removeObserver(this);
     _contextMenuController.remove();
     _watchedFocus?.removeListener(_onFocusChanged);

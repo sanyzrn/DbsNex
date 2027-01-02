@@ -4,6 +4,8 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+- **Paste photos** — Add images from the Android keyboard or Windows clipboard while writing, without losing your place.
+
 ## v2.16.0
 
 - **Home menu** — The profile menu now uses the same smooth animation and backdrop as the hold menu, keeps the avatar sharp and fits its contents more compactly.

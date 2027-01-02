@@ -9,11 +9,13 @@ class _KindBar extends StatefulWidget {
   const _KindBar({
     required this.shown,
     required this.recording,
+    required this.hasPhotos,
     required this.onSelect,
   });
 
   final CaptureKind shown;
   final bool recording;
+  final bool hasPhotos;
   final ValueChanged<CaptureKind> onSelect;
 
   static const _order = [
@@ -103,7 +105,9 @@ class _KindBarState extends State<_KindBar>
                 capsuleKey: _capsules[kind]!,
                 selected: kind == widget.shown,
                 // While recording, only the recorder's own buttons decide.
-                enabled: !widget.recording,
+                enabled:
+                    !widget.recording &&
+                    !(widget.hasPhotos && kind == CaptureKind.checklist),
                 onTap: () => widget.onSelect(kind),
               ),
           ],

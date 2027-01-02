@@ -24,6 +24,8 @@ import '../platform/display_date.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
 import '../platform/voice_spool.dart';
+import '../platform/image_clipboard.dart';
+import 'pasted_photos.dart';
 import 'code_editing_controller.dart';
 import 'code_input.dart';
 import 'code_language_button.dart' show nexIndentCode, nexSuggestCodeLanguage;
@@ -103,7 +105,15 @@ class CaptureSheet extends StatefulWidget {
 enum _Voice { off, starting, on }
 
 class _CaptureSheetState extends State<CaptureSheet>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, PastedPhotos<CaptureSheet> {
+  @override
+  bool get acceptingPhotos =>
+      !_closing &&
+      !_askingDiscard &&
+      !_scheduling &&
+      _shown != CaptureKind.voice &&
+      _shown != CaptureKind.checklist;
+
   final controller = NexCodeEditingController(
     text: '',
     language: NexCodeLanguage.plainText,
@@ -143,15 +153,13 @@ class _CaptureSheetState extends State<CaptureSheet>
   /// [changed]): a broken journal is a condition, not an event.
   bool _journalFailureTold = false;
 
-  /// Whether the clipboard holds words at all — asked with
+  /// Whether the clipboard offers text or a supported image — asked with
   /// [Clipboard.hasStrings], which touches only the clip's description, so
   /// Android does not announce "Nex pasted from your clipboard" for it.
-  bool _clipboardHasText = false;
+  bool _clipboardAvailable = false;
 
-  /// Whether the one read of a clipboard that matters for a link box found
-  /// an address in it. Never set for the other kinds: their Paste accepts
-  /// whatever words are there.
-  bool _clipboardIsLink = false;
+  /// A Link can paste a URL or a photo to attach when a URL is entered.
+  bool _clipboardFitsLink = false;
 
   /// Counts clipboard checks. A check that a kind switch or a resumed app has
   /// made stale must not move the button when its answer lands late.
@@ -160,47 +168,6 @@ class _CaptureSheetState extends State<CaptureSheet>
   /// Set while the clipboard is being read and its words inserted, so a
   /// second tap on Paste cannot land them twice.
   bool pasting = false;
-
-  /// Asked when the sheet opens, when the app comes back to the front, when
-  /// the box empties and when a link box is entered — the moments the
-  /// clipboard can have changed unseen or the kind's own rule started to
-  /// matter. Never on a timer, and the words themselves are read only for a
-  /// link box, where "pasteable" means "an address".
-  Future<void> _checkClipboard() async {
-    final check = ++_clipboardCheck;
-    var has = false;
-    try {
-      has = await Clipboard.hasStrings();
-    } catch (_) {
-      // A clipboard that cannot be asked is a clipboard with nothing to
-      // offer; the button stays Send.
-    }
-    if (!mounted || check != _clipboardCheck) return;
-    var isLink = false;
-    if (has && _shown == CaptureKind.link) {
-      try {
-        final data = await Clipboard.getData(Clipboard.kTextPlain);
-        final text = (data?.text ?? '').trim();
-        isLink = text.isNotEmpty && writtenLink(text) != null;
-      } catch (_) {}
-      if (!mounted || check != _clipboardCheck) return;
-    }
-    if (has == _clipboardHasText && isLink == _clipboardIsLink) return;
-    setState(() {
-      _clipboardHasText = has;
-      _clipboardIsLink = isLink;
-    });
-  }
-
-  /// Whether the primary button is Paste: an empty box, and a clipboard this
-  /// kind can take. The link box is the one kind that asks what is in it —
-  /// a line of prose is not something a link box can paste.
-  bool get _canPaste =>
-      !_closing &&
-      !_voiceOn &&
-      controller.text.trim().isEmpty &&
-      _clipboardHasText &&
-      (_shown != CaptureKind.link || _clipboardIsLink);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -554,7 +521,13 @@ class _CaptureSheetState extends State<CaptureSheet>
   Future<void> close() async {
     if (_closing) return;
     _promoteComposingLinkBeforeClose();
-    final saving = _voiceOn || controller.text.trim().isNotEmpty;
+    if (_kind == CaptureKind.link &&
+        hasPhotos &&
+        writtenLink(controller.text) == null) {
+      _fail(AppLocalizations.of(context).linkNotValid);
+      return;
+    }
+    final saving = hasPhotos || _voiceOn || controller.text.trim().isNotEmpty;
     setState(() {
       _closing = true;
       _savedOnClose = saving;
@@ -562,7 +535,19 @@ class _CaptureSheetState extends State<CaptureSheet>
     if (_voiceOn) await _stopVoice(keep: true);
     final settled = await _settle();
     if (!mounted) return;
-    if (!settled || !_matchesStored) {
+    if (!settled ||
+        !_matchesStored ||
+        // Links attach to the new link inside _settleLink. A duplicate
+        // decision can intentionally leave no new note.
+        (_kind != CaptureKind.link &&
+            hasPhotos &&
+            !await savePhotos(
+              widget.services,
+              noteId,
+              committed: widget.onCommitted,
+              preview: widget.preferences.editPhotoBeforeCapture,
+            ))) {
+      if (!mounted) return;
       // Kept open over words that are not saved yet, so they can be tried
       // again rather than closed over.
       _settling = null;
@@ -572,6 +557,7 @@ class _CaptureSheetState extends State<CaptureSheet>
       });
       return;
     }
+    if (!mounted) return;
     setState(() => _allowClose = true);
     nexDismissKeyboard(context);
     if (!mounted) return;
@@ -594,7 +580,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   /// [_keepingAsNote] for a given text, so a change can be compared against
   /// what the words were before it.
   bool _keepsAsNote(String text) {
-    if (_shown != CaptureKind.link) return false;
+    if (_shown != CaptureKind.link || hasPhotos) return false;
     final trimmed = text.trim();
     return trimmed.isNotEmpty && writtenLink(trimmed) == null;
   }
@@ -654,6 +640,7 @@ class _CaptureSheetState extends State<CaptureSheet>
     final typed = controller.text.trim().isNotEmpty;
     final showScheduleHint =
         shown == CaptureKind.note &&
+        !hasPhotos &&
         typed &&
         (_hintCounted || widget.preferences.scheduleHintDue);
     if (showScheduleHint && !_hintCounted) {
@@ -705,7 +692,7 @@ class _CaptureSheetState extends State<CaptureSheet>
               child: Directionality(
                 textDirection: editorDirection,
                 child: _DraftDiscardCorner(
-                  visible: typed,
+                  visible: typed || hasPhotos,
                   tooltip: l10n.duplicateLinkDiscardDraft,
                   onPressed: _closing ? null : () => unawaited(_askDiscard()),
                 ),
@@ -739,10 +726,12 @@ class _CaptureSheetState extends State<CaptureSheet>
                   // the moment of success looks like one that failed. Taps are
                   // simply ignored ([_select] guards on [_closing]).
                   recording: _voiceOn,
+                  hasPhotos: hasPhotos,
                   onSelect: _select,
                 ),
               ),
               const SizedBox(height: NexSpacing.sm),
+              if (hasPhotos) photoStrip(),
               if (sheetConstraints.hasBoundedHeight)
                 Flexible(fit: FlexFit.loose, child: composerBox)
               else
