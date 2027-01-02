@@ -2830,7 +2830,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get duplicateLinkDetailsBody =>
-      'This link is already in your library. Save another copy to keep your new caption or reminder. Opening the existing note leaves that note unchanged and clears this capture.';
+      'This link is already in your library. Save another copy to keep your new caption, photos or reminder. Opening the existing note leaves that note unchanged and clears this capture.';
 
   @override
   String get duplicateLinkDiscardShare => 'Discard share';

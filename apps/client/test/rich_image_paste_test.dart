@@ -105,6 +105,140 @@ Future<void> sendCapture(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Link retries a failed media write on the same capture receipt', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    await openCapture(tester, h, CaptureKind.link);
+    const url = 'https://example.org/retry';
+    await enterNexText(tester, nexInputs(), url);
+    await commit(tester, png);
+    await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+    expect(find.byType(Image), findsOneWidget);
+    // Make the test library's empty media folder unavailable for one save.
+    final media = Directory(h.mediaDir);
+    final offline = media.renameSync('${h.mediaDir}-offline');
+    await tester.tap(find.byKey(const ValueKey('capture-send')));
+    await tester.pump();
+    await waitUntil(
+      tester,
+      () => find.byKey(const ValueKey('sent')).evaluate().isEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(nexInputController(tester, nexInputs()).text, url);
+    expect(find.byType(Image), findsOneWidget);
+    final original = (await h.services.timeline(limit: 5)).single;
+    expect(await h.services.attachmentsFor(original.id), isEmpty);
+    expect(offline.listSync(), isEmpty);
+    offline.renameSync(h.mediaDir);
+    await sendCapture(tester);
+    expect((await h.services.timeline(limit: 5)).single.id, original.id);
+    final attachment = (await h.services.attachmentsFor(original.id)).single;
+    expect(File(attachment.mediaUri).readAsBytesSync(), png);
+    expect(media.listSync(), hasLength(1));
+  });
+
+  testWidgets('Link Capture keeps a pasted image until a URL is supplied', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    desktopPasteReader = () =>
+        KeyboardInsertedContent(mimeType: 'image/png', uri: '', data: png);
+    addTearDown(() => desktopPasteReader = null);
+    await openCapture(tester, h, CaptureKind.link);
+    final primary = find.byKey(const ValueKey('capture-send'));
+    await tester.tap(primary);
+    await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    await tester.tap(primary);
+    await tester.pumpAndSettle();
+    expect(find.byType(CaptureSheet), findsOneWidget);
+    expect(await h.services.timeline(limit: 5), isEmpty);
+    expect(Directory(h.mediaDir).listSync(), isEmpty);
+    await tester.tap(find.byTooltip('Checklist'));
+    await tester.pumpAndSettle();
+    const url = 'https://example.org/new';
+    await enterNexText(tester, nexInputs(), url);
+    await sendCapture(tester);
+    final note = (await h.services.timeline(limit: 5)).single;
+    expect(note.type, NoteType.link);
+    expect(note.linkUrl, url);
+    expect(
+      (await h.services.attachmentsFor(note.id)).single.mediaHash,
+      sha256OfBytes(png),
+    );
+    expect(Directory(h.mediaDir).listSync(), hasLength(1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  for (final copy in [false, true]) {
+    testWidgets(
+      'Duplicate link keeps the original untouched with photos (copy=$copy)',
+      (tester) async {
+        final h = await NexTestHarness.create();
+        addTearDown(h.dispose);
+        const url = 'https://example.org/again';
+        final original = (await h.services.captureLink(url))!;
+        await openCapture(tester, h, CaptureKind.note);
+        await enterNexText(tester, nexInputs(), url);
+        await tester.pumpAndSettle();
+        await commit(tester, png);
+        await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+        expect(find.byType(Image), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('capture-send')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('photos or reminder'), findsOneWidget);
+        await tester.tap(
+          find.text(copy ? 'Save another copy' : 'Open existing'),
+        );
+        await waitUntil(
+          tester,
+          () => find.byType(CaptureSheet).evaluate().isEmpty,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(CaptureSheet), findsNothing);
+        final notes = await h.services.timeline(limit: 5);
+        expect(await h.services.attachmentsFor(original.id), isEmpty);
+        expect(notes.map((n) => n.id), contains(original.id));
+        expect(notes, hasLength(copy ? 2 : 1));
+        if (copy) {
+          final made = notes.singleWhere((n) => n.id != original.id);
+          expect(made.type, NoteType.link);
+          expect(
+            (await h.services.attachmentsFor(made.id)).single.mediaHash,
+            sha256OfBytes(png),
+          );
+        }
+        expect(Directory(h.mediaDir).listSync(), hasLength(copy ? 1 : 0));
+      },
+    );
+  }
+
+  testWidgets('Checklist switches off image input and saves a real checklist', (
+    tester,
+  ) async {
+    final h = await NexTestHarness.create();
+    addTearDown(h.dispose);
+    await openCapture(tester, h, CaptureKind.note);
+    expect(
+      tester.testTextInput.setClientArgs?['contentCommitMimeTypes'],
+      contains('image/png'),
+    );
+    await tester.tap(find.byTooltip('Checklist'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.testTextInput.setClientArgs?['contentCommitMimeTypes'],
+      isEmpty,
+    );
+    await enterNexText(tester, nexInputs(), 'one\ntwo');
+    await sendCapture(tester);
+    final note = (await h.services.timeline(limit: 5)).single;
+    expect(note.type, NoteType.checklist);
+    expect(Directory(h.mediaDir).listSync(), isEmpty);
+  });
+
   testWidgets('CF_DIBV5 bitfields decode and profile references are rejected', (
     tester,
   ) async {

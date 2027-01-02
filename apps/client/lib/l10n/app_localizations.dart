@@ -4569,7 +4569,7 @@ abstract class AppLocalizations {
   /// No description provided for @duplicateLinkDetailsBody.
   ///
   /// In en, this message translates to:
-  /// **'This link is already in your library. Save another copy to keep your new caption or reminder. Opening the existing note leaves that note unchanged and clears this capture.'**
+  /// **'This link is already in your library. Save another copy to keep your new caption, photos or reminder. Opening the existing note leaves that note unchanged and clears this capture.'**
   String get duplicateLinkDetailsBody;
 
   /// No description provided for @duplicateLinkDiscardShare.
