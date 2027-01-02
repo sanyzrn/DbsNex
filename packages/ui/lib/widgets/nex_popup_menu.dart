@@ -531,7 +531,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   Offset getPositionForChild(Size size, Size childSize) {
     final maxX = math.max(available.left, available.right - childSize.width);
     final idealX =
-        anchor.center.dx + alignment.x * (anchor.width - childSize.width) / 2;
+        anchor.left + (anchor.width - childSize.width) * (alignment.x + 1) / 2;
     return Offset(
       idealX.clamp(available.left, maxX),
       above ? available.bottom - childSize.height : available.top,
