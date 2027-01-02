@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:nex_core/nex_core.dart';
 import 'package:nex_data/nex_data.dart';
 import 'package:test/test.dart';
 
@@ -86,6 +87,36 @@ void main() {
       folder.visible,
     );
     expect(folders.contents('f', first: 'a').map((n) => n.id), ['a', 'b']);
+  });
+
+  test('editing any visible member lifts its folder, cosmetics do not', () {
+    final original = folders.index().find('f')!;
+    now = now.add(const Duration(days: 1));
+    folders.change(
+      const FolderChange(
+        FolderAction.create,
+        HomeFolder('g', 'Newer'),
+        selection: {'c': null},
+      ),
+    );
+    expect(folders.index().folders.map((f) => f.id), ['g', 'f']);
+    now = now.add(const Duration(days: 1));
+    folders.notes.updateContentAt('a', 'edited a', now);
+    final edited = folders.index(homeLimit: 2);
+    expect(edited.folders.map((f) => f.id), ['f', 'g']);
+    expect(edited.find('f')!.activityAt, now);
+    expect(edited.find('f')!.updatedAt, original.updatedAt);
+    now = now.add(const Duration(days: 1));
+    folders.notes.updateContentAt('b', 'edited b', now);
+    final second = folders.index().find('f')!;
+    expect(second.activityAt, now);
+    expect(second.visible.first, 'b');
+    folders.notes.setNoteCardCover(
+      'a',
+      NoteCardCover(background: '#333333', foreground: '#FFFFFF'),
+    );
+    expect(folders.index().find('f')!.activityAt, second.activityAt);
+    expect(folders.index().find('f')!.visible.first, 'b');
   });
 
   test('ordered pages and Home window reuse only unchanged data', () {

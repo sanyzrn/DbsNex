@@ -404,7 +404,7 @@ class _FolderPanelState extends State<_FolderPanel> {
                         isLeading
                             ? services.preferences.leadingAction
                             : services.preferences.trailingAction,
-                        pinned: note.pinnedAt != null,
+                        allowPin: false,
                       ),
                 onAction: (a) => unawaited(widget.screen._runSwipe(a, note)),
                 child: menu,

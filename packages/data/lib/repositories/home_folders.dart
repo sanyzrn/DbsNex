@@ -23,6 +23,7 @@ class HomeFolder {
     this.name, {
     this.createdAt,
     this.updatedAt,
+    this.latestMemberAt,
     this.pinnedAt,
     this.scheduled = 0,
     this.archived = 0,
@@ -37,7 +38,17 @@ class HomeFolder {
     this.preview = const [],
   });
   final String id, name;
-  final DateTime? createdAt, updatedAt, pinnedAt;
+  final DateTime? createdAt, updatedAt, pinnedAt, latestMemberAt;
+
+  /// Home's activity clock includes visible content edits, not cosmetic changes.
+  /// Keep the persisted membership clock separate for move receipts and undo.
+  DateTime? get activityAt {
+    final member = latestMemberAt;
+    final membership = updatedAt;
+    return member != null && (membership == null || member.isAfter(membership))
+        ? member
+        : membership;
+  }
   final int revision, scheduled, archived, kinds, contentVersion;
   final bool pinned, byType;
   final NoteCardCover? cover;
@@ -58,6 +69,7 @@ class HomeFolder {
     cover: clearCover ? null : cover ?? this.cover,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    latestMemberAt: latestMemberAt,
     pinnedAt: pinnedAt,
     scheduled: scheduled,
     archived: archived,
@@ -94,6 +106,7 @@ class FolderIndex {
           a.revision != b.revision ||
           a.name != b.name ||
           a.updatedAt != b.updatedAt ||
+          a.activityAt != b.activityAt ||
           a.pinned != b.pinned ||
           a.byType != b.byType ||
           a.cover != b.cover ||
@@ -286,6 +299,7 @@ class SqliteHomeFolders {
         waiting = <String, int>{},
         versions = <String, int>{};
     final owners = <String, String>{};
+    final latestMember = <String, DateTime>{};
     // Keep only identifiers and display state here. Full text and files are
     // never read for the entire folder during a timeline refresh.
     // Read the fixed projection directly. Avoid a map lookup per column
@@ -310,6 +324,8 @@ class SqliteHomeFolders {
       owners[id] = f;
       if (row[12] != 1) continue;
       (visible[f] ??= []).add(id);
+      // The projection is already ordered newest first, at microsecond precision.
+      latestMember.putIfAbsent(f, () => DateTime.parse(row[4]! as String));
       (kinds[f] ??= {}).add(row[2]! as String);
       versions[f] = Object.hash(
         versions[f],
@@ -359,6 +375,7 @@ class SqliteHomeFolders {
           revision: row['revision']! as int,
           createdAt: DateTime.parse(row['created_at']! as String),
           updatedAt: DateTime.parse(row['updated_at']! as String),
+          latestMemberAt: latestMember[id],
           pinnedAt: DateTime.tryParse(row['pinned_at'] as String? ?? ''),
           pinned: row['pinned'] == 1,
           byType: row['by_type'] == 1,
@@ -373,6 +390,15 @@ class SqliteHomeFolders {
         ),
       );
     }
+    // Preserve the original deterministic row order when activity times tie.
+    final order = {for (final (i, folder) in folders.indexed) folder.id: i};
+    folders.sort((a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+      final time = (b.pinnedAt ?? b.activityAt!).compareTo(
+        a.pinnedAt ?? a.activityAt!,
+      );
+      return time != 0 ? time : order[a.id]!.compareTo(order[b.id]!);
+    });
     return FolderIndex(
       folders,
       owners,

@@ -25,7 +25,7 @@ class _FolderCard extends StatelessWidget {
     final strings = nexCardStrings(context, solarCalendar: false);
     final label = _folderCount(context, folder.visible.length);
     final age = strings.relativeTime(
-      nexRelativeTimeOf(folder.updatedAt ?? DateTime.now()),
+      nexRelativeTimeOf(folder.activityAt ?? DateTime.now()),
     );
     final picked = selected == true;
     final wash = nexNoteWash(
