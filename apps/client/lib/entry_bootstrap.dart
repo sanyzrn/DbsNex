@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'platform/crash_reporter.dart';
 import 'platform/metrics.dart';
+import 'platform/paragraph_input.dart';
 import 'platform/share_window.dart';
 
 /// The setup every Dart entry point (`main.dart`, `main_ai.dart` — ADR-031)
@@ -17,7 +18,11 @@ Future<void> bootstrapEntry() async {
   // Only a clock: nothing is kept unless the person has switched measuring
   // on (W3.4).
   NexMetrics.markLaunched();
-  WidgetsFlutterBinding.ensureInitialized();
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    NexInputBinding();
+  } else {
+    WidgetsFlutterBinding.ensureInitialized();
+  }
   // Independent platform calls. Both still finish before the first frame,
   // including the silent-share check that guards the orientation lock.
   final (_, crashLog) = await (

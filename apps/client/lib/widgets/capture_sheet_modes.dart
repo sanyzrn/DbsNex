@@ -5,7 +5,10 @@ extension _CaptureModes on _CaptureSheetState {
   /// Switches what the words become. The field, its text and the keyboard
   /// stay; only the kind changes.
   void _select(CaptureKind kind) {
-    if (_closing) return;
+    if (_closing ||
+        (hasPhotos && kind != CaptureKind.note && kind != CaptureKind.code)) {
+      return;
+    }
     if (kind == CaptureKind.voice) {
       if (!_voiceOn) unawaited(_startVoice());
       return;
@@ -241,6 +244,7 @@ extension _CaptureModes on _CaptureSheetState {
 
   Future<void> _pasteOnce() async {
     if (_closing) return;
+    if (acceptingPhotos && pasteDesktopImage(pastePhoto)) return;
     ClipboardData? data;
     try {
       data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -303,7 +307,11 @@ extension _CaptureModes on _CaptureSheetState {
   }
 
   bool get _canInferLink =>
-      _kind == CaptureKind.note && !_noteModeChosen && !_voiceOn && !_closing;
+      _kind == CaptureKind.note &&
+      !hasPhotos &&
+      !_noteModeChosen &&
+      !_voiceOn &&
+      !_closing;
 
   /// The paragraph editor receives both system Paste and keyboard insertions.
   /// An address arriving as one whole edit in an empty note is the signal,
@@ -397,6 +405,7 @@ extension _CaptureModes on _CaptureSheetState {
               return KeyEventResult.ignored;
             },
             child: NexTextField(
+              onImage: acceptingPhotos ? pastePhoto : null,
               controller: controller,
               focusNode: _fieldFocus,
               autofocus: true,
@@ -460,7 +469,7 @@ extension _CaptureModes on _CaptureSheetState {
     required CaptureKind shown,
     required bool typed,
   }) {
-    final tools = !_voiceOn;
+    final tools = !_voiceOn && !hasPhotos;
     const minOneRowWidth =
         4 * nexMinTapTarget +
         NexSpacing.sm +
@@ -516,7 +525,7 @@ extension _CaptureModes on _CaptureSheetState {
         _SendButton(
           kind: shown,
           showSaved: _savedOnClose,
-          ready: typed || _voiceOn || _canPaste || _savedOnClose,
+          ready: hasPhotos || typed || _voiceOn || _canPaste || _savedOnClose,
           keepingAsNote: _keepingAsNote,
           paste: _canPaste,
           onPaste: _canPaste ? () => unawaited(_paste()) : null,
@@ -528,7 +537,7 @@ extension _CaptureModes on _CaptureSheetState {
             // [_keepingAsNote].
             _ => () => unawaited(close()),
           },
-          onSchedule: shown == CaptureKind.note && typed
+          onSchedule: !hasPhotos && shown == CaptureKind.note && typed
               ? () => unawaited(_schedule())
               : null,
         ),

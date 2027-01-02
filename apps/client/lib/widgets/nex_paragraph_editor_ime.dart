@@ -1,7 +1,25 @@
 part of 'nex_paragraph_editor.dart';
 
 class _NexImeActions extends DeltaTextInputClientDecorator {
-  _NexImeActions(this.onAction);
+  _NexImeActions(this.onAction, this.receive);
+  final ValueChanged<KeyboardInsertedContent>? Function() receive;
+
+  @override
+  void performPrivateCommand(String action, Map<String, dynamic> data) {
+    if (action == ParagraphMessenger.command) {
+      final image = ParagraphMessenger.pending;
+      if (image != null && identical(ParagraphMessenger.receiver, this)) {
+        insertContent(image);
+      }
+      return;
+    }
+    super.performPrivateCommand(action, data);
+  }
+
+  @override
+  void insertContent(KeyboardInsertedContent content) {
+    if (_documentClient != null) receive()?.call(content);
+  }
 
   final ValueChanged<TextInputAction> onAction;
   DocumentImeInputClient? _documentClient;
@@ -9,6 +27,11 @@ class _NexImeActions extends DeltaTextInputClientDecorator {
   @override
   set client(DeltaTextInputClient? value) {
     super.client = value;
+    if (value != null) {
+      ParagraphMessenger.receiver = this;
+    } else if (identical(ParagraphMessenger.receiver, this)) {
+      ParagraphMessenger.receiver = null;
+    }
     _documentClient = value is DocumentImeInputClient ? value : null;
   }
 

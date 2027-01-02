@@ -24,6 +24,8 @@ import '../platform/display_date.dart';
 import '../platform/nex_preferences.dart';
 import '../platform/nex_services.dart';
 import '../platform/voice_spool.dart';
+import '../platform/image_clipboard.dart';
+import 'pasted_photos.dart';
 import 'code_editing_controller.dart';
 import 'code_input.dart';
 import 'code_language_button.dart' show nexIndentCode, nexSuggestCodeLanguage;
@@ -103,7 +105,14 @@ class CaptureSheet extends StatefulWidget {
 enum _Voice { off, starting, on }
 
 class _CaptureSheetState extends State<CaptureSheet>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, PastedPhotos<CaptureSheet> {
+  @override
+  bool get acceptingPhotos =>
+      !_closing &&
+      !_askingDiscard &&
+      !_scheduling &&
+      (_shown == CaptureKind.note || _shown == CaptureKind.code);
+
   final controller = NexCodeEditingController(
     text: '',
     language: NexCodeLanguage.plainText,
@@ -170,7 +179,8 @@ class _CaptureSheetState extends State<CaptureSheet>
     final check = ++_clipboardCheck;
     var has = false;
     try {
-      has = await Clipboard.hasStrings();
+      has =
+          (acceptingPhotos && hasDesktopImage) || await Clipboard.hasStrings();
     } catch (_) {
       // A clipboard that cannot be asked is a clipboard with nothing to
       // offer; the button stays Send.
@@ -199,6 +209,7 @@ class _CaptureSheetState extends State<CaptureSheet>
       !_closing &&
       !_voiceOn &&
       controller.text.trim().isEmpty &&
+      !hasPhotos &&
       _clipboardHasText &&
       (_shown != CaptureKind.link || _clipboardIsLink);
 
@@ -554,7 +565,7 @@ class _CaptureSheetState extends State<CaptureSheet>
   Future<void> close() async {
     if (_closing) return;
     _promoteComposingLinkBeforeClose();
-    final saving = _voiceOn || controller.text.trim().isNotEmpty;
+    final saving = hasPhotos || _voiceOn || controller.text.trim().isNotEmpty;
     setState(() {
       _closing = true;
       _savedOnClose = saving;
@@ -562,7 +573,16 @@ class _CaptureSheetState extends State<CaptureSheet>
     if (_voiceOn) await _stopVoice(keep: true);
     final settled = await _settle();
     if (!mounted) return;
-    if (!settled || !_matchesStored) {
+    if (!settled ||
+        !_matchesStored ||
+        (hasPhotos &&
+            !await savePhotos(
+              widget.services,
+              noteId,
+              committed: widget.onCommitted,
+              preview: widget.preferences.editPhotoBeforeCapture,
+            ))) {
+      if (!mounted) return;
       // Kept open over words that are not saved yet, so they can be tried
       // again rather than closed over.
       _settling = null;
@@ -572,6 +592,7 @@ class _CaptureSheetState extends State<CaptureSheet>
       });
       return;
     }
+    if (!mounted) return;
     setState(() => _allowClose = true);
     nexDismissKeyboard(context);
     if (!mounted) return;
@@ -654,6 +675,7 @@ class _CaptureSheetState extends State<CaptureSheet>
     final typed = controller.text.trim().isNotEmpty;
     final showScheduleHint =
         shown == CaptureKind.note &&
+        !hasPhotos &&
         typed &&
         (_hintCounted || widget.preferences.scheduleHintDue);
     if (showScheduleHint && !_hintCounted) {
@@ -705,7 +727,7 @@ class _CaptureSheetState extends State<CaptureSheet>
               child: Directionality(
                 textDirection: editorDirection,
                 child: _DraftDiscardCorner(
-                  visible: typed,
+                  visible: typed || hasPhotos,
                   tooltip: l10n.duplicateLinkDiscardDraft,
                   onPressed: _closing ? null : () => unawaited(_askDiscard()),
                 ),
@@ -743,6 +765,7 @@ class _CaptureSheetState extends State<CaptureSheet>
                 ),
               ),
               const SizedBox(height: NexSpacing.sm),
+              if (hasPhotos) photoStrip(),
               if (sheetConstraints.hasBoundedHeight)
                 Flexible(fit: FlexFit.loose, child: composerBox)
               else
