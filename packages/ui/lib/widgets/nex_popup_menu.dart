@@ -403,7 +403,6 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
-                anchorGap: holdEffect ? NexSpacing.sm : NexSpacing.xs,
               );
               final menu = CustomSingleChildLayout(
                 delegate: layout,
@@ -492,10 +491,9 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required Rect anchor,
     required Rect safe,
     required TextDirection direction,
-    double anchorGap = NexSpacing.xs,
   }) {
-    final top = (anchor.top - anchorGap).clamp(safe.top, safe.bottom);
-    final bottom = (anchor.bottom + anchorGap).clamp(safe.top, safe.bottom);
+    final top = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
+    final bottom = (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
     final above = Rect.fromLTRB(safe.left, safe.top, safe.right, top);
     final below = Rect.fromLTRB(safe.left, bottom, safe.right, safe.bottom);
     final preferred = preferredAbove ? above : below;
