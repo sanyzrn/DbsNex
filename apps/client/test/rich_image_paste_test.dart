@@ -1,20 +1,27 @@
 import 'dart:io';
+import 'dart:typed_data' show Endian;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nex_client/l10n/app_localizations.dart';
-import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/image_clipboard.dart';
+import 'package:nex_client/platform/nex_services.dart';
 import 'package:nex_client/platform/paragraph_input.dart';
+import 'package:nex_client/screens/note_detail_sheet.dart';
 import 'package:nex_client/widgets/capture_sheet.dart';
-import 'package:nex_client/widgets/note_editor_sheet.dart';
-import 'package:nex_client/widgets/nex_text_field.dart';
+import 'package:nex_client/widgets/nex_dialog.dart';
 import 'package:nex_client/widgets/nex_paragraph_editor.dart';
+import 'package:nex_client/widgets/nex_text_field.dart';
+import 'package:nex_client/widgets/note_editor_sheet.dart';
 import 'package:nex_client/widgets/pasted_photos.dart';
+import 'package:nex_client/widgets/snippet_editor_sheet.dart';
+import 'package:nex_core/nex_core.dart';
 
 import 'support/nex_harness.dart';
+import 'support/text_input.dart';
 
 final png = img.encodePng(img.Image(width: 2, height: 2));
 
@@ -55,7 +62,263 @@ Future<void> waitUntil(WidgetTester tester, bool Function() check) async {
   }
 }
 
+Future<void> openCapture(
+  WidgetTester tester,
+  NexTestHarness h,
+  CaptureKind kind,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => nexShowSheet<void>(
+              context: context,
+              dismissible: false,
+              swipeToClose: true,
+              builder: (_) => CaptureSheet(
+                services: h.services,
+                preferences: h.preferences,
+                initialKind: kind,
+                onCamera: () {},
+                onGallery: () {},
+                onFile: () {},
+                onLinkCaptured: (_) {},
+              ),
+            ),
+            child: const Text('Open capture'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open capture'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> sendCapture(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('capture-send')));
+  await waitUntil(tester, () => find.byType(CaptureSheet).evaluate().isEmpty);
+  await tester.pumpAndSettle();
+  expect(find.byType(CaptureSheet), findsNothing);
+}
+
 void main() {
+  testWidgets('CF_DIBV5 bitfields decode and profile references are rejected', (
+    tester,
+  ) async {
+    final dib = Uint8List(124 + 8);
+    final header = ByteData.sublistView(dib)
+      ..setUint32(0, 124, Endian.little)
+      ..setInt32(4, 2, Endian.little)
+      ..setInt32(8, -1, Endian.little)
+      ..setUint16(12, 1, Endian.little)
+      ..setUint16(14, 32, Endian.little)
+      ..setUint32(16, 3, Endian.little)
+      ..setUint32(20, 8, Endian.little)
+      ..setUint32(40, 0xff0000, Endian.little)
+      ..setUint32(44, 0xff00, Endian.little)
+      ..setUint32(48, 0xff, Endian.little)
+      ..setUint32(52, 0xff000000, Endian.little)
+      ..setUint32(56, 0x73524742, Endian.little)
+      ..setUint32(124, 0xffff0000, Endian.little)
+      ..setUint32(128, 0xff0000ff, Endian.little);
+    final bmp = bitmapFromDib(dib, requireV5: true)!;
+    final decoded = await tester.runAsync(
+      () => validatePastedPhoto(
+        KeyboardInsertedContent(mimeType: 'image/bmp', uri: '', data: bmp),
+      ),
+    );
+    expect(decoded?.bytes, bmp);
+    expect(bitmapFromDib(dib.sublist(0, 127), requireV5: true), isNull);
+    header.setUint32(56, 0x4c494e4b, Endian.little);
+    expect(bitmapFromDib(dib, requireV5: true), isNull);
+    header.setUint32(56, 0x73524742, Endian.little);
+    header.setUint32(112, 124, Endian.little);
+    expect(bitmapFromDib(dib, requireV5: true), isNull);
+  });
+
+  for (final formatting in [true, false]) {
+    testWidgets(
+      'Native Windows right-click Paste handles images and text (formatting=$formatting)',
+      (tester) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        var reads = 0;
+        final received = <KeyboardInsertedContent>[];
+        desktopPasteReader = () {
+          reads++;
+          return KeyboardInsertedContent(
+            mimeType: 'image/png',
+            uri: '',
+            data: png,
+          );
+        };
+        addTearDown(() => desktopPasteReader = null);
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.hasStrings') {
+            return {'value': desktopPasteReader == null};
+          }
+          if (call.method == 'Clipboard.getData') {
+            return desktopPasteReader == null ? {'text': 'plain'} : null;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: NexTextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: null,
+                monospace: true,
+                formatting: formatting,
+                onImage: received.add,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        Future<void> rightClick() async {
+          await tester.tap(
+            find.byType(TextField),
+            buttons: kSecondaryMouseButton,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Paste'), findsOneWidget);
+        }
+
+        await rightClick();
+        expect(reads, 0);
+        final before = controller.value;
+        await tester.tap(find.text('Paste'));
+        await tester.pumpAndSettle();
+        expect(received.single.data, png);
+        expect(controller.value, before);
+        expect(reads, 1);
+        desktopPasteReader = null;
+        await rightClick();
+        await tester.tap(find.text('Paste'));
+        await tester.pumpAndSettle();
+        expect(controller.text, 'plain');
+        expect(received, hasLength(1));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
+
+  testWidgets(
+    'Capture Code persists source and photo, then Edit saves a second photo on that snippet',
+    (tester) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      await openCapture(tester, h, CaptureKind.code);
+      const source = 'void main() {\n\tprint("سلام");  \n}\n';
+      await enterNexText(tester, find.byType(TextField), source);
+      await tester.pumpAndSettle();
+      final code = tester.widget<TextField>(find.byType(TextField)).controller!;
+      code.selection = const TextSelection.collapsed(offset: 6);
+      final before = code.value;
+      await commit(tester, png);
+      await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+      expect(code.value, before);
+      expect(find.byType(Image), findsOneWidget);
+      await sendCapture(tester);
+      final note = (await h.services.timeline(limit: 5)).single;
+      expect(NexCodeSnippet.parse(note.content!)!.code, source);
+      final first = (await h.services.attachmentsFor(note.id)).single;
+      expect(File(first.mediaUri).readAsBytesSync(), png);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: NoteDetailSheet(
+              services: h.services,
+              preferences: h.preferences,
+              noteId: note.id,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      final editor = find.byType(NexSnippetEditorSheet);
+      expect(editor, findsOneWidget);
+      final field = find.descendant(
+        of: editor,
+        matching: find.byType(TextField),
+      );
+      const revised = '\tprint("نکس");   \n\n';
+      await enterNexText(tester, field, revised);
+      final value = nexInputController(tester, field).value;
+      final next = img.encodePng(img.Image(width: 4, height: 3));
+      await commit(tester, png);
+      await commit(tester, next);
+      final previews = find.descendant(
+        of: editor,
+        matching: find.byType(Image),
+      );
+      await waitUntil(tester, () => previews.evaluate().length == 2);
+      expect(previews, findsNWidgets(2));
+      expect(nexInputController(tester, field).value, value);
+      await tester.tap(find.text('Save'));
+      await waitUntil(tester, () => editor.evaluate().isEmpty);
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
+      final updated = (await h.services.getById(note.id))!;
+      expect(NexCodeSnippet.parse(updated.content!)!.code, revised);
+      final photos = await h.services.attachmentsFor(note.id);
+      expect(photos, hasLength(2));
+      expect(
+        photos.map((p) => p.mediaHash),
+        unorderedEquals([sha256OfBytes(png), sha256OfBytes(next)]),
+      );
+      expect(Directory(h.mediaDir).listSync(), hasLength(2));
+    },
+  );
+
+  testWidgets(
+    'Capture discard cancels back to an intact draft then removes text and queued images',
+    (tester) async {
+      final h = await NexTestHarness.create();
+      addTearDown(h.dispose);
+      await openCapture(tester, h, CaptureKind.note);
+      await enterNexText(tester, nexInputs(), 'draft');
+      await commit(tester, png);
+      await waitUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      final target = find.byKey(const ValueKey('capture-discard-draft'));
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(nexInputController(tester, nexInputs()).text, 'draft');
+      expect(find.byType(Image), findsOneWidget);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Discard'));
+      await waitUntil(
+        tester,
+        () => find.byType(CaptureSheet).evaluate().isEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CaptureSheet), findsNothing);
+      expect(await h.services.timeline(limit: 5), isEmpty);
+      expect(Directory(h.mediaDir).listSync(), isEmpty);
+    },
+  );
+
   testWidgets(
     'Edit an existing note, remove a preview, add it back and Save without typing',
     (tester) async {
