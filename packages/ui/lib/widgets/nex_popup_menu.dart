@@ -403,8 +403,9 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
-                menuConstraints: holdEffect
-                    ? nexMenuConstraints.copyWith(minWidth: 144)
+                menuConstraints:
+                    holdEffect && media.textScaler.scale(14) <= 16
+                    ? const BoxConstraints(minWidth: 144, maxWidth: 200)
                     : nexMenuConstraints,
               );
               final menu = CustomSingleChildLayout(
