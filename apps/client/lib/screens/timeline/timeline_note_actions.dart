@@ -259,7 +259,8 @@ extension _TimelineNoteActions on TimelineScreenState {
       ),
       NexHoldAction.pin
           when folderId != null ||
-              widget.services.homeFolders.owner.containsKey(note.id) => null,
+              widget.services.homeFolders.owner.containsKey(note.id) =>
+        null,
       NexHoldAction.pin => NoteMenuEntry(
         action,
         () => unawaited(_runSwipe(NexSwipeAction.pin, note)),

@@ -49,6 +49,7 @@ class HomeFolder {
         ? member
         : membership;
   }
+
   final int revision, scheduled, archived, kinds, contentVersion;
   final bool pinned, byType;
   final NoteCardCover? cover;
