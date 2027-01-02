@@ -4,6 +4,14 @@ User-facing release notes. Detailed technical history is preserved in [the devel
 
 ## Unreleased
 
+## v2.16.0
+
+- **Home menu** — The profile menu now uses the same smooth animation and backdrop as the hold menu, keeps the avatar sharp and fits its contents more compactly.
+- **Home View** — Open control management directly from the panel. Card view and size have separate visual groups.
+- **Folders** — Opening a card inside a folder dims Home more strongly, while preserving the normal dimming inside the folder.
+- **Assistant and Recap** — Choose response and recap styles inline, without opening a separate dialog.
+- **Profile and appearance** — Save appears only when profile details change. Birthday countdowns share the same design in Settings and Profile. Card appearance has its own page under Advanced.
+
 ## v2.15.5
 
 - **Home View** — The profile avatar now opens Settings, Private Vault and Home View from the bottom dock. Switch Light, Dark and Night and preview Home layout changes live. In Appearance settings, show, hide and reorder the controls or restore their default arrangement.
