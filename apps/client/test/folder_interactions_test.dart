@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex_client/platform/hold_menu.dart';
 import 'package:nex_client/platform/nex_services.dart';
+import 'package:nex_client/platform/nex_preferences.dart';
 import 'package:nex_client/platform/timeline_shelves.dart';
 import 'package:nex_client/widgets/home_folder_actions.dart';
 import 'package:nex_client/widgets/note_grid_card.dart';
@@ -290,6 +291,65 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
   }
+  testWidgets('editing a member moves the folder above newer loose notes', (
+    t,
+  ) async {
+    await start(t);
+    final outside = find.text('Outside project');
+    expect(t.getTopLeft(tile).dy, greaterThan(t.getTopLeft(outside).dy));
+    await services.updateNote(member.id, 'Updated project');
+    await services.refreshTimeline();
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(tile).dy, lessThan(t.getTopLeft(outside).dy));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('members hide pin actions but the folder can still be pinned', (
+    t,
+  ) async {
+    await start(t);
+    await h.preferences.setCardDensity(NexCardDensity.standard);
+    await h.preferences.setSwipeAction(
+      isLeading: true,
+      action: SwipeAction.pin,
+    );
+    await h.preferences.setHoldMenuActions([
+      NexHoldAction.pin,
+      NexHoldAction.folder,
+      NexHoldAction.delete,
+    ]);
+    await t.pumpAndSettle();
+    await tap(t, tile);
+    final card = find.descendant(of: panel, matching: find.byType(NoteCard));
+    await t.longPress(card);
+    await t.pumpAndSettle();
+    expect(find.text('Pin'), findsNothing);
+    expect(find.text('Remove from folder'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    final memberSwipe = t.widget<SwipeableNoteCard>(
+      find.descendant(of: panel, matching: find.byType(SwipeableNoteCard)),
+    );
+    for (final leading in [true, false]) {
+      expect(
+        memberSwipe.resolveAction(isLeading: leading)?.action,
+        isNot(NexSwipeAction.pin),
+      );
+    }
+    await tap(t, card);
+    await tap(t, find.byTooltip('More actions').last);
+    expect(find.text('Pin'), findsNothing);
+    expect(find.text('Remove from folder'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await choose(t, 'Pin');
+    expect(services.homeFolders.find('a')!.pinned, isTrue);
+    expect((await h.db.getById(member.id))!.pinnedAt, isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Expand in a folder resizes the member card', (t) async {
     await start(t, expand: true);
     await tap(t, tile);

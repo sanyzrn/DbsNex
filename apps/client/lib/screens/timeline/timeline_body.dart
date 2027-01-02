@@ -706,6 +706,8 @@ extension _TimelineBody on TimelineScreenState {
                               ? widget.preferences.leadingAction
                               : widget.preferences.trailingAction,
                           pinned: note.pinnedAt != null,
+                          allowPin: !widget.services.homeFolders.owner
+                              .containsKey(note.id),
                         ),
                   onAction: (action) => unawaited(_runSwipe(action, note)),
                   child: NoteContextMenu(

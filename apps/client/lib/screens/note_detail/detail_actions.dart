@@ -607,7 +607,10 @@ extension _DetailActions on _NoteDetailSheetState {
 
   Future<void> _togglePin() async {
     final note = _note;
-    if (note == null) return;
+    if (note == null ||
+        widget.services.homeFolders.owner.containsKey(note.id)) {
+      return;
+    }
     if (note.pinnedAt != null) {
       await widget.services.unpinNote(note.id);
     } else {

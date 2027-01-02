@@ -247,12 +247,12 @@ class _TimelineRowsCache {
     var cursor = 0;
     bool before(HomeFolder f, Note n) {
       if (f.pinned != (n.pinnedAt != null)) return f.pinned;
-      return (f.pinnedAt ?? f.updatedAt!).isAfter(n.pinnedAt ?? n.updatedAt);
+      return (f.pinnedAt ?? f.activityAt!).isAfter(n.pinnedAt ?? n.updatedAt);
     }
 
     void addFolder(HomeFolder folder) {
       final group = groupFor(
-        buckets.bucketAt(folder.updatedAt!, pinned: folder.pinned),
+        buckets.bucketAt(folder.activityAt!, pinned: folder.pinned),
       );
       group.folders[group.count] = folder;
     }

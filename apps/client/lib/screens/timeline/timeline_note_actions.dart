@@ -257,6 +257,10 @@ extension _TimelineNoteActions on TimelineScreenState {
         action,
         select ?? () => _toggleSelected(note),
       ),
+      NexHoldAction.pin
+          when folderId != null ||
+              widget.services.homeFolders.owner.containsKey(note.id) =>
+        null,
       NexHoldAction.pin => NoteMenuEntry(
         action,
         () => unawaited(_runSwipe(NexSwipeAction.pin, note)),
@@ -508,8 +512,8 @@ extension _TimelineNoteActions on TimelineScreenState {
       case NexSwipeAction.addTag:
         await _addTagTo(note);
       case NexSwipeAction.pin:
-        // A toggle, because the swipe is the same gesture either way and a
-        // pin that could only ever be set would need a second route to undo.
+        if (widget.services.homeFolders.owner.containsKey(note.id)) return;
+        // The same swipe toggles the pin on or off.
         if (note.pinnedAt == null) {
           final pinned = await widget.services.pinNote(note.id);
           if (mounted) {

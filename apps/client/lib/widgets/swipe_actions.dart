@@ -19,6 +19,7 @@ NexSwipeActionSpec? nexSwipeSpec(
   AppLocalizations l10n,
   SwipeAction action, {
   bool pinned = false,
+  bool allowPin = true,
 }) => switch (action) {
   SwipeAction.none => null,
   SwipeAction.delete => NexSwipeActionSpec(
@@ -33,6 +34,7 @@ NexSwipeActionSpec? nexSwipeSpec(
     icon: Icons.label_outline,
     color: NexColors.swipeAddTag,
   ),
+  SwipeAction.pin when !allowPin => null,
   SwipeAction.pin => NexSwipeActionSpec(
     action: NexSwipeAction.pin,
     label: pinned ? l10n.unpin : l10n.pin,

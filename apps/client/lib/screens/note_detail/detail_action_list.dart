@@ -250,7 +250,8 @@ extension _DetailActionList on _NoteDetailSheetState {
       // An archived note is off the home screen: pinning it to the top of that
       // screen, or opening its card up there, means nothing until it is back
       // (2.3.0).
-      if (!note.isSetAside())
+      if (!note.isSetAside() &&
+          !widget.services.homeFolders.owner.containsKey(note.id))
         _DetailAction(
           icon: note.pinnedAt != null
               ? Icons.push_pin
