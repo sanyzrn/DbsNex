@@ -43,6 +43,45 @@ class _BadgeUpdates extends UpdateService {
 
 void main() {
   for (final language in ['en', 'fa']) {
+    testWidgets('lifted menu is centered when space allows in $language', (
+      tester,
+    ) async {
+      const anchor = ValueKey('centered-menu-anchor');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: language == 'fa'
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: Scaffold(
+              body: Center(
+                child: Builder(
+                  builder: (context) => IconButton(
+                    key: anchor,
+                    icon: const Icon(Icons.person),
+                    onPressed: () => nexShowMenuAbove<int>(
+                      context: context,
+                      liftedAnchor: const Icon(Icons.person),
+                      items: [
+                        const PopupMenuItem(value: 1, child: Text('Settings')),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(anchor));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.byType(NexMenuPanel)).dx,
+        closeTo(tester.getCenter(find.byKey(anchor)).dx, 0.1),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('compact profile menu and Back in $language', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -146,6 +185,17 @@ void main() {
       expect(
         tester.getSize(find.byType(NexMenuPanel)).width,
         inInclusiveRange(144, 200),
+      );
+      final menuRect = tester.getRect(find.byType(NexMenuPanel));
+      expect(
+        menuRect.left,
+        closeTo(
+          (profileAnchor.center.dx - menuRect.width / 2).clamp(
+            NexSpacing.sm,
+            320 - NexSpacing.sm - menuRect.width,
+          ),
+          0.1,
+        ),
       );
       expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(2));
       final order = [l.settings, l.toolsTitle, l.homeMenuLayout];
