@@ -403,6 +403,9 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
+                menuConstraints: holdEffect
+                    ? nexMenuConstraints.copyWith(minWidth: 144)
+                    : nexMenuConstraints,
               );
               final menu = CustomSingleChildLayout(
                 delegate: layout,
@@ -484,6 +487,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required this.anchor,
     required this.available,
     required this.direction,
+    required this.menuConstraints,
   });
 
   factory _DirectionalMenuLayout.fit({
@@ -491,6 +495,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
     required Rect anchor,
     required Rect safe,
     required TextDirection direction,
+    BoxConstraints menuConstraints = nexMenuConstraints,
   }) {
     final top = (anchor.top - NexSpacing.xs).clamp(safe.top, safe.bottom);
     final bottom = (anchor.bottom + NexSpacing.xs).clamp(safe.top, safe.bottom);
@@ -507,6 +512,7 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
       anchor: anchor,
       available: available.height < minRoom ? safe : available,
       direction: direction,
+      menuConstraints: menuConstraints,
     );
   }
 
@@ -514,10 +520,11 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
   final Rect anchor;
   final Rect available;
   final TextDirection direction;
+  final BoxConstraints menuConstraints;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      nexMenuConstraints.enforce(BoxConstraints.loose(available.size));
+      menuConstraints.enforce(BoxConstraints.loose(available.size));
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -536,7 +543,8 @@ class _DirectionalMenuLayout extends SingleChildLayoutDelegate {
       above != oldDelegate.above ||
       anchor != oldDelegate.anchor ||
       available != oldDelegate.available ||
-      direction != oldDelegate.direction;
+      direction != oldDelegate.direction ||
+      menuConstraints != oldDelegate.menuConstraints;
 }
 
 /// Interactive controls that stay in an anchored menu while their state changes.

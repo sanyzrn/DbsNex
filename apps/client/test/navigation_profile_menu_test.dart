@@ -139,6 +139,10 @@ void main() {
 
       final actions = find.byType(PopupMenuItem<HomeMenuAction>);
       expect(actions, findsNWidgets(3));
+      expect(
+        tester.getSize(find.byType(NexMenuPanel)).width,
+        lessThan(nexMenuConstraints.minWidth),
+      );
       expect(find.byType(NexMenuControls<HomeMenuAction>), findsNWidgets(2));
       final order = [l.settings, l.toolsTitle, l.homeMenuLayout];
       expect(
