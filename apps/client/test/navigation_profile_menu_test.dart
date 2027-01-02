@@ -143,7 +143,7 @@ void main() {
       final order = [l.settings, l.toolsTitle, l.homeMenuLayout];
       expect(
         tester.getBottomLeft(actions.last).dy,
-        lessThanOrEqualTo(profileAnchor.top - NexSpacing.md),
+        lessThanOrEqualTo(profileAnchor.top - NexSpacing.sm),
       );
       for (var i = 1; i < order.length; i++) {
         expect(

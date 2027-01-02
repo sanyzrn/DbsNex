@@ -403,7 +403,7 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
-                anchorGap: holdEffect ? NexSpacing.md : NexSpacing.xs,
+                anchorGap: holdEffect ? NexSpacing.sm : NexSpacing.xs,
               );
               final menu = CustomSingleChildLayout(
                 delegate: layout,
