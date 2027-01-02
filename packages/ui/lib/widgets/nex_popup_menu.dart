@@ -403,8 +403,7 @@ Future<T?> _showDirectionalMenu<T>(
                 anchor: currentAnchor.shift(-region.topLeft),
                 safe: safe,
                 direction: direction,
-                menuConstraints:
-                    holdEffect && media.textScaler.scale(14) <= 16
+                menuConstraints: holdEffect && media.textScaler.scale(14) <= 16
                     ? const BoxConstraints(minWidth: 144, maxWidth: 200)
                     : nexMenuConstraints,
               );
