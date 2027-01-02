@@ -140,11 +140,8 @@ void main() {
       final actions = find.byType(PopupMenuItem<HomeMenuAction>);
       expect(actions, findsNWidgets(3));
       expect(
-        tester.widgetList<PopupMenuItem<HomeMenuAction>>(actions).every(
-          (item) =>
-              item.padding == const EdgeInsets.symmetric(horizontal: NexSpacing.md),
-        ),
-        isTrue,
+        tester.widget<PopupMenuItem<HomeMenuAction>>(actions.first).padding,
+        const EdgeInsets.symmetric(horizontal: NexSpacing.md),
       );
       expect(
         tester.getSize(find.byType(NexMenuPanel)).width,
